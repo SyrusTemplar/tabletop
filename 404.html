@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" class="theme-dark dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tabletop</title>
+    <script>
+      (function () {
+        var p = location.pathname;
+        if (/\/dm\/?$/i.test(p)) {
+          var base = p.replace(/\/dm\/?$/i, '/');
+          location.replace(base + 'dm.html' + location.search + location.hash);
+        } else {
+          var root = p.replace(/[^/]*$/, '');
+          location.replace(root + 'index.html' + location.search + location.hash);
+        }
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

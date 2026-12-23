@@ -1,0 +1,948 @@
+/* WebRTC Peer-to-Peer Engine powered by vendored dependencies/peerjs/dist/peerjs.min.js (v1.5.5) */
+(function (global) {
+  var C = global.VTT_CONSTANTS;
+  var M = global.VTT_MAPS;
+
+  var PEER_PREFIX = 'ironbound-vtt-';
+  var ICE_SERVERS = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+  ];
+
+  function randomId() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+
+  function randomCode(len, alphabet) {
+    var chars = alphabet || 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    var bytes = new Uint8Array(len);
+    crypto.getRandomValues(bytes);
+    var out = '';
+    for (var i = 0; i < len; i++) {
+      out += chars.charAt(bytes[i] % chars.length);
+    }
+    return out;
+  }
+
+  function generateToken() {
+    var bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+
+  function sanitizeText(value, maxLen, fallback) {
+    if (typeof value !== 'string') return fallback || '';
+    var cleaned = value.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+    if (!cleaned) return fallback || '';
+    return cleaned.slice(0, maxLen || 120);
+  }
+
+  function clampInt(value, min, max, fallback) {
+    var num = Number(value);
+    if (!Number.isFinite(num)) return fallback;
+    return Math.max(min, Math.min(max, Math.round(num)));
+  }
+
+  function clampFloat(value, min, max, fallback) {
+    var num = Number(value);
+    if (!Number.isFinite(num)) return fallback;
+    return Math.max(min, Math.min(max, num));
+  }
+
+  function validHex(value, fallback) {
+    if (typeof value !== 'string') return fallback || '#d97706';
+    var t = value.trim();
+    return /^#[0-9a-fA-F]{6}$/.test(t) ? t : (fallback || '#d97706');
+  }
+
+  function cryptoRandomInt(minInclusive, maxExclusive) {
+    var range = maxExclusive - minInclusive;
+    var arr = new Uint32Array(1);
+    var limit = Math.floor(0xffffffff / range) * range;
+    while (true) {
+      crypto.getRandomValues(arr);
+      if (arr[0] < limit) return minInclusive + (arr[0] % range);
+    }
+  }
+
+  function rollDiceCrypto(counts, modifier, label) {
+    var groups = [];
+    var totalDice = 0;
+    var sum = 0;
+    for (var i = 0; i < C.DIE_TYPES.length; i++) {
+      var sides = C.DIE_TYPES[i];
+      var count = clampInt(counts && counts[sides], 0, 30, 0);
+      if (count <= 0) continue;
+      if (totalDice + count > 100) throw new Error('Maximum 100 dice per roll.');
+      totalDice += count;
+      var rolls = [];
+      var subtotal = 0;
+      for (var r = 0; r < count; r++) {
+        var val = cryptoRandomInt(1, sides + 1);
+        rolls.push(val);
+        subtotal += val;
+      }
+      sum += subtotal;
+      groups.push({ sides: sides, count: count, rolls: rolls, subtotal: subtotal });
+    }
+    if (groups.length === 0) throw new Error('Select at least one die to roll.');
+    var cleanMod = clampInt(modifier, -999, 999, 0);
+    return {
+      groups: groups,
+      modifier: cleanMod,
+      total: sum + cleanMod,
+      label: sanitizeText(label, 48, ''),
+    };
+  }
+
+  function requirePeerConstructor() {
+    var PeerCtor = global.Peer || (global.peerjs && global.peerjs.Peer);
+    if (typeof PeerCtor !== 'function') {
+      throw new Error('PeerJS failed to load from dependencies/peerjs/dist/peerjs.min.js.');
+    }
+    return PeerCtor;
+  }
+
+  function openHostPeer(peerId) {
+    var PeerCtor = requirePeerConstructor();
+    return new Promise(function (resolve, reject) {
+      var peer = new PeerCtor(peerId, {
+        debug: 0,
+        config: { iceServers: ICE_SERVERS },
+      });
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (!settled) {
+          settled = true;
+          try { peer.destroy(); } catch (e) {}
+          reject(new Error('Could not reach WebRTC signaling server. Check your internet connection.'));
+        }
+      }, 10000);
+
+      peer.once('open', function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(peer);
+      });
+
+      peer.once('error', function (err) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { peer.destroy(); } catch (e) {}
+        if (err && err.type === 'unavailable-id') {
+          reject(new Error('UNAVAILABLE_ID'));
+        } else {
+          reject(new Error((err && err.message) || 'Failed to initialize PeerJS host.'));
+        }
+      });
+    });
+  }
+
+  function sendConn(conn, payload) {
+    if (conn && conn.open) {
+      conn.send(payload);
+    }
+  }
+
+  /* Authoritative DM Host Session */
+  async function createHostedRoom(params) {
+    var roomCode = randomCode(6);
+    var peer = null;
+    for (var attempt = 0; attempt < 5; attempt++) {
+      try {
+        peer = await openHostPeer(PEER_PREFIX + roomCode);
+        break;
+      } catch (err) {
+        if (err && err.message === 'UNAVAILABLE_ID' && attempt < 4) {
+          roomCode = randomCode(6);
+          continue;
+        }
+        throw err;
+      }
+    }
+    if (!peer) throw new Error('Unable to register room signaling ID. Please try again.');
+
+    var now = new Date().toISOString();
+    var parsedText =
+      typeof params.configText === 'string' && params.configText.trim()
+        ? M.parseMapConfigText(params.configText)
+        : null;
+
+    var chosenBg = sanitizeText(
+      params.bgImageUrl || (parsedText && parsedText.battlemapUrl) || C.MAP_PRESETS[0].url,
+      1024,
+      C.MAP_PRESETS[0].url
+    );
+    if (!C.isValidImageUrl(chosenBg)) {
+      try { peer.destroy(); } catch (e) {}
+      throw new Error('Invalid battlemap link. Use an https:// image URL or starter asset.');
+    }
+
+    var roomConfig = {
+      id: roomCode,
+      name: sanitizeText(params.roomName || (parsedText && parsedText.roomName), 60, 'Stone Keep Encounter'),
+      bgImageUrl: chosenBg,
+      gridCols: clampInt(params.gridCols != null ? params.gridCols : (parsedText && parsedText.gridCols), 4, 52, 30),
+      gridRows: clampInt(params.gridRows != null ? params.gridRows : (parsedText && parsedText.gridRows), 4, 40, 30),
+      cellSize: clampInt(params.cellSize != null ? params.cellSize : (parsedText && parsedText.squareDpi), 28, 160, 70),
+      gridColor: validHex(parsedText && parsedText.gridColor, '#e2e8f0'),
+      gridOpacity: clampFloat(parsedText && parsedText.gridOpacity, 0, 0.85, 0.28),
+      turnLock: true,
+      activeTurnIndex: 0,
+      roundNumber: 1,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    var dmName = sanitizeText(params.dmName, 40, 'Dungeon Master');
+    var dmPasscode = sanitizeText(params.dmPasscode, 64, '') || randomCode(8);
+    var dmPlayerId = randomId();
+    var dmSessionToken = generateToken();
+    var dmPlayer = {
+      id: dmPlayerId,
+      roomId: roomCode,
+      name: dmName,
+      role: 'dm',
+      color: '#f59e0b',
+      isOnline: true,
+      lastSeenAt: now,
+    };
+
+    var playersMap = new Map();
+    playersMap.set(dmPlayerId, { info: dmPlayer, sessionToken: dmSessionToken });
+
+    var tokensMap = new Map();
+    if (parsedText) {
+      parsedText.tokens.forEach(function (pt) {
+        if (!C.isValidImageUrl(pt.imageUrl)) return;
+        var maxX = Math.max(0, roomConfig.gridCols - pt.sizeCells);
+        var maxY = Math.max(0, roomConfig.gridRows - pt.sizeCells);
+        var id = randomId();
+        tokensMap.set(id, {
+          id: id,
+          roomId: roomCode,
+          name: pt.name,
+          imageUrl: pt.imageUrl,
+          gridX: Math.min(pt.gridX, maxX),
+          gridY: Math.min(pt.gridY, maxY),
+          sizeCells: pt.sizeCells,
+          ownerPlayerId: null,
+          ringColor: pt.ringColor,
+          hpCurrent: pt.hpMax,
+          hpMax: pt.hpMax,
+          initiative: pt.initiative,
+          notes: pt.notes,
+          updatedAt: now,
+        });
+      });
+    }
+
+    var messages = [
+      {
+        id: randomId(),
+        roomId: roomCode,
+        senderPlayerId: dmPlayerId,
+        senderName: dmName,
+        senderRole: 'dm',
+        messageType: 'system',
+        visibility: 'public',
+        content: dmName + ' opened room ' + roomCode + ' as DM host (PeerJS P2P).',
+        dicePayload: null,
+        createdAt: now,
+      },
+    ];
+
+    var remoteClients = new Set();
+    var localListeners = new Set();
+    var connListeners = new Set();
+    var signalingConnected = !peer.disconnected;
+    var closed = false;
+
+    function getPublicPlayers() {
+      return Array.from(playersMap.values())
+        .map(function (p) { return Object.assign({}, p.info); })
+        .sort(function (a, b) {
+          return a.role === b.role ? a.name.localeCompare(b.name) : (a.role === 'dm' ? -1 : 1);
+        });
+    }
+
+    function getSortedTokens() {
+      return Array.from(tokensMap.values())
+        .map(function (t) { return Object.assign({}, t); })
+        .sort(function (a, b) {
+          return b.initiative - a.initiative || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+        });
+    }
+
+    function getMessagesForPlayer(requester) {
+      if (requester.role === 'dm') return messages.slice(-200);
+      return messages
+        .filter(function (m) {
+          return m.visibility === 'public' || (m.visibility === 'dm_only' && m.senderPlayerId === requester.id);
+        })
+        .slice(-200);
+    }
+
+    function buildStateForPlayer(requester) {
+      return {
+        room: Object.assign({}, roomConfig),
+        players: getPublicPlayers(),
+        tokens: getSortedTokens(),
+        messages: getMessagesForPlayer(requester),
+      };
+    }
+
+    function emitLocal(msg) {
+      localListeners.forEach(function (fn) { fn(msg); });
+    }
+
+    function broadcastAll(payload, filterFn) {
+      if (!filterFn || filterFn(dmPlayer)) emitLocal(payload);
+      remoteClients.forEach(function (client) {
+        if (!client.player) return;
+        if (!filterFn || filterFn(client.player)) {
+          sendConn(client.conn, payload);
+        }
+      });
+    }
+
+    function broadcastFullState() {
+      emitLocal({ type: 'room:state', state: buildStateForPlayer(dmPlayer) });
+      remoteClients.forEach(function (client) {
+        if (client.player) {
+          sendConn(client.conn, { type: 'room:state', state: buildStateForPlayer(client.player) });
+        }
+      });
+    }
+
+    function pushMessage(msg) {
+      var full = Object.assign({}, msg, { id: randomId(), createdAt: new Date().toISOString() });
+      messages.push(full);
+      if (messages.length > 250) messages = messages.slice(-250);
+      return full;
+    }
+
+    function applyBoardUpdate(patch) {
+      if (patch.bgImageUrl !== undefined) {
+        if (!C.isValidImageUrl(patch.bgImageUrl)) {
+          throw new Error('Invalid background image URL. Use an http(s) URL.');
+        }
+        roomConfig.bgImageUrl = String(patch.bgImageUrl).trim();
+      }
+      if (patch.name !== undefined) roomConfig.name = sanitizeText(patch.name, 60, roomConfig.name);
+      if (patch.gridCols !== undefined) roomConfig.gridCols = clampInt(patch.gridCols, 4, 52, roomConfig.gridCols);
+      if (patch.gridRows !== undefined) roomConfig.gridRows = clampInt(patch.gridRows, 4, 40, roomConfig.gridRows);
+      if (patch.cellSize !== undefined) roomConfig.cellSize = clampInt(patch.cellSize, 28, 160, roomConfig.cellSize);
+      if (patch.gridColor !== undefined) roomConfig.gridColor = validHex(patch.gridColor, roomConfig.gridColor);
+      if (patch.gridOpacity !== undefined) roomConfig.gridOpacity = clampFloat(patch.gridOpacity, 0, 0.85, roomConfig.gridOpacity);
+      if (patch.turnLock !== undefined) roomConfig.turnLock = Boolean(patch.turnLock);
+      if (patch.activeTurnIndex !== undefined) roomConfig.activeTurnIndex = clampInt(patch.activeTurnIndex, 0, 500, roomConfig.activeTurnIndex);
+      if (patch.roundNumber !== undefined) roomConfig.roundNumber = clampInt(patch.roundNumber, 1, 9999, roomConfig.roundNumber);
+      roomConfig.updatedAt = new Date().toISOString();
+
+      if (patch.clearTokens) {
+        tokensMap.clear();
+        roomConfig.activeTurnIndex = 0;
+        roomConfig.roundNumber = 1;
+      } else {
+        tokensMap.forEach(function (t) {
+          t.gridX = Math.min(t.gridX, Math.max(0, roomConfig.gridCols - t.sizeCells));
+          t.gridY = Math.min(t.gridY, Math.max(0, roomConfig.gridRows - t.sizeCells));
+        });
+      }
+    }
+
+    function applyMapConfigText(rawText) {
+      var parsed = M.parseMapConfigText(rawText);
+      if (!C.isValidImageUrl(parsed.battlemapUrl)) {
+        throw new Error('Invalid BATTLEMAP_URL in text config.');
+      }
+      var ts = new Date().toISOString();
+      roomConfig.name = sanitizeText(parsed.roomName, 60, roomConfig.name);
+      roomConfig.bgImageUrl = parsed.battlemapUrl.trim();
+      roomConfig.gridCols = clampInt(parsed.gridCols, 4, 52, 30);
+      roomConfig.gridRows = clampInt(parsed.gridRows, 4, 40, 30);
+      roomConfig.cellSize = clampInt(parsed.squareDpi, 28, 160, 70);
+      roomConfig.gridColor = validHex(parsed.gridColor, '#e2e8f0');
+      roomConfig.gridOpacity = clampFloat(parsed.gridOpacity, 0, 0.85, 0.28);
+      roomConfig.activeTurnIndex = 0;
+      roomConfig.roundNumber = 1;
+      roomConfig.updatedAt = ts;
+
+      tokensMap.clear();
+      parsed.tokens.forEach(function (pt) {
+        if (!C.isValidImageUrl(pt.imageUrl)) return;
+        var id = randomId();
+        tokensMap.set(id, {
+          id: id,
+          roomId: roomCode,
+          name: pt.name,
+          imageUrl: pt.imageUrl,
+          gridX: Math.min(pt.gridX, Math.max(0, roomConfig.gridCols - pt.sizeCells)),
+          gridY: Math.min(pt.gridY, Math.max(0, roomConfig.gridRows - pt.sizeCells)),
+          sizeCells: pt.sizeCells,
+          ownerPlayerId: null,
+          ringColor: pt.ringColor,
+          hpCurrent: pt.hpMax,
+          hpMax: pt.hpMax,
+          initiative: pt.initiative,
+          notes: pt.notes,
+          updatedAt: ts,
+        });
+      });
+    }
+
+    async function handleAction(actor, msg, replyError) {
+      var isDm = actor.role === 'dm';
+      try {
+        switch (msg.type) {
+          case 'token:move': {
+            var token = tokensMap.get(msg.tokenId);
+            if (!token) { replyError('Token not found.'); return; }
+            if (!isDm) {
+              if (token.ownerPlayerId !== actor.id) {
+                replyError('You can only move tokens assigned to you.');
+                return;
+              }
+              if (roomConfig.turnLock) {
+                var ordered = getSortedTokens();
+                var active = ordered.length ? ordered[roomConfig.activeTurnIndex % ordered.length] : null;
+                if (!active || (active.id !== token.id && active.ownerPlayerId !== actor.id)) {
+                  replyError('Turn lock is active — waiting for ' + (active ? active.name : 'DM') + '.');
+                  return;
+                }
+              }
+            }
+            var maxX = Math.max(0, roomConfig.gridCols - token.sizeCells);
+            var maxY = Math.max(0, roomConfig.gridRows - token.sizeCells);
+            token.gridX = clampInt(msg.gridX, 0, maxX, token.gridX);
+            token.gridY = clampInt(msg.gridY, 0, maxY, token.gridY);
+            token.updatedAt = roomConfig.updatedAt = new Date().toISOString();
+            broadcastAll({ type: 'token:updated', token: Object.assign({}, token) });
+            break;
+          }
+          case 'token:create': {
+            if (!isDm) { replyError('Only the DM can spawn tokens.'); return; }
+            if (!C.isValidImageUrl(msg.token.imageUrl)) throw new Error('Invalid token image URL.');
+            var sizeCells = clampInt(msg.token.sizeCells, 1, 4, 1);
+            var hpMax = clampInt(msg.token.hpMax, 1, 9999, 20);
+            var hpCur = clampInt(msg.token.hpCurrent, 0, 9999, hpMax);
+            var validOwner = msg.token.ownerPlayerId && playersMap.has(msg.token.ownerPlayerId) ? msg.token.ownerPlayerId : null;
+            var ts = new Date().toISOString();
+            var created = {
+              id: randomId(),
+              roomId: roomCode,
+              name: sanitizeText(msg.token.name, 48, 'New Token'),
+              imageUrl: String(msg.token.imageUrl).trim(),
+              gridX: clampInt(msg.token.gridX, 0, Math.max(0, roomConfig.gridCols - sizeCells), 0),
+              gridY: clampInt(msg.token.gridY, 0, Math.max(0, roomConfig.gridRows - sizeCells), 0),
+              sizeCells: sizeCells,
+              ownerPlayerId: validOwner,
+              ringColor: validHex(msg.token.ringColor, '#d97706'),
+              hpCurrent: hpCur,
+              hpMax: hpMax,
+              initiative: clampInt(msg.token.initiative, -20, 99, 10),
+              notes: sanitizeText(msg.token.notes, 200, ''),
+              updatedAt: ts,
+            };
+            tokensMap.set(created.id, created);
+            roomConfig.updatedAt = ts;
+            broadcastAll({ type: 'token:created', token: Object.assign({}, created) });
+            break;
+          }
+          case 'token:update': {
+            if (!isDm) { replyError('Only the DM can edit token properties.'); return; }
+            var existing = tokensMap.get(msg.tokenId);
+            if (!existing) return;
+            var p = msg.patch || {};
+            if (p.imageUrl !== undefined) {
+              if (!C.isValidImageUrl(p.imageUrl)) throw new Error('Invalid token image URL.');
+              existing.imageUrl = String(p.imageUrl).trim();
+            }
+            var ns = p.sizeCells !== undefined ? clampInt(p.sizeCells, 1, 4, existing.sizeCells) : existing.sizeCells;
+            existing.sizeCells = ns;
+            existing.gridX = p.gridX !== undefined
+              ? clampInt(p.gridX, 0, Math.max(0, roomConfig.gridCols - ns), existing.gridX)
+              : clampInt(existing.gridX, 0, Math.max(0, roomConfig.gridCols - ns), 0);
+            existing.gridY = p.gridY !== undefined
+              ? clampInt(p.gridY, 0, Math.max(0, roomConfig.gridRows - ns), existing.gridY)
+              : clampInt(existing.gridY, 0, Math.max(0, roomConfig.gridRows - ns), 0);
+            if (p.ownerPlayerId !== undefined) {
+              existing.ownerPlayerId = p.ownerPlayerId && playersMap.has(p.ownerPlayerId) ? p.ownerPlayerId : null;
+            }
+            if (p.name !== undefined) existing.name = sanitizeText(p.name, 48, existing.name);
+            if (p.ringColor !== undefined) existing.ringColor = validHex(p.ringColor, existing.ringColor);
+            if (p.hpMax !== undefined) existing.hpMax = clampInt(p.hpMax, 1, 9999, existing.hpMax);
+            if (p.hpCurrent !== undefined) existing.hpCurrent = clampInt(p.hpCurrent, 0, 9999, existing.hpCurrent);
+            if (p.initiative !== undefined) existing.initiative = clampInt(p.initiative, -20, 99, existing.initiative);
+            if (p.notes !== undefined) existing.notes = sanitizeText(p.notes, 200, '');
+            existing.updatedAt = roomConfig.updatedAt = new Date().toISOString();
+            broadcastAll({ type: 'token:updated', token: Object.assign({}, existing) });
+            break;
+          }
+          case 'token:delete': {
+            if (!isDm) { replyError('Only the DM can remove tokens.'); return; }
+            if (tokensMap.delete(msg.tokenId)) {
+              broadcastAll({ type: 'token:deleted', tokenId: msg.tokenId });
+            }
+            break;
+          }
+          case 'board:update': {
+            if (!isDm) { replyError('Only the DM can configure the board.'); return; }
+            applyBoardUpdate(msg.patch || {});
+            if (msg.patch && msg.patch.clearTokens) {
+              pushMessage({
+                roomId: roomCode,
+                senderPlayerId: actor.id,
+                senderName: actor.name,
+                senderRole: 'dm',
+                messageType: 'system',
+                visibility: 'public',
+                content: actor.name + ' jumped the table to ' + roomConfig.name + '.',
+                dicePayload: null,
+              });
+            }
+            broadcastFullState();
+            break;
+          }
+          case 'board:loadText': {
+            if (!isDm) { replyError('Only the DM can load a map config file.'); return; }
+            var rawText = typeof msg.configText === 'string' ? msg.configText : '';
+            if (!rawText && typeof msg.configUrl === 'string' && msg.configUrl.trim()) {
+              rawText = await M.fetchRemoteMapText(msg.configUrl);
+            } else if (!rawText && typeof msg.mapFilename === 'string') {
+              rawText = (await M.fetchStaticPremadeMapText(msg.mapFilename)) || '';
+            }
+            if (!rawText.trim()) {
+              replyError('Map initialization file was empty or not found.');
+              return;
+            }
+            applyMapConfigText(rawText);
+            pushMessage({
+              roomId: roomCode,
+              senderPlayerId: actor.id,
+              senderName: actor.name,
+              senderRole: 'dm',
+              messageType: 'system',
+              visibility: 'public',
+              content: actor.name + ' loaded a new map initialization file.',
+              dicePayload: null,
+            });
+            broadcastFullState();
+            break;
+          }
+          case 'turn:next': {
+            var list = getSortedTokens();
+            if (!list.length) return;
+            var curIdx = roomConfig.activeTurnIndex % list.length;
+            var curTok = list[curIdx];
+            if (!isDm && (!curTok || curTok.ownerPlayerId !== actor.id)) {
+              replyError('Only the DM or active player can advance the turn.');
+              return;
+            }
+            var nextIdx = curIdx + 1;
+            var nextRound = roomConfig.roundNumber;
+            if (nextIdx >= list.length) { nextIdx = 0; nextRound += 1; }
+            applyBoardUpdate({ activeTurnIndex: nextIdx, roundNumber: nextRound });
+            broadcastAll({ type: 'board:updated', room: Object.assign({}, roomConfig) });
+            break;
+          }
+          case 'turn:prev': {
+            if (!isDm) { replyError('Only the DM can rewind turns.'); return; }
+            var listP = getSortedTokens();
+            if (!listP.length) return;
+            var prevIdx = (roomConfig.activeTurnIndex % listP.length) - 1;
+            var prevRound = roomConfig.roundNumber;
+            if (prevIdx < 0) { prevIdx = listP.length - 1; prevRound = Math.max(1, prevRound - 1); }
+            applyBoardUpdate({ activeTurnIndex: prevIdx, roundNumber: prevRound });
+            broadcastAll({ type: 'board:updated', room: Object.assign({}, roomConfig) });
+            break;
+          }
+          case 'turn:toggleLock': {
+            if (!isDm) { replyError('Only the DM can toggle turn lock.'); return; }
+            applyBoardUpdate({ turnLock: Boolean(msg.turnLock) });
+            broadcastAll({ type: 'board:updated', room: Object.assign({}, roomConfig) });
+            break;
+          }
+          case 'chat:send': {
+            var content = sanitizeText(msg.content, 500, '');
+            if (!content) return;
+            var chatMsg = pushMessage({
+              roomId: roomCode,
+              senderPlayerId: actor.id,
+              senderName: actor.name,
+              senderRole: actor.role,
+              messageType: 'chat',
+              visibility: 'public',
+              content: content,
+              dicePayload: null,
+            });
+            broadcastAll({ type: 'chat:message', message: chatMsg });
+            break;
+          }
+          case 'dice:roll': {
+            var payload = rollDiceCrypto(msg.counts, msg.modifier, msg.label);
+            var visibility = msg.visibility === 'dm_only' ? 'dm_only' : 'public';
+            var summary = payload.groups.map(function (g) { return g.count + 'd' + g.sides; }).join(' + ');
+            var modText = payload.modifier === 0 ? '' : (payload.modifier > 0 ? ' + ' + payload.modifier : ' - ' + Math.abs(payload.modifier));
+            var diceMsg = pushMessage({
+              roomId: roomCode,
+              senderPlayerId: actor.id,
+              senderName: actor.name,
+              senderRole: actor.role,
+              messageType: 'dice',
+              visibility: visibility,
+              content: summary + modText + ' = ' + payload.total,
+              dicePayload: payload,
+            });
+            if (visibility === 'dm_only') {
+              broadcastAll({ type: 'chat:message', message: diceMsg }, function (target) {
+                return target.role === 'dm' || target.id === actor.id;
+              });
+            } else {
+              broadcastAll({ type: 'chat:message', message: diceMsg });
+            }
+            break;
+          }
+        }
+      } catch (err) {
+        replyError((err && err.message) || 'Action failed.');
+      }
+    }
+
+    peer.on('connection', function (conn) {
+      var clientEntry = { conn: conn, player: null };
+      remoteClients.add(clientEntry);
+
+      conn.on('data', function (raw) {
+        if (!raw || typeof raw !== 'object') return;
+        if (!clientEntry.player) {
+          if (raw.type === 'p2p:reauth') {
+            var matched = Array.from(playersMap.values()).find(function (p) {
+              return p.sessionToken === raw.sessionToken && String(raw.roomId || '').toUpperCase() === roomCode;
+            });
+            if (!matched) {
+              sendConn(conn, { type: 'p2p:error', message: 'Session expired or invalid.' });
+              return;
+            }
+            matched.info.isOnline = true;
+            matched.info.lastSeenAt = new Date().toISOString();
+            clientEntry.player = matched.info;
+            sendConn(conn, {
+              type: 'p2p:joined',
+              auth: {
+                roomId: roomCode,
+                playerId: matched.info.id,
+                sessionToken: matched.sessionToken,
+                role: matched.info.role,
+                playerName: matched.info.name,
+                dmPasscode: matched.info.role === 'dm' ? dmPasscode : undefined,
+              },
+              state: buildStateForPlayer(matched.info),
+            });
+            broadcastAll({ type: 'players:updated', players: getPublicPlayers() });
+            return;
+          }
+
+          if (raw.type === 'p2p:join') {
+            var role = raw.role === 'dm' ? 'dm' : 'player';
+            if (role === 'dm') {
+              var supplied = typeof raw.dmPasscode === 'string' ? raw.dmPasscode.trim() : '';
+              if (!supplied || supplied !== dmPasscode) {
+                sendConn(conn, { type: 'p2p:error', message: 'Invalid DM passcode for this room.' });
+                return;
+              }
+            }
+            var newId = randomId();
+            var sToken = generateToken();
+            var pName = sanitizeText(raw.playerName, 40, role === 'dm' ? 'Dungeon Master' : 'Adventurer');
+            var pColor = validHex(raw.color, role === 'dm' ? '#f59e0b' : '#3b82f6');
+            var pInfo = {
+              id: newId,
+              roomId: roomCode,
+              name: pName,
+              role: role,
+              color: pColor,
+              isOnline: true,
+              lastSeenAt: new Date().toISOString(),
+            };
+            playersMap.set(newId, { info: pInfo, sessionToken: sToken });
+            clientEntry.player = pInfo;
+
+            var joinMsg = pushMessage({
+              roomId: roomCode,
+              senderPlayerId: newId,
+              senderName: pName,
+              senderRole: role,
+              messageType: 'system',
+              visibility: 'public',
+              content: pName + ' joined the table (' + (role === 'dm' ? 'DM' : 'Player') + ').',
+              dicePayload: null,
+            });
+            sendConn(conn, {
+              type: 'p2p:joined',
+              auth: {
+                roomId: roomCode,
+                playerId: newId,
+                sessionToken: sToken,
+                role: role,
+                playerName: pName,
+                dmPasscode: role === 'dm' ? dmPasscode : undefined,
+              },
+              state: buildStateForPlayer(pInfo),
+            });
+            broadcastAll({ type: 'players:updated', players: getPublicPlayers() });
+            broadcastAll({ type: 'chat:message', message: joinMsg });
+            return;
+          }
+
+          sendConn(conn, { type: 'p2p:error', message: 'Join room first.' });
+          return;
+        }
+
+        if (raw.type === 'p2p:join' || raw.type === 'p2p:reauth') return;
+        handleAction(clientEntry.player, raw, function (errText) {
+          sendConn(conn, { type: 'error', message: errText });
+        });
+      });
+
+      function onDrop() {
+        remoteClients.delete(clientEntry);
+        var p = clientEntry.player;
+        if (!p) return;
+        var stillOnline = Array.from(remoteClients).some(function (c) {
+          return c.player && c.player.id === p.id;
+        });
+        if (!stillOnline) {
+          var stored = playersMap.get(p.id);
+          if (stored) {
+            stored.info.isOnline = false;
+            stored.info.lastSeenAt = new Date().toISOString();
+            broadcastAll({ type: 'players:updated', players: getPublicPlayers() });
+          }
+        }
+      }
+      conn.on('close', onDrop);
+      conn.on('error', onDrop);
+    });
+
+    peer.on('disconnected', function () {
+      signalingConnected = false;
+      connListeners.forEach(function (fn) { fn(false); });
+      if (!closed && peer && !peer.destroyed) {
+        setTimeout(function () {
+          if (!closed && peer && !peer.destroyed && peer.disconnected) {
+            try { peer.reconnect(); } catch (e) {}
+          }
+        }, 1500);
+      }
+    });
+
+    peer.on('open', function () {
+      signalingConnected = true;
+      connListeners.forEach(function (fn) { fn(true); });
+    });
+
+    var transport = {
+      send: function (msg) {
+        handleAction(dmPlayer, msg, function (errText) {
+          emitLocal({ type: 'error', message: errText });
+        });
+      },
+      subscribe: function (handler) {
+        localListeners.add(handler);
+        return function () { localListeners.delete(handler); };
+      },
+      onConnectionChange: function (handler) {
+        connListeners.add(handler);
+        handler(signalingConnected);
+        return function () { connListeners.delete(handler); };
+      },
+      isConnected: function () { return signalingConnected; },
+      close: function () {
+        closed = true;
+        remoteClients.forEach(function (c) { try { c.conn.close(); } catch (e) {} });
+        remoteClients.clear();
+        try { peer.destroy(); } catch (e) {}
+      },
+    };
+
+    return {
+      auth: {
+        roomId: roomCode,
+        playerId: dmPlayerId,
+        sessionToken: dmSessionToken,
+        role: 'dm',
+        playerName: dmName,
+        dmPasscode: dmPasscode,
+      },
+      initialState: buildStateForPlayer(dmPlayer),
+      transport: transport,
+    };
+  }
+
+  /* Player / Co-DM Client Session */
+  async function joinHostedRoom(params) {
+    var PeerCtor = requirePeerConstructor();
+    var roomCode = String(params.roomId || '').trim().toUpperCase();
+    if (!roomCode) throw new Error('Enter the room code shared by your DM.');
+
+    var peer = new PeerCtor({
+      debug: 0,
+      config: { iceServers: ICE_SERVERS },
+    });
+    var hostPeerId = PEER_PREFIX + roomCode;
+
+    var joined = await new Promise(function (resolve, reject) {
+      var settled = false;
+      var activeConn = null;
+
+      function fail(message) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { if (activeConn) activeConn.close(); } catch (e) {}
+        try { peer.destroy(); } catch (e) {}
+        reject(new Error(message));
+      }
+
+      var timer = setTimeout(function () {
+        fail('Could not reach room ' + roomCode + '. Verify the code and ensure the DM host tab is open.');
+      }, 12000);
+
+      peer.once('error', function (err) {
+        if (err && err.type === 'peer-unavailable') {
+          fail('Room ' + roomCode + ' was not found or the DM host is offline.');
+        } else {
+          fail((err && err.message) || 'Unable to connect to room via PeerJS.');
+        }
+      });
+
+      peer.once('open', function () {
+        var conn = peer.connect(hostPeerId, { reliable: true });
+        activeConn = conn;
+        conn.once('open', function () {
+          conn.send({
+            type: 'p2p:join',
+            playerName: params.playerName,
+            role: params.role,
+            dmPasscode: params.dmPasscode,
+            color: params.color,
+          });
+        });
+
+        function onInitial(raw) {
+          if (!raw || typeof raw !== 'object') return;
+          if (raw.type === 'p2p:joined') {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            conn.off('data', onInitial);
+            resolve({ conn: conn, auth: raw.auth, initialState: raw.state });
+          } else if (raw.type === 'p2p:error') {
+            fail(raw.message);
+          }
+        }
+        conn.on('data', onInitial);
+        conn.once('error', function () { fail('Connection error reaching room ' + roomCode + '.'); });
+        conn.once('close', function () { fail('Connection to room ' + roomCode + ' closed.'); });
+      });
+    });
+
+    var currentConn = joined.conn;
+    var connected = Boolean(currentConn && currentConn.open);
+    var closed = false;
+    var reconnectTimer = null;
+    var retryDelay = 1200;
+    var listeners = new Set();
+    var connListeners = new Set();
+
+    function setConnected(next) {
+      connected = next;
+      connListeners.forEach(function (fn) { fn(next); });
+    }
+
+    function attachConn(c) {
+      currentConn = c;
+      c.on('data', function (raw) {
+        if (!raw || typeof raw !== 'object') return;
+        if (raw.type === 'p2p:joined') {
+          listeners.forEach(function (fn) { fn({ type: 'room:state', state: raw.state }); });
+          return;
+        }
+        if (raw.type === 'p2p:error') {
+          listeners.forEach(function (fn) { fn({ type: 'error', message: raw.message }); });
+          return;
+        }
+        listeners.forEach(function (fn) { fn(raw); });
+      });
+
+      function onDrop() {
+        if (closed) return;
+        setConnected(false);
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(function () {
+          if (closed || peer.destroyed) return;
+          try {
+            if (peer.disconnected) peer.reconnect();
+            var nextConn = peer.connect(hostPeerId, { reliable: true });
+            nextConn.once('open', function () {
+              retryDelay = 1200;
+              setConnected(true);
+              nextConn.send({
+                type: 'p2p:reauth',
+                roomId: joined.auth.roomId,
+                sessionToken: joined.auth.sessionToken,
+              });
+            });
+            attachConn(nextConn);
+          } catch (e) {
+            retryDelay = Math.min(6000, retryDelay * 1.5);
+          }
+        }, retryDelay);
+      }
+      c.on('close', onDrop);
+      c.on('error', onDrop);
+    }
+
+    attachConn(joined.conn);
+
+    var transport = {
+      send: function (msg) {
+        if (currentConn && currentConn.open) currentConn.send(msg);
+      },
+      subscribe: function (handler) {
+        listeners.add(handler);
+        return function () { listeners.delete(handler); };
+      },
+      onConnectionChange: function (handler) {
+        connListeners.add(handler);
+        handler(connected);
+        return function () { connListeners.delete(handler); };
+      },
+      isConnected: function () { return connected; },
+      close: function () {
+        closed = true;
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        try { if (currentConn) currentConn.close(); } catch (e) {}
+        try { peer.destroy(); } catch (e) {}
+      },
+    };
+
+    return {
+      auth: joined.auth,
+      initialState: joined.initialState,
+      transport: transport,
+    };
+  }
+
+  global.VTT_P2P = {
+    createHostedRoom: createHostedRoom,
+    joinHostedRoom: joinHostedRoom,
+  };
+})(window);
