@@ -7,28 +7,7 @@
     },
   ];
 
-  var TOKEN_PRESETS = [
-    {
-      label: 'Vanguard Paladin',
-      url: 'images/token_paladin_knight_1796366930701.jpg',
-      defaultColor: '#3b82f6',
-    },
-    {
-      label: 'Arcane Spellcaster',
-      url: 'images/token_arcane_mage_1796366931194.jpg',
-      defaultColor: '#10b981',
-    },
-    {
-      label: 'Shadow Rogue',
-      url: 'images/token_shadow_rogue_1796366931589.jpg',
-      defaultColor: '#f59e0b',
-    },
-    {
-      label: 'Crimson Drake',
-      url: 'images/token_crimson_dragon_1796366931579.jpg',
-      defaultColor: '#ef4444',
-    },
-  ];
+  var TOKEN_PRESETS = [];
 
   var PLAYER_COLORS = [
     '#3b82f6',
@@ -55,11 +34,6 @@
     'GRID_COLOR=#e2e8f0',
     'GRID_OPACITY=0.28',
     'BATTLEMAP_URL=images/battlemap_stone_keep_1796366930073.jpg',
-    '',
-    'TOKEN=Ser Alaric | images/token_paladin_knight_1796366930701.jpg | 1 | E6 | #3b82f6 | 1 | Vanguard Paladin',
-    'TOKEN=Archmage Veylan | images/token_arcane_mage_1796366931194.jpg | 1 | D8 | #10b981 | 2 | Arcane Spellcaster',
-    'TOKEN=Lyra Nightwind | images/token_shadow_rogue_1796366931589.jpg | 1 | G5 | #f59e0b | 3 | Shadow Scout',
-    'TOKEN=Ignis Wyrm | images/token_crimson_dragon_1796366931579.jpg | 2 | N6 | #ef4444 |  | Crimson Drake Boss',
     '',
   ].join('\n');
 

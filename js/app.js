@@ -31,6 +31,9 @@
     trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
     send: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>',
     check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>',
+    line: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="19" x2="19" y2="5"/></svg>',
+    circle: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8"/></svg>',
+    rect: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="5" width="16" height="14" rx="1.5"/></svg>',
   };
 
   function getRoot() {
@@ -116,7 +119,7 @@
       '          <span class="field-label">Player Accent Color</span>' +
       '          <div class="swatches">' + swatches + '</div>' +
       '        </div>' +
-      '        <button id="join-btn" type="submit" class="btn primary lg">' + SVG.arrow + '<span>Enter Game Room</span></button>' +
+        '        <button id="join-btn" type="submit" class="btn primary lg">' + SVG.arrow + '<span>Enter Game Room</span></button>' +
       '      </form>' +
       '    </section>' +
       '  </main>' +
@@ -154,6 +157,7 @@
           playerName: name,
           role: 'player',
           color: selectedColor,
+          onStatus: function (msg) { btn.querySelector('span').textContent = msg; },
         });
         renderGameRoom(session);
       } catch (err) {
@@ -209,6 +213,10 @@
       '          <div><label class="field-label" for="dm-rows">Lines / Rows (1, 2...)</label><input id="dm-rows" class="input mono" type="number" min="4" max="40" value="30"></div>' +
       '          <div><label class="field-label" for="dm-dpi">Square DPI (px/sq)</label><input id="dm-dpi" class="input mono" type="number" min="28" max="160" value="70"></div>' +
       '        </div>' +
+      '        <details class="signaling-details">' +
+      '          <summary class="muted-note">Signaling Server (optional — default 0.peerjs.com)</summary>' +
+      '          <div style="margin-top:8px"><input id="dm-peer-server" class="input sm mono" type="text" placeholder="0.peerjs.com (or custom PeerJS server URL)" value="' + C.escapeHtml(P2P.getStoredPeerServerRaw()) + '"></div>' +
+      '        </details>' +
       '        <button id="dm-host-btn" type="submit" class="btn primary lg">' + SVG.plus + '<span>Host &amp; Enter Game Room as DM</span></button>' +
       '      </form>' +
       '      <form id="dm-rejoin-form" class="divider-top stack-sm">' +
@@ -366,6 +374,7 @@
         } else if (!configText && !selectedMapFile && remoteUrl) {
           configText = await M.fetchRemoteMapText(remoteUrl);
         }
+        var dmServerVal = document.getElementById('dm-peer-server').value.trim();
         var hosted = await P2P.createHostedRoom({
           roomName: roomNameEl.value.trim(),
           dmName: document.getElementById('dm-name').value.trim(),
@@ -375,6 +384,8 @@
           gridRows: Number(rowsEl.value),
           cellSize: Number(dpiEl.value),
           configText: configText || undefined,
+          signalingServer: dmServerVal,
+          onStatus: function (msg) { hostBtn.querySelector('span').textContent = msg; },
         });
         renderGameRoom(hosted);
       } catch (err) {
@@ -394,11 +405,14 @@
       rbtn.disabled = true;
       rbtn.querySelector('span').textContent = 'Joining...';
       try {
+        var rejoinServerVal = document.getElementById('dm-peer-server').value.trim();
         var joined = await P2P.joinHostedRoom({
           roomId: code,
           playerName: dmName,
           role: 'dm',
           dmPasscode: pass,
+          signalingServer: rejoinServerVal,
+          onStatus: function (msg) { rbtn.querySelector('span').textContent = msg; },
         });
         renderGameRoom(joined);
       } catch (err) {
@@ -457,7 +471,7 @@
       '      <span class="muted-note">·</span>' +
       '      <span id="hdr-turn-name" class="turn-name">No Tokens</span>' +
       (isDm ? '<button id="btn-prev-turn" type="button" class="btn ghost icon" title="Previous turn">' + SVG.left + '</button>' : '') +
-      '      <button id="btn-next-turn" type="button" class="btn primary sm hidden"><span>' + (isDm ? 'Next' : 'End Turn') + '</span>' + SVG.right + '</button>' +
+      '      <button id="btn-next-turn" type="button" class="btn surface sm hidden"><span>' + (isDm ? 'Next' : 'End Turn') + '</span>' + SVG.right + '</button>' +
       (isDm ? '<button id="btn-turn-lock" type="button" class="btn ghost icon turn-lock-btn" title="Toggle turn lock">' + SVG.lock + '</button>' : '') +
       '    </div>' +
       '    <div class="row" style="flex-shrink:0">' +
@@ -467,7 +481,7 @@
       '      </div>' +
       (isDm
         ? '<button id="btn-export-txt" type="button" class="btn surface hide-sm" title="Export board setup to .txt file">' + SVG.download + '<span>Export .txt</span></button>' +
-          '<button id="btn-dm-panel" type="button" class="btn primary">' + SVG.sliders + '<span>DM Tools</span></button>'
+          '<button id="btn-dm-panel" type="button" class="btn surface" aria-expanded="false">' + SVG.sliders + '<span>Tools</span></button>'
         : '') +
       '      <button id="btn-mobile-chat" type="button" class="btn surface mobile-only">' + SVG.chat + '<span>Dice &amp; Chat</span></button>' +
       themeButtonHtml(false) +
@@ -482,12 +496,18 @@
       '      <div class="mobile-turn">' +
       '        <span id="mob-round" class="font-mono muted-note">R1</span>' +
       '        <span id="mob-turn" class="turn-name" style="max-width:110px">Ready</span>' +
-      '        <button id="mob-next" type="button" class="btn primary sm hidden">Next</button>' +
+      '        <button id="mob-next" type="button" class="btn surface sm hidden">Next</button>' +
       '      </div>' +
       '      <div id="selected-card" class="selected-card hidden"></div>' +
       '      <div class="canvas-tools">' +
       '        <button id="tool-move" type="button" class="btn sm active-chip">Move</button>' +
       '        <button id="tool-pan" type="button" class="btn sm ghost">Pan</button>' +
+      '        <button id="tool-ping" type="button" class="btn sm ghost" title="Ping map (Middle-click or Alt+Click)">Ping</button>' +
+      '        <span class="tool-sep"></span>' +
+      '        <button id="tool-line" type="button" class="btn sm ghost" title="Draw line" aria-label="Draw line">' + SVG.line + '</button>' +
+      '        <button id="tool-circle" type="button" class="btn sm ghost" title="Draw circle" aria-label="Draw circle">' + SVG.circle + '</button>' +
+      '        <button id="tool-rect" type="button" class="btn sm ghost" title="Draw rectangle" aria-label="Draw rectangle">' + SVG.rect + '</button>' +
+      '        <button id="tool-clear-shapes" type="button" class="btn sm ghost" title="' + (isDm ? 'Clear all drawings on map' : 'Clear your drawings') + '">Clear</button>' +
       '        <span class="tool-sep"></span>' +
       '        <button id="zoom-out" type="button" class="btn sm ghost" aria-label="Zoom out">-</button>' +
       '        <span id="zoom-readout" class="zoom-readout font-mono">100%</span>' +
@@ -569,6 +589,11 @@
       showToast('Exported ' + slug + '.txt');
     }
 
+    function getLocalColor() {
+      var me = (state.players || []).find(function (p) { return p.id === auth.playerId; });
+      return (me && me.color) || (isDm ? '#f59e0b' : '#3b82f6');
+    }
+
     var board = BOARD.createBoardCanvas({
       canvas: document.getElementById('board-canvas'),
       container: document.getElementById('board-stage'),
@@ -576,6 +601,9 @@
       zoomEl: document.getElementById('zoom-readout'),
       room: state.room,
       tokens: state.tokens,
+      players: state.players,
+      shapes: state.shapes || [],
+      localColor: getLocalColor(),
       playerId: auth.playerId,
       role: auth.role,
       onSelectToken: function (tid) {
@@ -591,6 +619,12 @@
         if (!muted) S.playTokenMove();
         board.update({ tokens: state.tokens });
         sendMsg({ type: 'token:move', tokenId: tid, gridX: gx, gridY: gy });
+      },
+      onPingMap: function (col, row) {
+        sendMsg({ type: 'map:ping', col: col, row: row });
+      },
+      onAddShape: function (s) {
+        sendMsg({ type: 'shape:add', kind: s.kind, x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2 });
       },
       onDropNewToken: isDm
         ? function (payload, gx, gy) {
@@ -631,8 +665,10 @@
       var sel = getSelectedToken();
       if (!sel) { card.classList.add('hidden'); return; }
       var owner = sel.ownerPlayerId ? state.players.find(function (p) { return p.id === sel.ownerPlayerId; }) : null;
+      var dm = state.players.find(function (p) { return p.role === 'dm'; });
+      var tokColor = (owner && owner.color) || (dm && dm.color) || sel.ringColor || '#f59e0b';
       card.innerHTML =
-        '<img src="' + C.escapeHtml(C.resolveAssetUrl(sel.imageUrl)) + '" alt="" style="border-color:' + C.escapeHtml(sel.ringColor) + '">' +
+        '<img src="' + C.escapeHtml(C.resolveAssetUrl(sel.imageUrl)) + '" alt="" style="border-color:' + C.escapeHtml(tokColor) + '">' +
         '<div style="min-width:0">' +
         '  <div class="selected-title">' + C.escapeHtml(sel.name) + '</div>' +
         '  <div class="selected-sub font-mono">Cell ' + M.gridToChessCoord(sel.gridX, sel.gridY) + (sel.number !== null && sel.number !== undefined && sel.number !== '' ? ' · #' + C.escapeHtml(sel.number) : '') + (owner ? ' · ' + C.escapeHtml(owner.name) : ' · DM') + '</div>' +
@@ -749,7 +785,7 @@
     function renderDmDock() {
       var dock = document.getElementById('dm-dock');
       if (!dock) return;
-      var html = '<span class="dm-dock-label hide-sm">Drag to map</span>';
+      var html = C.TOKEN_PRESETS.length ? '<span class="dm-dock-label hide-sm">Drag to map</span>' : '';
       html += C.TOKEN_PRESETS.map(function (p, i) {
         return (
           '<div class="dock-token js-dock-token" draggable="true" data-idx="' + i + '" title="Drag ' + C.escapeHtml(p.label) + ' onto battle map" style="border-color:' + p.defaultColor + '">' +
@@ -757,7 +793,7 @@
           '</div>'
         );
       }).join('');
-      html += '<button id="dock-custom" type="button" class="btn primary sm">' + SVG.plus + '<span class="hide-sm">Custom</span></button>';
+      html += '<button id="dock-custom" type="button" class="btn primary sm">' + SVG.plus + '<span class="hide-sm">Add Token</span></button>';
       dock.innerHTML = html;
 
       dock.querySelectorAll('.js-dock-token').forEach(function (el) {
@@ -788,8 +824,17 @@
       });
     }
 
+    function syncDmToolsBtn() {
+      var b = document.getElementById('btn-dm-panel');
+      if (!b) return;
+      b.classList.toggle('primary', dmPanelOpen);
+      b.classList.toggle('surface', !dmPanelOpen);
+      b.setAttribute('aria-expanded', dmPanelOpen ? 'true' : 'false');
+    }
+
     function renderDmDrawer() {
       var drawer = document.getElementById('dm-drawer');
+      syncDmToolsBtn();
       if (!isDm || !dmPanelOpen) { drawer.classList.add('hidden'); return; }
       drawer.classList.remove('hidden');
 
@@ -805,6 +850,15 @@
 
       var bodyHtml = '';
       if (dmPanelTab === 'tokens') {
+        var namesShown = state.room.showTokenNames !== false;
+        bodyHtml +=
+          '<div class="surface-box row-between">' +
+          '  <div>' +
+          '    <div style="font-size:12px;font-weight:700">Token Name Labels</div>' +
+          '    <div class="muted-note">Show or hide token names on the map</div>' +
+          '  </div>' +
+          '  <button id="dm-toggle-names" type="button" class="btn sm' + (namesShown ? ' primary' : ' surface') + '">' + (namesShown ? 'Names: ON' : 'Names: OFF') + '</button>' +
+          '</div>';
         if (sel) {
           bodyHtml +=
             '<form id="dm-edit-tok" class="surface-box stack-sm" style="border-color:var(--color-accent)">' +
@@ -828,24 +882,26 @@
         }
         bodyHtml +=
           '<form id="dm-new-tok" class="stack-sm">' +
-          '  <div class="row-between"><strong style="font-size:13px;color:var(--color-accent)">Add Token to Board</strong><span class="muted-note">Click preset or drag to map</span></div>' +
-          '  <div class="row-wrap">' +
-             C.TOKEN_PRESETS.map(function (p, i) {
-               return '<button type="button" class="preset-chip js-preset-tok" draggable="true" data-idx="' + i + '"><img src="' + C.escapeHtml(C.resolveAssetUrl(p.url)) + '" alt=""><span>' + C.escapeHtml(p.label) + '</span></button>';
-             }).join('') +
-          '  </div>' +
+          '  <div class="row-between"><strong style="font-size:13px;color:var(--color-accent)">Add Token to Board</strong>' + (C.TOKEN_PRESETS.length ? '<span class="muted-note">Click preset or drag to map</span>' : '') + '</div>' +
+          (C.TOKEN_PRESETS.length
+            ? '  <div class="row-wrap">' +
+                 C.TOKEN_PRESETS.map(function (p, i) {
+                   return '<button type="button" class="preset-chip js-preset-tok" draggable="true" data-idx="' + i + '"><img src="' + C.escapeHtml(C.resolveAssetUrl(p.url)) + '" alt=""><span>' + C.escapeHtml(p.label) + '</span></button>';
+                 }).join('') +
+              '  </div>'
+            : '') +
           '  <div class="grid-2">' +
-          '    <div><label class="field-label muted">Token Name</label><input id="nt-name" class="input sm" required value="Goblin Skirmisher"></div>' +
+          '    <div><label class="field-label muted">Token Name</label><input id="nt-name" class="input sm" required placeholder="e.g. Goblin Skirmisher"></div>' +
           '    <div><label class="field-label muted">Assign Owner</label><select id="nt-owner" class="select sm">' + ownerOpts('') + '</select></div>' +
           '  </div>' +
-          '  <div><label class="field-label muted">Token Image URL</label><input id="nt-url" class="input sm mono" required value="' + C.escapeHtml(C.TOKEN_PRESETS[2].url) + '"></div>' +
+          '  <div><label class="field-label muted">Token Image URL</label><input id="nt-url" class="input sm mono" required placeholder="https://example.com/token.png"></div>' +
           '  <div class="grid-3">' +
-          '    <div><label class="field-label muted">Location</label><input id="nt-coord" class="input sm mono upper" required value="I6"></div>' +
+          '    <div><label class="field-label muted">Location</label><input id="nt-coord" class="input sm mono upper" required value="A1"></div>' +
           '    <div><label class="field-label muted">Number (opt)</label><input id="nt-num" class="input sm mono" type="number" step="any" placeholder="—"></div>' +
           '    <div><label class="field-label muted">Size</label><select id="nt-size" class="select sm mono"><option value="1">1×1</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option></select></div>' +
           '  </div>' +
           '  <div class="row-between">' +
-          '    <input id="nt-color" type="color" value="#ef4444" style="width:42px;height:28px;border:none;background:none;cursor:pointer">' +
+          '    <input id="nt-color" type="color" value="#f59e0b" style="width:42px;height:28px;border:none;background:none;cursor:pointer">' +
           '    <div class="row"><div id="nt-drag" draggable="true" class="btn sm" style="cursor:grab">Drag to Map</div><button type="submit" class="btn primary sm">Place Token</button></div>' +
           '  </div>' +
           '</form>';
@@ -904,6 +960,7 @@
       document.getElementById('dm-drawer-close').addEventListener('click', function () {
         dmPanelOpen = false;
         drawer.classList.add('hidden');
+        syncDmToolsBtn();
       });
       drawer.querySelectorAll('.js-dm-tab').forEach(function (tb) {
         tb.addEventListener('click', function () {
@@ -916,6 +973,15 @@
       });
 
       if (dmPanelTab === 'tokens') {
+        var toggleNamesBtn = document.getElementById('dm-toggle-names');
+        if (toggleNamesBtn) {
+          toggleNamesBtn.addEventListener('click', function () {
+            sendMsg({
+              type: 'board:update',
+              patch: { showTokenNames: !(state.room.showTokenNames !== false) },
+            });
+          });
+        }
         var editForm = document.getElementById('dm-edit-tok');
         if (editForm && sel) {
           document.getElementById('dm-del-tok').addEventListener('click', function () {
@@ -957,10 +1023,16 @@
         var customDrag = document.getElementById('nt-drag');
         if (customDrag) {
           customDrag.addEventListener('dragstart', function (e) {
+            var dragUrl = document.getElementById('nt-url').value.trim();
+            if (!dragUrl) {
+              e.preventDefault();
+              showToast('Enter a Token Image URL before dragging to the map.', true);
+              return;
+            }
             var rawNum = document.getElementById('nt-num').value.trim();
             var payload = {
               name: document.getElementById('nt-name').value.trim() || 'Token',
-              imageUrl: document.getElementById('nt-url').value.trim() || C.TOKEN_PRESETS[0].url,
+              imageUrl: dragUrl,
               sizeCells: Math.max(1, Math.min(4, Number(document.getElementById('nt-size').value) || 1)),
               ownerPlayerId: document.getElementById('nt-owner').value || null,
               ringColor: document.getElementById('nt-color').value,
@@ -1068,20 +1140,22 @@
         } else if (view === 'import') {
           body =
             '<form id="ctx-import-form" class="stack-sm">' +
-            '  <div class="row-wrap">' + C.TOKEN_PRESETS.map(function (p, i) {
-                 return '<button type="button" class="preset-chip js-ctx-preset" data-idx="' + i + '"><img src="' + C.escapeHtml(C.resolveAssetUrl(p.url)) + '" alt=""><span>' + C.escapeHtml(p.label.split(' ')[0]) + '</span></button>';
-               }).join('') + '</div>' +
+            (C.TOKEN_PRESETS.length
+              ? '  <div class="row-wrap">' + C.TOKEN_PRESETS.map(function (p, i) {
+                   return '<button type="button" class="preset-chip js-ctx-preset" data-idx="' + i + '"><img src="' + C.escapeHtml(C.resolveAssetUrl(p.url)) + '" alt=""><span>' + C.escapeHtml(p.label.split(' ')[0]) + '</span></button>';
+                 }).join('') + '</div>'
+              : '') +
             '  <div class="grid-2">' +
-            '    <div><label class="field-label muted">Token Name</label><input id="ci-name" class="input sm" required value="New Token"></div>' +
+            '    <div><label class="field-label muted">Token Name</label><input id="ci-name" class="input sm" required placeholder="e.g. Goblin"></div>' +
             '    <div><label class="field-label muted">Assign Control</label><select id="ci-owner" class="select sm"><option value="">DM Controlled</option>' +
                  state.players.map(function (p) { return '<option value="' + C.escapeHtml(p.id) + '">' + C.escapeHtml(p.name) + '</option>'; }).join('') + '</select></div>' +
             '  </div>' +
-            '  <div><label class="field-label muted">Token Image URL</label><input id="ci-url" class="input sm mono" required value="' + C.escapeHtml(C.TOKEN_PRESETS[0].url) + '"></div>' +
+            '  <div><label class="field-label muted">Token Image URL</label><input id="ci-url" class="input sm mono" required placeholder="https://example.com/token.png"></div>' +
             '  <div class="grid-2">' +
             '    <div><label class="field-label muted">Size (@ ' + state.room.cellSize + ' DPI)</label><select id="ci-size" class="select sm mono"><option value="1">1×1</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option></select></div>' +
             '    <div><label class="field-label muted">Number (optional)</label><input id="ci-num" class="input sm mono" type="number" step="any" placeholder="—"></div>' +
             '  </div>' +
-            '  <div class="row-between"><input id="ci-color" type="color" value="' + C.TOKEN_PRESETS[0].defaultColor + '" style="width:40px;height:28px;border:none;background:none">' +
+            '  <div class="row-between"><input id="ci-color" type="color" value="#f59e0b" style="width:40px;height:28px;border:none;background:none">' +
             '  <button type="submit" class="btn primary sm">Place at ' + coord + '</button></div>' +
             '</form>';
         } else if (view === 'assign') {
@@ -1306,15 +1380,21 @@
       if (isDm) renderDmEntry(); else renderPlayerEntry();
     });
 
-    document.getElementById('tool-move').addEventListener('click', function () {
-      board.setToolMode('move');
-      document.getElementById('tool-move').className = 'btn sm active-chip';
-      document.getElementById('tool-pan').className = 'btn sm ghost';
-    });
-    document.getElementById('tool-pan').addEventListener('click', function () {
-      board.setToolMode('pan');
-      document.getElementById('tool-pan').className = 'btn sm active-chip';
-      document.getElementById('tool-move').className = 'btn sm ghost';
+    function setActiveTool(mode) {
+      board.setToolMode(mode);
+      ['move', 'pan', 'ping', 'line', 'circle', 'rect'].forEach(function (t) {
+        var el = document.getElementById('tool-' + t);
+        if (el) el.className = 'btn sm ' + (mode === t ? 'active-chip' : 'ghost');
+      });
+    }
+    document.getElementById('tool-move').addEventListener('click', function () { setActiveTool('move'); });
+    document.getElementById('tool-pan').addEventListener('click', function () { setActiveTool('pan'); });
+    document.getElementById('tool-ping').addEventListener('click', function () { setActiveTool('ping'); });
+    document.getElementById('tool-line').addEventListener('click', function () { setActiveTool('line'); });
+    document.getElementById('tool-circle').addEventListener('click', function () { setActiveTool('circle'); });
+    document.getElementById('tool-rect').addEventListener('click', function () { setActiveTool('rect'); });
+    document.getElementById('tool-clear-shapes').addEventListener('click', function () {
+      sendMsg({ type: 'shape:clear' });
     });
     document.getElementById('zoom-out').addEventListener('click', function () { board.zoomBy(-0.15); });
     document.getElementById('zoom-in').addEventListener('click', function () { board.zoomBy(0.15); });
@@ -1404,12 +1484,30 @@
             state.messages = state.messages.concat([msg.message]);
           }
           break;
+        case 'map:ping':
+          board.addPing(msg.ping);
+          return;
+        case 'shape:added':
+          state.shapes = state.shapes || [];
+          if (!state.shapes.some(function (s) { return s.id === msg.shape.id; })) {
+            state.shapes = state.shapes.concat([msg.shape]);
+          }
+          board.update({ shapes: state.shapes });
+          return;
+        case 'shape:cleared':
+          if (msg.scope === 'all') {
+            state.shapes = [];
+          } else {
+            state.shapes = (state.shapes || []).filter(function (s) { return s.ownerPlayerId !== msg.ownerPlayerId; });
+          }
+          board.update({ shapes: state.shapes });
+          return;
         case 'error':
           showToast(msg.message, true);
           return;
       }
       var act = getActiveToken();
-      board.update({ room: state.room, tokens: state.tokens, activeTokenId: act ? act.id : null, selectedTokenId: selectedTokenId });
+      board.update({ room: state.room, tokens: state.tokens, players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act ? act.id : null, selectedTokenId: selectedTokenId });
       syncHeader();
       syncSelectedCard();
       renderMessages();
@@ -1418,7 +1516,7 @@
 
     // Initial paint
     var act0 = getActiveToken();
-    board.update({ room: state.room, tokens: state.tokens, activeTokenId: act0 ? act0.id : null, selectedTokenId: null });
+    board.update({ room: state.room, tokens: state.tokens, players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act0 ? act0.id : null, selectedTokenId: null });
     syncHeader();
     syncSelectedCard();
     renderDiceTray();

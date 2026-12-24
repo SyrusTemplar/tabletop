@@ -1,6 +1,6 @@
 # Tabletop - Full Test Battleground Configuration File
-# Both '#' and '//' comment lines are supported by the parser.
-// This file demonstrates every supported tag and documents all accepted aliases.
+# Both '#' and "'" comment lines are supported by the parser.
+' This file demonstrates every supported tag and documents all accepted aliases.
 
 # --- Room & Map Title ---
 # Accepted aliases: ROOM_NAME, NAME (max 60 chars)
@@ -46,11 +46,11 @@ TOKEN=Citadel Siege Ram | https://example.com/assets/tokens/siege_ram.png | 3 | 
 TOKEN=Ancient Tide Wyrm | https://example.com/assets/tokens/ancient_tide_wyrm.png | 4 | Z4 | #ef4444 | 100 | Gargantuan 4x4 boss encounter
 
 # --- Optional: Uncomment lines below to test alias tags ---
-// NAME=Alias Override Example
-// COLS=30
-// ROWS=30
-// MAP_DPI=70
-// CELL_SIZE=70
-// SQUARE_PX=70
-// MAP_URL=https://example.com/assets/maps/alias_example_map.jpg
-// BG_URL=https://example.com/assets/maps/alias_example_bg.jpg
+' NAME=Alias Override Example
+' COLS=30
+' ROWS=30
+' MAP_DPI=70
+' CELL_SIZE=70
+' SQUARE_PX=70
+' MAP_URL=https://example.com/assets/maps/alias_example_map.jpg
+' BG_URL=https://example.com/assets/maps/alias_example_bg.jpg

@@ -3,19 +3,146 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tabletop</title>
+    <title>404 — Page Not Found | Tabletop</title>
+    <meta name="description" content="The requested page could not be found." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link id="theme-stylesheet" rel="stylesheet" href="./css/styles.css" />
     <script>
       (function () {
         var p = location.pathname;
         if (/\/dm\/?$/i.test(p)) {
-          var base = p.replace(/\/dm\/?$/i, '/');
-          location.replace(base + 'dm.html' + location.search + location.hash);
-        } else {
-          var root = p.replace(/[^/]*$/, '');
-          location.replace(root + 'index.html' + location.search + location.hash);
+          var dmBase = p.replace(/\/dm\/?$/i, '/');
+          location.replace(dmBase + 'dm.html' + location.search + location.hash);
+          return;
         }
+        try {
+          var t = localStorage.getItem('theme') === 'theme-light' ? 'theme-light' : 'theme-dark';
+          var r = document.documentElement;
+          r.classList.remove('theme-dark', 'theme-light', 'dark');
+          r.classList.add(t);
+          if (t === 'theme-dark') r.classList.add('dark');
+        } catch (e) {}
+
+        var base = './';
+        if (location.protocol !== 'file:') {
+          if (/\.github\.io$/i.test(location.hostname)) {
+            var seg = p.split('/').filter(Boolean)[0];
+            base = seg ? '/' + seg + '/' : '/';
+          } else if (/\/404\.html$/i.test(p)) {
+            base = p.replace(/\/404\.html$/i, '/');
+          } else {
+            base = '/';
+          }
+        }
+        window.VTT_404_BASE = base;
+        var sheet = document.getElementById('theme-stylesheet');
+        if (sheet) sheet.setAttribute('href', base + 'css/styles.css');
       })();
     </script>
   </head>
-  <body></body>
+  <body>
+    <div class="entry-shell">
+      <div class="entry-topbar">
+        <button
+          type="button"
+          class="btn surface theme-btn"
+          id="switch"
+          title="Dark/Light Theme"
+          aria-label="Toggle Dark or Light Theme"
+        >
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"></path>
+          </svg>
+          <span id="theme-label">Dark</span>
+        </button>
+      </div>
+
+      <main class="entry-main">
+        <section class="entry-card error-card" aria-labelledby="error-heading">
+          <div class="eyebrow">Tabletop · Error 404</div>
+          <div class="error-code" aria-hidden="true">404</div>
+          <h1 id="error-heading" class="entry-title">Page Not Found</h1>
+          <p class="entry-subtitle">
+            The page you requested does not exist, may have been moved, or the link is incorrect.
+          </p>
+          <div id="error-path" class="error-path" hidden></div>
+          <div class="error-actions">
+            <a id="home-link" href="./index.html" class="btn primary">Return to Tabletop</a>
+            <button id="back-btn" type="button" class="btn surface">Go Back</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      (function () {
+        var base = window.VTT_404_BASE || './';
+        var homeLink = document.getElementById('home-link');
+        if (homeLink) homeLink.setAttribute('href', base + 'index.html');
+
+        var pathEl = document.getElementById('error-path');
+        if (pathEl && location.protocol !== 'file:' && location.pathname) {
+          pathEl.textContent = location.pathname;
+          pathEl.hidden = false;
+        }
+
+        var backBtn = document.getElementById('back-btn');
+        if (backBtn) {
+          backBtn.addEventListener('click', function () {
+            if (window.history.length > 1) {
+              window.history.back();
+            } else {
+              location.href = base + 'index.html';
+            }
+          });
+        }
+
+        function currentTheme() {
+          try {
+            return localStorage.getItem('theme') === 'theme-light' ? 'theme-light' : 'theme-dark';
+          } catch (e) {
+            return 'theme-dark';
+          }
+        }
+
+        function applyTheme(next) {
+          var t = next === 'theme-light' ? 'theme-light' : 'theme-dark';
+          try {
+            localStorage.setItem('theme', t);
+          } catch (e) {}
+          var r = document.documentElement;
+          r.classList.remove('theme-dark', 'theme-light', 'dark');
+          r.classList.add(t);
+          if (t === 'theme-dark') r.classList.add('dark');
+          var label = document.getElementById('theme-label');
+          if (label) label.textContent = t === 'theme-light' ? 'Light' : 'Dark';
+        }
+
+        applyTheme(currentTheme());
+
+        var sw = document.getElementById('switch');
+        if (sw) {
+          sw.addEventListener('click', function () {
+            applyTheme(currentTheme() === 'theme-light' ? 'theme-dark' : 'theme-light');
+          });
+        }
+      })();
+    </script>
+  </body>
 </html>

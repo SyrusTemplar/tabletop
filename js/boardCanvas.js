@@ -12,6 +12,9 @@
     var state = {
       room: options.room,
       tokens: options.tokens || [],
+      players: options.players || [],
+      shapes: options.shapes || [],
+      localColor: options.localColor || (options.role === 'dm' ? '#f59e0b' : '#3b82f6'),
       activeTokenId: null,
       selectedTokenId: null,
       playerId: options.playerId,
@@ -25,13 +28,26 @@
 
     var imageCache = new Map();
     var drag = null;
+    var draftShape = null;
     var dropPreview = null;
+    var pings = [];
+    var PING_DURATION = 2600;
     var longPressTimer = null;
     var longPressHold = null;
     var lastLongPressAt = 0;
     var rafId = 0;
     var destroyed = false;
     var activeDragNewToken = null;
+
+    function resolveTokenColor(token) {
+      if (token && token.ownerPlayerId) {
+        var owner = state.players.find(function (p) { return p.id === token.ownerPlayerId; });
+        if (owner && owner.color) return owner.color;
+      }
+      var dm = state.players.find(function (p) { return p.role === 'dm'; });
+      if (dm && dm.color) return dm.color;
+      return (token && token.ringColor) || '#f59e0b';
+    }
 
     function getImage(url, isBg) {
       var resolved = C.resolveAssetUrl(url);
@@ -130,7 +146,76 @@
       };
     }
 
+    function isDrawTool(mode) {
+      return mode === 'line' || mode === 'circle' || mode === 'rect';
+    }
+
+    function drawShapeOnCtx(ctx, sh, cellSize, isDraft) {
+      if (!sh) return;
+      var x1 = sh.x1 * cellSize;
+      var y1 = sh.y1 * cellSize;
+      var x2 = sh.x2 * cellSize;
+      var y2 = sh.y2 * cellSize;
+      var color = sh.color || '#f59e0b';
+      var strokeW = Math.max(2.5, cellSize * 0.06);
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (isDraft) ctx.setLineDash([Math.max(6, cellSize * 0.14), Math.max(4, cellSize * 0.09)]);
+
+      if (sh.kind === 'line') {
+        ctx.globalAlpha = isDraft ? 0.5 : 0.45;
+        ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+        ctx.lineWidth = strokeW + 2.5;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        ctx.globalAlpha = isDraft ? 0.85 : 0.95;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = strokeW;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      } else if (sh.kind === 'circle') {
+        var radius = Math.hypot(x2 - x1, y2 - y1);
+        if (radius > 0.5) {
+          ctx.beginPath();
+          ctx.arc(x1, y1, radius, 0, Math.PI * 2);
+          ctx.globalAlpha = isDraft ? 0.14 : 0.2;
+          ctx.fillStyle = color;
+          ctx.fill();
+          ctx.globalAlpha = isDraft ? 0.82 : 0.92;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = strokeW;
+          ctx.stroke();
+        }
+      } else if (sh.kind === 'rect') {
+        var rx = Math.min(x1, x2);
+        var ry = Math.min(y1, y2);
+        var rw = Math.abs(x2 - x1);
+        var rh = Math.abs(y2 - y1);
+        if (rw > 0.5 || rh > 0.5) {
+          ctx.globalAlpha = isDraft ? 0.12 : 0.18;
+          ctx.fillStyle = color;
+          ctx.fillRect(rx, ry, rw, rh);
+          ctx.globalAlpha = isDraft ? 0.82 : 0.92;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = strokeW;
+          ctx.strokeRect(rx, ry, rw, rh);
+        }
+      }
+      ctx.restore();
+    }
+
     function updateCursor() {
+      if (state.toolMode === 'ping' || isDrawTool(state.toolMode)) {
+        canvas.style.cursor = 'crosshair';
+        return;
+      }
       var hov = state.hoverTokenId
         ? state.tokens.find(function (t) { return t.id === state.hoverTokenId; })
         : null;
@@ -271,6 +356,16 @@
           ctx.restore();
         }
 
+        // Drawn shapes (descriptions/AOEs) beneath tokens
+        if (state.shapes && state.shapes.length > 0) {
+          for (var si = 0; si < state.shapes.length; si++) {
+            drawShapeOnCtx(ctx, state.shapes[si], room.cellSize, false);
+          }
+        }
+        if (draftShape) {
+          drawShapeOnCtx(ctx, draftShape, room.cellSize, true);
+        }
+
         // Tokens
         var sorted = state.tokens.slice().sort(function (a, b) {
           if (drag && drag.tokenId === a.id) return 1;
@@ -342,10 +437,12 @@
           }
           ctx.restore();
 
+          var tokenColor = resolveTokenColor(token);
+
           ctx.save();
           ctx.beginPath();
           ctx.arc(tcx, tcy, rad, 0, Math.PI * 2);
-          ctx.strokeStyle = token.ringColor || '#d97706';
+          ctx.strokeStyle = tokenColor;
           ctx.lineWidth = Math.max(2.5, room.cellSize * 0.055);
           ctx.stroke();
           ctx.restore();
@@ -374,7 +471,7 @@
             ctx.closePath();
             ctx.fillStyle = isLight ? '#181411' : '#0b0e14';
             ctx.fill();
-            ctx.strokeStyle = token.ringColor || '#d97706';
+            ctx.strokeStyle = tokenColor;
             ctx.lineWidth = 1.75;
             ctx.stroke();
             ctx.fillStyle = '#f8fafc';
@@ -384,19 +481,78 @@
             ctx.restore();
           }
 
-          ctx.save();
-          ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
-          var tw = ctx.measureText(token.name).width;
-          var pillW = Math.min(span * 1.45, tw + 10);
-          var pillX = tcx - pillW / 2;
-          var pillY = tcy + rad + 5;
-          ctx.fillStyle = 'rgba(11,14,20,0.84)';
-          ctx.fillRect(pillX, pillY, pillW, 16);
-          ctx.fillStyle = isActive ? '#fcd34d' : '#e2e8f0';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(token.name, tcx, pillY + 8, pillW - 6);
-          ctx.restore();
+          if (room.showTokenNames !== false && token.name) {
+            ctx.save();
+            ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
+            var tw = ctx.measureText(token.name).width;
+            var pillW = Math.min(span * 1.45, tw + 10);
+            var pillX = tcx - pillW / 2;
+            var pillY = tcy + rad + 5;
+            ctx.fillStyle = 'rgba(11,14,20,0.84)';
+            ctx.fillRect(pillX, pillY, pillW, 16);
+            ctx.fillStyle = isActive ? '#fcd34d' : '#e2e8f0';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(token.name, tcx, pillY + 8, pillW - 6);
+            ctx.restore();
+          }
+        }
+
+        // Animated map pings (visible to all players and DM)
+        if (pings.length > 0) {
+          var nowPing = performance.now();
+          pings = pings.filter(function (pg) { return nowPing - pg.startedAt < PING_DURATION; });
+          for (var pi = 0; pi < pings.length; pi++) {
+            var pg = pings[pi];
+            var age = (nowPing - pg.startedAt) / PING_DURATION;
+            var px = pg.col * room.cellSize;
+            var py = pg.row * room.cellSize;
+            var fade = Math.max(0, 1 - age * age);
+            var maxR = room.cellSize * 1.15;
+            var pColor = pg.color || '#f59e0b';
+
+            ctx.save();
+            // 3 staggered radar rings
+            for (var ri = 0; ri < 3; ri++) {
+              var waveAge = (age * 1.65 - ri * 0.28);
+              if (waveAge <= 0 || waveAge >= 1) continue;
+              var ringR = room.cellSize * 0.14 + maxR * waveAge;
+              ctx.globalAlpha = fade * (1 - waveAge) * 0.9;
+              ctx.beginPath();
+              ctx.arc(px, py, ringR, 0, Math.PI * 2);
+              ctx.strokeStyle = pColor;
+              ctx.lineWidth = Math.max(2, (3.5 - waveAge * 1.8) / Math.max(0.5, state.zoom * 0.7));
+              ctx.stroke();
+            }
+
+            // Center beacon dot
+            ctx.globalAlpha = fade;
+            ctx.beginPath();
+            ctx.arc(px, py, Math.max(5, room.cellSize * 0.1), 0, Math.PI * 2);
+            ctx.fillStyle = pColor;
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+
+            // Sender name label
+            if (pg.senderName) {
+              ctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
+              var labelW = ctx.measureText(pg.senderName).width + 12;
+              var lx = px - labelW / 2;
+              var ly = py - room.cellSize * 0.34 - 18;
+              ctx.fillStyle = 'rgba(11,14,20,0.88)';
+              ctx.fillRect(lx, ly, labelW, 18);
+              ctx.strokeStyle = pColor;
+              ctx.lineWidth = 1.25;
+              ctx.strokeRect(lx, ly, labelW, 18);
+              ctx.fillStyle = '#f8fafc';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(pg.senderName, px, ly + 9.5);
+            }
+            ctx.restore();
+          }
         }
 
         ctx.restore();
@@ -427,6 +583,30 @@
       var info = computeCellAtClient(e.clientX, e.clientY);
       var hit = findTokenAtWorld(info.world.x, info.world.y);
 
+      var isPing = e.button === 1 || (e.button === 0 && (state.toolMode === 'ping' || e.altKey));
+      if (isPing && options.onPingMap) {
+        if (e.button === 1) e.preventDefault();
+        var col = Math.max(0, Math.min(state.room.gridCols, info.world.x / state.room.cellSize));
+        var row = Math.max(0, Math.min(state.room.gridRows, info.world.y / state.room.cellSize));
+        options.onPingMap(col, row);
+        return;
+      }
+
+      if (e.button === 0 && isDrawTool(state.toolMode) && options.onAddShape) {
+        var sxCol = Math.max(0, Math.min(state.room.gridCols, info.world.x / state.room.cellSize));
+        var syRow = Math.max(0, Math.min(state.room.gridRows, info.world.y / state.room.cellSize));
+        draftShape = {
+          kind: state.toolMode,
+          x1: sxCol,
+          y1: syRow,
+          x2: sxCol,
+          y2: syRow,
+          color: state.localColor,
+        };
+        updateCursor();
+        return;
+      }
+
       if (e.pointerType === 'touch' && state.role === 'dm' && options.onDmContextMenu) {
         var sx = e.clientX, sy = e.clientY, pid = e.pointerId;
         longPressHold = { clientX: sx, clientY: sy, pointerId: pid, startedAt: performance.now() };
@@ -441,7 +621,7 @@
         }, 480);
       }
 
-      var isPan = e.button === 1 || e.button === 2 || state.toolMode === 'pan' || e.shiftKey;
+      var isPan = e.button === 2 || state.toolMode === 'pan' || e.shiftKey;
       if (!isPan) {
         if (hit) {
           options.onSelectToken(hit.id);
@@ -493,6 +673,11 @@
         }
       }
       var w = clientToWorld(e.clientX, e.clientY);
+      if (draftShape) {
+        draftShape.x2 = Math.max(0, Math.min(state.room.gridCols, w.x / state.room.cellSize));
+        draftShape.y2 = Math.max(0, Math.min(state.room.gridRows, w.y / state.room.cellSize));
+        return;
+      }
       if (!drag) {
         var hit = findTokenAtWorld(w.x, w.y);
         state.hoverTokenId = hit ? hit.id : null;
@@ -521,6 +706,15 @@
     function onPointerUp(e) {
       clearLongPress();
       try { if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      if (draftShape) {
+        var fin = draftShape;
+        draftShape = null;
+        updateCursor();
+        if (Math.hypot(fin.x2 - fin.x1, fin.y2 - fin.y1) >= 0.08 && options.onAddShape) {
+          options.onAddShape(fin);
+        }
+        return;
+      }
       var d = drag;
       drag = null;
       updateCursor();
@@ -591,9 +785,15 @@
     }
 
     canvas.addEventListener('pointerdown', onPointerDown);
+    function onMiddleBlock(e) {
+      if (e.button === 1) e.preventDefault();
+    }
+
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerUp);
     canvas.addEventListener('pointercancel', onPointerUp);
+    canvas.addEventListener('mousedown', onMiddleBlock);
+    canvas.addEventListener('auxclick', onMiddleBlock);
     canvas.addEventListener('contextmenu', onContextMenu);
     canvas.addEventListener('wheel', onWheel, { passive: false });
     canvas.addEventListener('dragover', onDragOver);
@@ -615,8 +815,23 @@
           state.tokens = patch.tokens;
           state.tokens.forEach(function (t) { getImage(t.imageUrl, false); });
         }
+        if (patch.players) state.players = patch.players;
+        if (patch.shapes) state.shapes = patch.shapes;
+        if (patch.localColor) state.localColor = patch.localColor;
         if (patch.activeTokenId !== undefined) state.activeTokenId = patch.activeTokenId;
         if (patch.selectedTokenId !== undefined) state.selectedTokenId = patch.selectedTokenId;
+      },
+      addPing: function (ping) {
+        if (!ping) return;
+        pings.push({
+          id: ping.id,
+          col: Number(ping.col) || 0,
+          row: Number(ping.row) || 0,
+          color: ping.color || '#f59e0b',
+          senderName: ping.senderName || '',
+          startedAt: performance.now(),
+        });
+        if (pings.length > 16) pings = pings.slice(-16);
       },
       setToolMode: function (mode) { state.toolMode = mode; updateCursor(); },
       zoomBy: function (delta) {
@@ -633,6 +848,8 @@
         canvas.removeEventListener('pointermove', onPointerMove);
         canvas.removeEventListener('pointerup', onPointerUp);
         canvas.removeEventListener('pointercancel', onPointerUp);
+        canvas.removeEventListener('mousedown', onMiddleBlock);
+        canvas.removeEventListener('auxclick', onMiddleBlock);
         canvas.removeEventListener('contextmenu', onContextMenu);
         canvas.removeEventListener('wheel', onWheel);
         canvas.removeEventListener('dragover', onDragOver);

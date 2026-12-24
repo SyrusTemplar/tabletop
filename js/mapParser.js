@@ -69,7 +69,7 @@
 
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i].trim();
-      if (!line || line.charAt(0) === '#' || line.indexOf('//') === 0) continue;
+      if (!line || line.charAt(0) === '#' || line.charAt(0) === "'") continue;
       var eqIdx = line.indexOf('=');
       if (eqIdx <= 0) continue;
       var key = line.slice(0, eqIdx).trim().toUpperCase();
@@ -116,7 +116,8 @@
     for (var j = 0; j < pendingTokens.length; j++) {
       var parts = pendingTokens[j].split('|').map(function (p) { return p.trim(); });
       var name = (parts[0] || 'Token').slice(0, 48);
-      var imageUrl = parts[1] || C.TOKEN_PRESETS[0].url;
+      var imageUrl = parts[1] || '';
+      if (!imageUrl) continue;
       var rawSize = (parts[2] || '1').toLowerCase().replace(/x\d+$/, '');
       var sizeCells = clamp(Math.round(Number(rawSize)), 1, 4, 1);
       var loc = parts[3] || 'A1';
