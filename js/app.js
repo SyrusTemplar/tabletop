@@ -635,7 +635,7 @@
         '<img src="' + C.escapeHtml(C.resolveAssetUrl(sel.imageUrl)) + '" alt="" style="border-color:' + C.escapeHtml(sel.ringColor) + '">' +
         '<div style="min-width:0">' +
         '  <div class="selected-title">' + C.escapeHtml(sel.name) + '</div>' +
-        '  <div class="selected-sub font-mono">Cell ' + M.gridToChessCoord(sel.gridX, sel.gridY) + ' · HP ' + sel.hpCurrent + '/' + sel.hpMax + (owner ? ' · ' + C.escapeHtml(owner.name) : ' · DM') + '</div>' +
+        '  <div class="selected-sub font-mono">Cell ' + M.gridToChessCoord(sel.gridX, sel.gridY) + (sel.number !== null && sel.number !== undefined && sel.number !== '' ? ' · #' + C.escapeHtml(sel.number) : '') + (owner ? ' · ' + C.escapeHtml(owner.name) : ' · DM') + '</div>' +
         '</div>' +
         (isDm ? '<button id="sel-edit-btn" type="button" class="btn sm">Edit</button>' : '');
       card.classList.remove('hidden');
@@ -769,9 +769,7 @@
             sizeCells: 1,
             ownerPlayerId: null,
             ringColor: p.defaultColor,
-            hpCurrent: 24,
-            hpMax: 24,
-            initiative: 12,
+            number: null,
             notes: '',
           };
           board.setActiveDragToken(payload);
@@ -817,11 +815,9 @@
             '    <div><label class="field-label muted">Assigned Player</label><select id="et-owner" class="select sm">' + ownerOpts(sel.ownerPlayerId) + '</select></div>' +
             '  </div>' +
             '  <div><label class="field-label muted">Token Image URL</label><input id="et-url" class="input sm mono" required value="' + C.escapeHtml(sel.imageUrl) + '"></div>' +
-            '  <div class="grid-5">' +
+            '  <div class="grid-3">' +
             '    <div><label class="field-label muted">Cell</label><input id="et-coord" class="input sm mono upper" value="' + M.gridToChessCoord(sel.gridX, sel.gridY) + '"></div>' +
-            '    <div><label class="field-label muted">HP</label><input id="et-hp" class="input sm mono" type="number" value="' + sel.hpCurrent + '"></div>' +
-            '    <div><label class="field-label muted">Max</label><input id="et-max" class="input sm mono" type="number" min="1" value="' + sel.hpMax + '"></div>' +
-            '    <div><label class="field-label muted">Init</label><input id="et-init" class="input sm mono" type="number" value="' + sel.initiative + '"></div>' +
+            '    <div><label class="field-label muted">Number (opt)</label><input id="et-num" class="input sm mono" type="number" step="any" placeholder="—" value="' + (sel.number !== null && sel.number !== undefined ? C.escapeHtml(sel.number) : '') + '"></div>' +
             '    <div><label class="field-label muted">Size</label><select id="et-size" class="select sm mono">' +
                  [1, 2, 3, 4].map(function (n) { return '<option value="' + n + '"' + (sel.sizeCells === n ? ' selected' : '') + '>' + n + '×' + n + '</option>'; }).join('') +
             '    </select></div>' +
@@ -843,10 +839,9 @@
           '    <div><label class="field-label muted">Assign Owner</label><select id="nt-owner" class="select sm">' + ownerOpts('') + '</select></div>' +
           '  </div>' +
           '  <div><label class="field-label muted">Token Image URL</label><input id="nt-url" class="input sm mono" required value="' + C.escapeHtml(C.TOKEN_PRESETS[2].url) + '"></div>' +
-          '  <div class="grid-4">' +
+          '  <div class="grid-3">' +
           '    <div><label class="field-label muted">Location</label><input id="nt-coord" class="input sm mono upper" required value="I6"></div>' +
-          '    <div><label class="field-label muted">HP</label><input id="nt-hp" class="input sm mono" type="number" min="1" value="18"></div>' +
-          '    <div><label class="field-label muted">Init</label><input id="nt-init" class="input sm mono" type="number" value="12"></div>' +
+          '    <div><label class="field-label muted">Number (opt)</label><input id="nt-num" class="input sm mono" type="number" step="any" placeholder="—"></div>' +
           '    <div><label class="field-label muted">Size</label><select id="nt-size" class="select sm mono"><option value="1">1×1</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option></select></div>' +
           '  </div>' +
           '  <div class="row-between">' +
@@ -941,9 +936,7 @@
                 sizeCells: sz,
                 gridX: pos.gridX,
                 gridY: pos.gridY,
-                hpCurrent: Number(document.getElementById('et-hp').value),
-                hpMax: Number(document.getElementById('et-max').value),
-                initiative: Number(document.getElementById('et-init').value),
+                number: document.getElementById('et-num').value.trim() === '' ? null : Number(document.getElementById('et-num').value),
               },
             });
           });
@@ -955,7 +948,7 @@
             document.getElementById('nt-color').value = p.defaultColor;
           });
           btn.addEventListener('dragstart', function (e) {
-            var payload = { name: p.label, imageUrl: p.url, sizeCells: 1, ownerPlayerId: null, ringColor: p.defaultColor, hpCurrent: 24, hpMax: 24, initiative: 12, notes: '' };
+            var payload = { name: p.label, imageUrl: p.url, sizeCells: 1, ownerPlayerId: null, ringColor: p.defaultColor, number: null, notes: '' };
             board.setActiveDragToken(payload);
             try { e.dataTransfer.setData('application/x-vtt-token', JSON.stringify(payload)); } catch (err) {}
           });
@@ -964,15 +957,14 @@
         var customDrag = document.getElementById('nt-drag');
         if (customDrag) {
           customDrag.addEventListener('dragstart', function (e) {
-            var hp = Math.max(1, Number(document.getElementById('nt-hp').value) || 20);
+            var rawNum = document.getElementById('nt-num').value.trim();
             var payload = {
               name: document.getElementById('nt-name').value.trim() || 'Token',
               imageUrl: document.getElementById('nt-url').value.trim() || C.TOKEN_PRESETS[0].url,
               sizeCells: Math.max(1, Math.min(4, Number(document.getElementById('nt-size').value) || 1)),
               ownerPlayerId: document.getElementById('nt-owner').value || null,
               ringColor: document.getElementById('nt-color').value,
-              hpCurrent: hp, hpMax: hp,
-              initiative: Number(document.getElementById('nt-init').value) || 0,
+              number: rawNum === '' ? null : Number(rawNum),
               notes: '',
             };
             board.setActiveDragToken(payload);
@@ -983,7 +975,7 @@
         document.getElementById('dm-new-tok').addEventListener('submit', function (e) {
           e.preventDefault();
           var sz = Number(document.getElementById('nt-size').value) || 1;
-          var hp = Math.max(1, Number(document.getElementById('nt-hp').value) || 20);
+          var rawNum = document.getElementById('nt-num').value.trim();
           var pos = M.chessCoordToGrid(document.getElementById('nt-coord').value, Math.max(1, state.room.gridCols - sz + 1), Math.max(1, state.room.gridRows - sz + 1));
           sendMsg({
             type: 'token:create',
@@ -993,8 +985,7 @@
               gridX: pos.gridX, gridY: pos.gridY, sizeCells: sz,
               ownerPlayerId: document.getElementById('nt-owner').value || null,
               ringColor: document.getElementById('nt-color').value,
-              hpCurrent: hp, hpMax: hp,
-              initiative: Number(document.getElementById('nt-init').value) || 0,
+              number: rawNum === '' ? null : Number(rawNum),
               notes: '',
             },
           });
@@ -1086,10 +1077,9 @@
                  state.players.map(function (p) { return '<option value="' + C.escapeHtml(p.id) + '">' + C.escapeHtml(p.name) + '</option>'; }).join('') + '</select></div>' +
             '  </div>' +
             '  <div><label class="field-label muted">Token Image URL</label><input id="ci-url" class="input sm mono" required value="' + C.escapeHtml(C.TOKEN_PRESETS[0].url) + '"></div>' +
-            '  <div class="grid-3">' +
+            '  <div class="grid-2">' +
             '    <div><label class="field-label muted">Size (@ ' + state.room.cellSize + ' DPI)</label><select id="ci-size" class="select sm mono"><option value="1">1×1</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option></select></div>' +
-            '    <div><label class="field-label muted">HP</label><input id="ci-hp" class="input sm mono" type="number" min="1" value="24"></div>' +
-            '    <div><label class="field-label muted">Init</label><input id="ci-init" class="input sm mono" type="number" value="12"></div>' +
+            '    <div><label class="field-label muted">Number (optional)</label><input id="ci-num" class="input sm mono" type="number" step="any" placeholder="—"></div>' +
             '  </div>' +
             '  <div class="row-between"><input id="ci-color" type="color" value="' + C.TOKEN_PRESETS[0].defaultColor + '" style="width:40px;height:28px;border:none;background:none">' +
             '  <button type="submit" class="btn primary sm">Place at ' + coord + '</button></div>' +
@@ -1186,7 +1176,7 @@
           document.getElementById('ctx-import-form').addEventListener('submit', function (e) {
             e.preventDefault();
             var sz = Number(document.getElementById('ci-size').value) || 1;
-            var hp = Math.max(1, Number(document.getElementById('ci-hp').value) || 20);
+            var rawNum = document.getElementById('ci-num').value.trim();
             sendMsg({
               type: 'token:create',
               token: {
@@ -1197,8 +1187,7 @@
                 sizeCells: sz,
                 ownerPlayerId: document.getElementById('ci-owner').value || null,
                 ringColor: document.getElementById('ci-color').value,
-                hpCurrent: hp, hpMax: hp,
-                initiative: Number(document.getElementById('ci-init').value) || 0,
+                number: rawNum === '' ? null : Number(rawNum),
                 notes: '',
               },
             });
@@ -1378,13 +1367,25 @@
         case 'token:created':
           if (!state.tokens.some(function (t) { return t.id === msg.token.id; })) {
             state.tokens = state.tokens.concat([msg.token]).sort(function (a, b) {
-              return b.initiative - a.initiative || a.name.localeCompare(b.name);
+              var nc = String(a.name || '').localeCompare(String(b.name || ''));
+              if (nc !== 0) return nc;
+              var ha = a.number !== null && a.number !== undefined;
+              var hb = b.number !== null && b.number !== undefined;
+              if (ha && hb && a.number !== b.number) return a.number - b.number;
+              if (ha !== hb) return ha ? -1 : 1;
+              return String(a.id || '').localeCompare(String(b.id || ''));
             });
           }
           break;
         case 'token:updated':
           state.tokens = state.tokens.map(function (t) { return t.id === msg.token.id ? msg.token : t; }).sort(function (a, b) {
-            return b.initiative - a.initiative || a.name.localeCompare(b.name);
+            var nc = String(a.name || '').localeCompare(String(b.name || ''));
+            if (nc !== 0) return nc;
+            var ha = a.number !== null && a.number !== undefined;
+            var hb = b.number !== null && b.number !== undefined;
+            if (ha && hb && a.number !== b.number) return a.number - b.number;
+            if (ha !== hb) return ha ? -1 : 1;
+            return String(a.id || '').localeCompare(String(b.id || ''));
           });
           break;
         case 'token:deleted':

@@ -52,6 +52,28 @@
     return Math.max(min, Math.min(max, num));
   }
 
+  function normalizeOptionalNumber(value) {
+    if (value === null || value === undefined) return null;
+    if (typeof value === 'string') {
+      var trimmed = value.trim();
+      if (!trimmed) return null;
+      value = trimmed;
+    }
+    var num = Number(value);
+    if (!Number.isFinite(num)) return null;
+    return Math.max(-999999, Math.min(999999, num));
+  }
+
+  function compareTokens(a, b) {
+    var nc = String(a.name || '').localeCompare(String(b.name || ''));
+    if (nc !== 0) return nc;
+    var ha = a.number !== null && a.number !== undefined;
+    var hb = b.number !== null && b.number !== undefined;
+    if (ha && hb && a.number !== b.number) return a.number - b.number;
+    if (ha !== hb) return ha ? -1 : 1;
+    return String(a.id || '').localeCompare(String(b.id || ''));
+  }
+
   function validHex(value, fallback) {
     if (typeof value !== 'string') return fallback || '#d97706';
     var t = value.trim();
@@ -233,9 +255,7 @@
           sizeCells: pt.sizeCells,
           ownerPlayerId: null,
           ringColor: pt.ringColor,
-          hpCurrent: pt.hpMax,
-          hpMax: pt.hpMax,
-          initiative: pt.initiative,
+          number: normalizeOptionalNumber(pt.number),
           notes: pt.notes,
           updatedAt: now,
         });
@@ -274,9 +294,7 @@
     function getSortedTokens() {
       return Array.from(tokensMap.values())
         .map(function (t) { return Object.assign({}, t); })
-        .sort(function (a, b) {
-          return b.initiative - a.initiative || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
-        });
+        .sort(compareTokens);
     }
 
     function getMessagesForPlayer(requester) {
@@ -388,9 +406,7 @@
           sizeCells: pt.sizeCells,
           ownerPlayerId: null,
           ringColor: pt.ringColor,
-          hpCurrent: pt.hpMax,
-          hpMax: pt.hpMax,
-          initiative: pt.initiative,
+          number: normalizeOptionalNumber(pt.number),
           notes: pt.notes,
           updatedAt: ts,
         });
@@ -430,8 +446,6 @@
             if (!isDm) { replyError('Only the DM can spawn tokens.'); return; }
             if (!C.isValidImageUrl(msg.token.imageUrl)) throw new Error('Invalid token image URL.');
             var sizeCells = clampInt(msg.token.sizeCells, 1, 4, 1);
-            var hpMax = clampInt(msg.token.hpMax, 1, 9999, 20);
-            var hpCur = clampInt(msg.token.hpCurrent, 0, 9999, hpMax);
             var validOwner = msg.token.ownerPlayerId && playersMap.has(msg.token.ownerPlayerId) ? msg.token.ownerPlayerId : null;
             var ts = new Date().toISOString();
             var created = {
@@ -444,9 +458,7 @@
               sizeCells: sizeCells,
               ownerPlayerId: validOwner,
               ringColor: validHex(msg.token.ringColor, '#d97706'),
-              hpCurrent: hpCur,
-              hpMax: hpMax,
-              initiative: clampInt(msg.token.initiative, -20, 99, 10),
+              number: normalizeOptionalNumber(msg.token.number),
               notes: sanitizeText(msg.token.notes, 200, ''),
               updatedAt: ts,
             };
@@ -477,9 +489,7 @@
             }
             if (p.name !== undefined) existing.name = sanitizeText(p.name, 48, existing.name);
             if (p.ringColor !== undefined) existing.ringColor = validHex(p.ringColor, existing.ringColor);
-            if (p.hpMax !== undefined) existing.hpMax = clampInt(p.hpMax, 1, 9999, existing.hpMax);
-            if (p.hpCurrent !== undefined) existing.hpCurrent = clampInt(p.hpCurrent, 0, 9999, existing.hpCurrent);
-            if (p.initiative !== undefined) existing.initiative = clampInt(p.initiative, -20, 99, existing.initiative);
+            if (p.number !== undefined) existing.number = normalizeOptionalNumber(p.number);
             if (p.notes !== undefined) existing.notes = sanitizeText(p.notes, 200, '');
             existing.updatedAt = roomConfig.updatedAt = new Date().toISOString();
             broadcastAll({ type: 'token:updated', token: Object.assign({}, existing) });

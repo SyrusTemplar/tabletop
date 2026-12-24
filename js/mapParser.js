@@ -126,9 +126,10 @@
         Math.max(1, config.gridRows - sizeCells + 1)
       );
       var ringColor = parts[4] && /^#[0-9a-fA-F]{6}$/.test(parts[4]) ? parts[4] : '#d97706';
-      var hpMax = parts[5] ? clamp(Math.round(Number(parts[5])), 1, 9999, 20) : 20;
-      var initiative = parts[6] ? clamp(Math.round(Number(parts[6])), -20, 99, 10) : 10;
-      var notes = (parts[7] || '').slice(0, 200);
+      var rawNumber = parts[5] !== undefined ? parts[5].trim() : '';
+      var parsedNumber = rawNumber !== '' ? Number(rawNumber) : NaN;
+      var number = Number.isFinite(parsedNumber) ? clamp(parsedNumber, -999999, 999999, null) : null;
+      var notes = (parts[6] || '').slice(0, 200);
 
       config.tokens.push({
         name: name,
@@ -137,8 +138,7 @@
         gridX: pos.gridX,
         gridY: pos.gridY,
         ringColor: ringColor,
-        hpMax: hpMax,
-        initiative: initiative,
+        number: number,
         notes: notes,
       });
     }
@@ -158,21 +158,23 @@
       'GRID_OPACITY=' + room.gridOpacity,
       'BATTLEMAP_URL=' + room.bgImageUrl,
       '',
-      '# TOKENS: Name | ImageURL | Size | ChessLocation | RingColor | HP | Initiative | Notes',
+      '# TOKENS: Name | ImageURL | Size | ChessLocation | RingColor | Number | Notes',
     ];
     var tokenLines = tokens.map(function (t) {
       var coord = gridToChessCoord(t.gridX, t.gridY);
       var safeName = String(t.name || 'Token').replace(/\|/g, '-');
       var safeNotes = String(t.notes || '').replace(/\|/g, '-');
+      var numStr = t.number !== null && t.number !== undefined && Number.isFinite(Number(t.number))
+        ? String(t.number)
+        : '';
       return (
         'TOKEN=' +
         safeName + ' | ' +
         t.imageUrl + ' | ' +
         t.sizeCells + ' | ' +
         coord + ' | ' +
-        t.ringColor + ' | ' +
-        t.hpMax + ' | ' +
-        t.initiative +
+        t.ringColor +
+        (numStr || safeNotes ? ' | ' + numStr : '') +
         (safeNotes ? ' | ' + safeNotes : '')
       );
     });

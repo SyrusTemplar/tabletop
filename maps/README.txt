@@ -7,6 +7,6 @@ Each .txt file can define:
   GRID_COLOR=<Hex color, e.g. #e2e8f0>
   GRID_OPACITY=<0 to 0.85, e.g. 0.28>
   BATTLEMAP_URL=<Remote https:// image URL or relative images/... asset path>
-  TOKEN=<Name> | <ImageURL> | <Size 1-4> | <ChessCoord e.g. E6> | <HexColor> | <HP> | <Initiative> | <Notes>
+  TOKEN=<Name> | <ImageURL> | <Size 1-4> | <ChessCoord e.g. E6> | <HexColor> | <Optional Number> | <Notes>
 
 You can also configure a board live in the DM Manager panel and click "Export .txt" to generate a file ready to drop into this folder.

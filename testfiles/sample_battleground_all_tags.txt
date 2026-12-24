@@ -1,0 +1,56 @@
+# Tabletop - Full Test Battleground Configuration File
+# Both '#' and '//' comment lines are supported by the parser.
+// This file demonstrates every supported tag and documents all accepted aliases.
+
+# --- Room & Map Title ---
+# Accepted aliases: ROOM_NAME, NAME (max 60 chars)
+ROOM_NAME=Sunken Citadel Courtyard
+
+# --- Grid Dimensions ---
+# Accepted aliases for columns: GRID_COLS, COLS, COLUMNS (range 4-52; labeled A, B, C...)
+GRID_COLS=32
+# Accepted aliases for rows: GRID_ROWS, ROWS, LINES (range 4-40; labeled 1, 2, 3...)
+GRID_ROWS=28
+
+# --- Grid Scale (DPI / Cell Size in Pixels) ---
+# Accepted aliases: SQUARE_DPI, MAP_DPI, CELL_SIZE, SQUARE_PX (range 28-160)
+SQUARE_DPI=70
+
+# --- Grid Overlay Appearance ---
+# GRID_COLOR: 6-digit hex color (#RRGGBB)
+GRID_COLOR=#f8fafc
+# GRID_OPACITY: decimal from 0 to 0.85
+GRID_OPACITY=0.32
+
+# --- Battleground Background Image ---
+# Accepted aliases: BATTLEMAP_URL, MAP_URL, BG_URL (https://, http://, or relative images/...)
+BATTLEMAP_URL=https://example.com/assets/maps/sunken_citadel_courtyard.jpg
+
+# --- Tokens ---
+# Format:
+# TOKEN=Name | ImageURL | Size | ChessLocation | RingColor | Number | Notes
+# - Name: up to 48 chars (avoid '|' characters)
+# - ImageURL: remote https:// or http:// URL, or relative images/... path
+# - Size: 1 to 4 (also accepts NxN such as 2x2)
+# - ChessLocation: chessboard coordinate (e.g. A1, F6, AD24) or 1-based "col,row" (e.g. 12,10)
+# - RingColor: 6-digit hex color (#RRGGBB)
+# - Number: optional number (-999999 to 999999; leave blank to omit)
+# - Notes: optional text, up to 200 chars
+
+TOKEN=Sir Rowan Vance | https://example.com/assets/tokens/sir_rowan_knight.png | 1 | D7 | #3b82f6 | 1 | Human Paladin, Vanguard Shield
+TOKEN=Mira Solis | https://example.com/assets/tokens/mira_solis_mage.png | 1 | B9 | #10b981 | 2 | High Elf Evoker, Arcane Staff
+TOKEN=Kestrel Ash | https://example.com/assets/tokens/kestrel_ash_rogue.png | 1 | F5 | #f59e0b | 3 | Halfling Scout, Twin Daggers
+TOKEN=Brother Orin | https://example.com/assets/tokens/brother_orin_cleric.png | 1 | 4,11 | #06b6d4 | 4.5 | Dwarf Cleric placed via col,row coordinate with decimal number
+TOKEN=Ironbound Golem | https://example.com/assets/tokens/ironbound_golem.png | 2x2 | N10 | #8b5cf6 |  | Large 2x2 construct with omitted optional number
+TOKEN=Citadel Siege Ram | https://example.com/assets/tokens/siege_ram.png | 3 | T14 | #ec4899 | -1 | Huge 3x3 prop with negative number
+TOKEN=Ancient Tide Wyrm | https://example.com/assets/tokens/ancient_tide_wyrm.png | 4 | Z4 | #ef4444 | 100 | Gargantuan 4x4 boss encounter
+
+# --- Optional: Uncomment lines below to test alias tags ---
+// NAME=Alias Override Example
+// COLS=30
+// ROWS=30
+// MAP_DPI=70
+// CELL_SIZE=70
+// SQUARE_PX=70
+// MAP_URL=https://example.com/assets/maps/alias_example_map.jpg
+// BG_URL=https://example.com/assets/maps/alias_example_bg.jpg

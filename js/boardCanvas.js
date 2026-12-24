@@ -350,21 +350,46 @@
           ctx.stroke();
           ctx.restore();
 
-          var barW = Math.max(38, span * 0.82);
-          var barX = tcx - barW / 2;
-          var barY = tcy + rad + 4;
-          var hpPct = Math.max(0, Math.min(1, token.hpMax > 0 ? token.hpCurrent / token.hpMax : 0));
-          ctx.save();
-          ctx.fillStyle = 'rgba(15,23,42,0.85)';
-          ctx.fillRect(barX, barY, barW, 4);
-          ctx.fillStyle = hpPct > 0.5 ? '#10b981' : (hpPct > 0.25 ? '#f59e0b' : '#ef4444');
-          ctx.fillRect(barX, barY, barW * hpPct, 4);
+          if (token.number !== null && token.number !== undefined && token.number !== '') {
+            var numText = String(token.number);
+            var badgeFontSize = Math.max(10, Math.round(Math.min(14, rad * 0.42)));
+            ctx.save();
+            ctx.font = '700 ' + badgeFontSize + 'px "JetBrains Mono", monospace';
+            var nw = ctx.measureText(numText).width;
+            var badgeH = badgeFontSize + 6;
+            var badgeW = Math.max(badgeH, nw + 10);
+            var bx = tcx + rad * 0.72 - badgeW / 2;
+            var by = tcy - rad * 0.72 - badgeH / 2;
+            var br = badgeH / 2;
+            ctx.beginPath();
+            ctx.moveTo(bx + br, by);
+            ctx.lineTo(bx + badgeW - br, by);
+            ctx.arcTo(bx + badgeW, by, bx + badgeW, by + br, br);
+            ctx.lineTo(bx + badgeW, by + badgeH - br);
+            ctx.arcTo(bx + badgeW, by + badgeH, bx + badgeW - br, by + badgeH, br);
+            ctx.lineTo(bx + br, by + badgeH);
+            ctx.arcTo(bx, by + badgeH, bx, by + badgeH - br, br);
+            ctx.lineTo(bx, by + br);
+            ctx.arcTo(bx, by, bx + br, by, br);
+            ctx.closePath();
+            ctx.fillStyle = isLight ? '#181411' : '#0b0e14';
+            ctx.fill();
+            ctx.strokeStyle = token.ringColor || '#d97706';
+            ctx.lineWidth = 1.75;
+            ctx.stroke();
+            ctx.fillStyle = '#f8fafc';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(numText, bx + badgeW / 2, by + badgeH / 2 + 0.5);
+            ctx.restore();
+          }
 
+          ctx.save();
           ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
           var tw = ctx.measureText(token.name).width;
           var pillW = Math.min(span * 1.45, tw + 10);
           var pillX = tcx - pillW / 2;
-          var pillY = barY + 6;
+          var pillY = tcy + rad + 5;
           ctx.fillStyle = 'rgba(11,14,20,0.84)';
           ctx.fillRect(pillX, pillY, pillW, 16);
           ctx.fillStyle = isActive ? '#fcd34d' : '#e2e8f0';
