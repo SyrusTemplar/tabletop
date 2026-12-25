@@ -694,6 +694,7 @@
           }
         : null,
       onDropImageFiles: isDm ? enqueueDroppedImages : null,
+      onDropImageUrls: isDm ? enqueueDroppedImageUrls : null,
       onDmContextMenu: isDm ? openDmContextMenu : null,
     });
 
@@ -1594,10 +1595,49 @@
       return String(filename || 'Imported').replace(/\.[^./\\]+$/, '').trim() || 'Imported';
     }
 
+    function nameFromImageUrl(rawUrl) {
+      var str = String(rawUrl || '').trim();
+      if (!str || /^data:image\//i.test(str)) return 'Imported Image';
+      try {
+        var parsed = new URL(str);
+        var parts = (parsed.pathname || '').split('/').filter(Boolean);
+        var last = parts.length ? parts[parts.length - 1] : '';
+        if (last) {
+          try { last = decodeURIComponent(last); } catch (e) {}
+          var cleaned = stripFileExtension(last).replace(/[_-]+/g, ' ').trim();
+          if (cleaned) return cleaned;
+        }
+      } catch (e) {}
+      return 'Imported Image';
+    }
+
+    function readRemoteImageMeta(url) {
+      return new Promise(function (resolve) {
+        var settled = false;
+        function finish(w, h) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve({ width: w || 0, height: h || 0, dataUrl: url });
+        }
+        var timer = setTimeout(function () { finish(0, 0); }, 3500);
+        try {
+          var img = new Image();
+          img.referrerPolicy = 'no-referrer';
+          img.onload = function () { finish(img.naturalWidth || img.width || 0, img.naturalHeight || img.height || 0); };
+          img.onerror = function () { finish(0, 0); };
+          img.src = url;
+        } catch (e) {
+          finish(0, 0);
+        }
+      });
+    }
+
     function enqueueDroppedImages(info) {
       if (!isDm || !info || !info.files || !info.files.length) return;
       for (var i = 0; i < info.files.length; i++) {
         dropQueue.push({
+          kind: 'file',
           file: info.files[i],
           gridX: info.gridX,
           gridY: info.gridY,
@@ -1608,13 +1648,30 @@
       if (!dropModalOpen) processNextDropImage();
     }
 
+    function enqueueDroppedImageUrls(info) {
+      if (!isDm || !info || !info.urls || !info.urls.length) return;
+      for (var i = 0; i < info.urls.length; i++) {
+        if (!C.isValidImageUrl(info.urls[i])) continue;
+        dropQueue.push({
+          kind: 'url',
+          url: info.urls[i],
+          gridX: info.gridX,
+          gridY: info.gridY,
+          clientX: info.clientX,
+          clientY: info.clientY,
+        });
+      }
+      if (!dropModalOpen && dropQueue.length) processNextDropImage();
+    }
+
     async function processNextDropImage() {
       if (!dropQueue.length) { dropModalOpen = false; return; }
       dropModalOpen = true;
       var entry = dropQueue.shift();
+      var isUrlEntry = entry.kind === 'url';
       var meta;
       try {
-        meta = await C.readImageMeta(entry.file);
+        meta = isUrlEntry ? await readRemoteImageMeta(entry.url) : await C.readImageMeta(entry.file);
       } catch (err) {
         showToast((err && err.message) || 'Could not read dropped image.', true);
         processNextDropImage();
@@ -1623,7 +1680,7 @@
 
       var ctxRoot = document.getElementById('ctx-root');
       var dpi = state.room.cellSize || 70;
-      var baseName = stripFileExtension(entry.file.name);
+      var baseName = isUrlEntry ? nameFromImageUrl(entry.url) : stripFileExtension(entry.file.name);
       var coord = M.gridToChessCoord(entry.gridX, entry.gridY);
       var natW = meta.width || 0;
       var natH = meta.height || 0;
@@ -1672,6 +1729,10 @@
         var el = document.getElementById('di-res-readout');
         if (!el) return;
         var d = computeTargetDims();
+        if (isUrlEntry) {
+          el.textContent = d.sqW + '×' + d.sqH + ' sq @ ' + dpi + ' DPI (linked via external URL)';
+          return;
+        }
         var note = (d.rawW !== d.pxW || d.rawH !== d.pxH) ? ' (capped to ' + d.pxW + '×' + d.pxH + ' px)' : '';
         el.textContent = d.sqW + '×' + d.sqH + ' sq → ' + d.rawW + '×' + d.rawH + ' px @ ' + dpi + ' DPI' + note;
       }
@@ -1722,16 +1783,16 @@
           '    <div class="ctx-head">' +
           '      <div>' +
           '        <div style="font-size:12px;font-weight:700;color:var(--color-accent)">Import Dropped Image' + (remaining ? ' (+' + remaining + ' queued)' : '') + '</div>' +
-          '        <div class="muted-note font-mono">Cell ' + coord + ' · Source ' + (natW && natH ? natW + '×' + natH + ' px' : 'image') + '</div>' +
+          '        <div class="muted-note font-mono">Cell ' + coord + ' · ' + (natW && natH ? 'Source ' + natW + '×' + natH + ' px' : (isUrlEntry ? 'External URL' : 'Source image')) + '</div>' +
           '      </div>' +
           '      <button id="di-close" type="button" class="btn ghost icon" style="padding:4px">' + SVG.x + '</button>' +
           '    </div>' +
           '    <div class="ctx-body">' +
           '      <form id="di-form" class="stack-sm">' +
           '        <div class="row" style="gap:10px;align-items:center">' +
-          '          <img src="' + C.escapeHtml(meta.dataUrl) + '" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--color-border);flex-shrink:0;background:var(--color-bg)">' +
+          '          <img src="' + C.escapeHtml(meta.dataUrl) + '"' + (isUrlEntry ? ' referrerpolicy="no-referrer"' : '') + ' alt="" style="width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--color-border);flex-shrink:0;background:var(--color-bg)">' +
           '          <div class="flex-1" style="min-width:0">' +
-          '            <label class="field-label muted">Name (from filename)</label>' +
+          '            <label class="field-label muted">Name (' + (isUrlEntry ? 'from URL' : 'from filename') + ')</label>' +
           '            <input id="di-name" class="input sm" required maxlength="' + (isMap ? 60 : 48) + '" value="' + C.escapeHtml(draftName) + '">' +
           '          </div>' +
           '        </div>' +
@@ -1805,18 +1866,18 @@
           var dims = computeTargetDims();
           var kind = isMap ? 'bg' : (isItem ? 'item' : 'token');
           try {
-            var scaledUrl = await C.scaleImageFileToPixels(entry.file, dims.pxW, dims.pxH, kind);
+            var finalUrl = isUrlEntry ? entry.url : await C.scaleImageFileToPixels(entry.file, dims.pxW, dims.pxH, kind);
             if (isMap) {
               sendMsg({
                 type: 'board:update',
                 patch: {
                   name: finalName.slice(0, 60),
-                  bgImageUrl: scaledUrl,
+                  bgImageUrl: finalUrl,
                   gridCols: mapCols,
                   gridRows: mapRows,
                 },
               });
-              showToast('Imported map "' + finalName + '" (' + dims.pxW + '×' + dims.pxH + ' px)');
+              showToast('Imported map "' + finalName + '"' + (isUrlEntry ? ' (external URL)' : ' (' + dims.pxW + '×' + dims.pxH + ' px)'));
             } else if (isItem) {
               var gxI = Math.min(entry.gridX, Math.max(0, state.room.gridCols - itemW));
               var gyI = Math.min(entry.gridY, Math.max(0, state.room.gridRows - itemH));
@@ -1825,7 +1886,7 @@
                 item: {
                   name: finalName.slice(0, 48),
                   layer: selectedType === 'sky' ? 'sky' : 'floor',
-                  imageUrl: scaledUrl,
+                  imageUrl: finalUrl,
                   gridX: gxI,
                   gridY: gyI,
                   widthCells: itemW,
@@ -1844,7 +1905,7 @@
                 token: {
                   name: finalName.slice(0, 48),
                   tokenType: selectedType === 'monster' ? 'monster' : 'player',
-                  imageUrl: scaledUrl,
+                  imageUrl: finalUrl,
                   gridX: gxT,
                   gridY: gyT,
                   sizeCells: tokSize,

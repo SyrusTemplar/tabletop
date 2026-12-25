@@ -322,7 +322,7 @@
     }
     if (chosenBg && !C.isValidImageUrl(chosenBg)) {
       try { peer.destroy(); } catch (e) {}
-      throw new Error('Invalid battlemap link. Use an https:// image URL, starter asset, or leave blank.');
+      throw new Error('Could not load battlemap image "' + chosenBg + '". For local PC files, use "Upload .txt" together with the image (or "Folder") so it can be embedded.');
     }
 
     var roomConfig = {
@@ -547,7 +547,7 @@
       var parsed = M.parseMapConfigText(rawText);
       var nextMapBg = String(parsed.battlemapUrl || '').trim();
       if (nextMapBg && !C.isValidImageUrl(nextMapBg)) {
-        throw new Error('Invalid BATTLEMAP_URL in text config.');
+        throw new Error('Could not load BATTLEMAP_URL "' + nextMapBg + '". For local PC files, use "Upload .txt" together with the image (or "Folder") so it can be embedded.');
       }
       var ts = new Date().toISOString();
       roomConfig.name = sanitizeText(parsed.roomName, 60, roomConfig.name);
@@ -562,11 +562,12 @@
       roomConfig.roundNumber = 1;
       roomConfig.updatedAt = ts;
 
+      var skipped = [];
       tokensMap.clear();
       itemsMap.clear();
       shapes = [];
       parsed.tokens.forEach(function (pt) {
-        if (!C.isValidImageUrl(pt.imageUrl)) return;
+        if (!C.isValidImageUrl(pt.imageUrl)) { skipped.push(pt.name + ' (' + pt.imageUrl + ')'); return; }
         var id = randomId();
         tokensMap.set(id, {
           id: id,
@@ -585,7 +586,7 @@
         });
       });
       (parsed.items || []).forEach(function (pi) {
-        if (!C.isValidImageUrl(pi.imageUrl)) return;
+        if (!C.isValidImageUrl(pi.imageUrl)) { skipped.push(pi.name + ' (' + pi.imageUrl + ')'); return; }
         var w = clampInt(pi.widthCells, 1, 12, 1);
         var h = clampInt(pi.heightCells, 1, 12, 1);
         var iid = randomId();
@@ -603,6 +604,7 @@
           updatedAt: ts,
         });
       });
+      return { skipped: skipped };
     }
 
     async function handleAction(actor, msg, replyError) {
@@ -784,7 +786,7 @@
               replyError('Map initialization file was empty or not found.');
               return;
             }
-            applyMapConfigText(rawText);
+            var loadResult = applyMapConfigText(rawText);
             pushMessage({
               roomId: roomCode,
               senderPlayerId: actor.id,
@@ -796,6 +798,9 @@
               dicePayload: null,
             });
             broadcastFullState();
+            if (loadResult && loadResult.skipped && loadResult.skipped.length) {
+              replyError('Skipped ' + loadResult.skipped.length + ' entry(ies) with unloaded local/invalid image paths: ' + loadResult.skipped.slice(0, 3).join(', ') + '. Select images together via "Upload .txt" or "Folder".');
+            }
             break;
           }
           case 'turn:next': {

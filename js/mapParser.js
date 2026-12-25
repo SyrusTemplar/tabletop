@@ -52,6 +52,47 @@
     return Math.max(min, Math.min(max, n));
   }
 
+  function stripBom(text) {
+    var s = String(text || '');
+    return s.charCodeAt(0) === 0xFEFF ? s.slice(1) : s;
+  }
+
+  function stripOuterQuotes(str) {
+    var s = String(str || '').trim();
+    if (s.length >= 2) {
+      var first = s.charAt(0);
+      var last = s.charAt(s.length - 1);
+      if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
+        return s.slice(1, -1).trim();
+      }
+    }
+    return s;
+  }
+
+  function sanitizeSingleLine(str, replacePipe) {
+    var s = String(str == null ? '' : str).replace(/[\r\n]+/g, ' ');
+    if (replacePipe) s = s.replace(/\|/g, '-');
+    return s.trim();
+  }
+
+  function normalizeImageRef(raw) {
+    var s = stripOuterQuotes(raw);
+    if (!s) return '';
+    if (/^data:image\//i.test(s)) {
+      return s.replace(/\s+/g, '');
+    }
+    s = s.replace(/[\r\n]+/g, '').trim();
+    if (s.indexOf('//') === 0) s = 'https:' + s;
+    return s;
+  }
+
+  function serializeImageRef(raw) {
+    var s = normalizeImageRef(raw);
+    if (!s) return '';
+    if (C.isDataImageUrl && C.isDataImageUrl(s)) return s;
+    return s.replace(/\|/g, '%7C');
+  }
+
   function parseMapConfigText(rawText) {
     var config = {
       roomName: 'Tabletop Encounter',
@@ -70,7 +111,7 @@
 
     var pendingTokens = [];
     var pendingItems = [];
-    var lines = String(rawText || '').split(/\r?\n/);
+    var lines = stripBom(rawText).split(/\r?\n/);
 
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i].trim();
@@ -83,7 +124,7 @@
       switch (key) {
         case 'ROOM_NAME':
         case 'NAME':
-          if (val) config.roomName = val.slice(0, 60);
+          if (val) config.roomName = sanitizeSingleLine(val, false).slice(0, 60);
           break;
         case 'GRID_COLS':
         case 'COLS':
@@ -118,7 +159,7 @@
         case 'BATTLEMAP_URL':
         case 'MAP_URL':
         case 'BG_URL':
-          config.battlemapUrl = val;
+          config.battlemapUrl = normalizeImageRef(val);
           hasBgUrl = true;
           break;
         case 'PLAYERTOKEN':
@@ -145,8 +186,8 @@
 
     for (var j = 0; j < pendingTokens.length; j++) {
       var parts = pendingTokens[j].raw.split('|').map(function (p) { return p.trim(); });
-      var name = (parts[0] || 'Token').slice(0, 48);
-      var imageUrl = parts[1] || '';
+      var name = sanitizeSingleLine(parts[0] || 'Token', false).slice(0, 48);
+      var imageUrl = normalizeImageRef(parts[1] || '');
       if (!imageUrl) continue;
       var rawSize = (parts[2] || '1').toLowerCase().replace(/x\d+$/, '');
       var sizeCells = clamp(Math.round(Number(rawSize)), 1, 4, 1);
@@ -160,7 +201,7 @@
       var rawNumber = parts[5] !== undefined ? parts[5].trim() : '';
       var parsedNumber = rawNumber !== '' ? Number(rawNumber) : NaN;
       var number = Number.isFinite(parsedNumber) ? clamp(parsedNumber, -999999, 999999, null) : null;
-      var notes = (parts[6] || '').slice(0, 200);
+      var notes = sanitizeSingleLine(parts[6] || '', false).slice(0, 200);
 
       config.tokens.push({
         name: name,
@@ -177,8 +218,8 @@
 
     for (var k = 0; k < pendingItems.length; k++) {
       var iparts = pendingItems[k].raw.split('|').map(function (p) { return p.trim(); });
-      var iname = (iparts[0] || 'Item').slice(0, 48);
-      var iurl = iparts[1] || '';
+      var iname = sanitizeSingleLine(iparts[0] || 'Item', false).slice(0, 48);
+      var iurl = normalizeImageRef(iparts[1] || '');
       if (!iurl) continue;
       var rawISize = (iparts[2] || '1').toLowerCase();
       var sizeMatch = rawISize.match(/^(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)$/);
@@ -190,7 +231,7 @@
         Math.max(1, config.gridCols - wCells + 1),
         Math.max(1, config.gridRows - hCells + 1)
       );
-      var inotes = (iparts[4] || '').slice(0, 200);
+      var inotes = sanitizeSingleLine(iparts[4] || '', false).slice(0, 200);
 
       config.items.push({
         name: iname,
@@ -208,35 +249,38 @@
   }
 
   function serializeMapConfigText(room, tokens, items) {
+    var safeRoomName = sanitizeSingleLine(room.name || 'Tabletop Encounter', false).slice(0, 60);
     var header = [
       '# Ironbound Table - Map Initialization File',
-      '# Generated from board configuration. Drop into the maps/ subfolder or load anytime.',
-      'ROOM_NAME=' + room.name,
+      '# Generated from board configuration. Load anytime; uploaded PC images are embedded inside this file.',
+      'ROOM_NAME=' + safeRoomName,
       'GRID_COLS=' + room.gridCols,
       'GRID_ROWS=' + room.gridRows,
       'SQUARE_DPI=' + room.cellSize,
-      'GRID_COLOR=' + room.gridColor,
+      'GRID_COLOR=' + (room.gridColor || '#e2e8f0'),
       'GRID_OPACITY=' + room.gridOpacity,
       'BG_COLOR=' + (room.bgColor || '#18181b'),
-      'BATTLEMAP_URL=' + (room.bgImageUrl || ''),
+      'BATTLEMAP_URL=' + serializeImageRef(room.bgImageUrl || ''),
       '',
       '# TOKENS: PLAYERTOKEN or MONSTERTOKEN = Name | ImageURL | Size | ChessLocation | RingColor | Number | Notes',
     ];
     var tokenLines = (tokens || []).map(function (t) {
       var tag = t.tokenType === 'monster' ? 'MONSTERTOKEN=' : 'PLAYERTOKEN=';
       var coord = gridToChessCoord(t.gridX, t.gridY);
-      var safeName = String(t.name || 'Token').replace(/\|/g, '-');
-      var safeNotes = String(t.notes || '').replace(/\|/g, '-');
+      var safeName = sanitizeSingleLine(t.name || 'Token', true).slice(0, 48) || 'Token';
+      var safeNotes = sanitizeSingleLine(t.notes || '', true).slice(0, 200);
+      var safeImg = serializeImageRef(t.imageUrl || '');
+      var safeColor = /^#[0-9a-fA-F]{6}$/.test(t.ringColor || '') ? t.ringColor : '#d97706';
       var numStr = t.number !== null && t.number !== undefined && Number.isFinite(Number(t.number))
         ? String(t.number)
         : '';
       return (
         tag +
         safeName + ' | ' +
-        t.imageUrl + ' | ' +
+        safeImg + ' | ' +
         t.sizeCells + ' | ' +
         coord + ' | ' +
-        t.ringColor +
+        safeColor +
         (numStr || safeNotes ? ' | ' + numStr : '') +
         (safeNotes ? ' | ' + safeNotes : '')
       );
@@ -247,13 +291,14 @@
     var itemLines = (items || []).map(function (it) {
       var itag = it.layer === 'sky' ? 'SKYITEM=' : 'FLOORITEM=';
       var icoord = gridToChessCoord(it.gridX, it.gridY);
-      var safeIName = String(it.name || 'Item').replace(/\|/g, '-');
-      var safeINotes = String(it.notes || '').replace(/\|/g, '-');
+      var safeIName = sanitizeSingleLine(it.name || 'Item', true).slice(0, 48) || 'Item';
+      var safeINotes = sanitizeSingleLine(it.notes || '', true).slice(0, 200);
+      var safeIImg = serializeImageRef(it.imageUrl || '');
       var szStr = it.widthCells === it.heightCells ? String(it.widthCells) : (it.widthCells + 'x' + it.heightCells);
       return (
         itag +
         safeIName + ' | ' +
-        it.imageUrl + ' | ' +
+        safeIImg + ' | ' +
         szStr + ' | ' +
         icoord +
         (safeINotes ? ' | ' + safeINotes : '')
@@ -340,7 +385,7 @@
       var res = await fetch(parsed.toString(), { signal: controller.signal });
       if (!res.ok) throw new Error('Remote server returned HTTP ' + res.status);
       var text = await res.text();
-      if (text.length > 8 * 1024 * 1024) throw new Error('Remote text file exceeds 8 MB limit.');
+      if (text.length > 20 * 1024 * 1024) throw new Error('Remote text file exceeds 20 MB limit.');
       return text;
     } catch (err) {
       if (err && err.name === 'AbortError') throw new Error('Timed out fetching remote .txt file.');
@@ -354,7 +399,7 @@
   }
 
   function isLocalImageCandidate(val) {
-    var trimmed = String(val || '').trim();
+    var trimmed = normalizeImageRef(val);
     if (!trimmed) return false;
     if (/^https?:\/\//i.test(trimmed)) return false;
     if (C.isDataImageUrl && C.isDataImageUrl(trimmed)) return false;
@@ -362,12 +407,22 @@
   }
 
   function isBundledAssetPath(val) {
-    var norm = String(val || '').trim().replace(/\\/g, '/');
-    return (
-      norm.indexOf('images/') === 0 ||
-      norm.indexOf('./images/') === 0 ||
-      norm.indexOf('/src/assets/images/') === 0
-    );
+    var norm = stripOuterQuotes(val).replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+    var presets = (C && C.MAP_PRESETS) || [];
+    for (var i = 0; i < presets.length; i++) {
+      var pUrl = String(presets[i].url || '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+      if (pUrl && norm === pUrl) return true;
+    }
+    return false;
+  }
+
+  function normalizeLocalRefPath(rawRef) {
+    var s = stripOuterQuotes(rawRef)
+      .replace(/^file:\/\/(?:localhost)?\//i, '')
+      .replace(/^file:\/\//i, '')
+      .replace(/\\/g, '/')
+      .replace(/^\.\//, '');
+    return s;
   }
 
   async function bundleTxtWithLocalFiles(fileList) {
@@ -378,6 +433,7 @@
     var txtFile = txtFiles[0];
 
     var byRelPath = {};
+    var relKeys = [];
     var byBaseName = {};
     for (var i = 0; i < files.length; i++) {
       var f = files[i];
@@ -389,24 +445,51 @@
       byBaseName[base] = f;
       var rel = String(f.webkitRelativePath || f.name || '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
       if (rel) {
-        byRelPath[rel] = f;
+        if (!byRelPath[rel]) { byRelPath[rel] = f; relKeys.push(rel); }
         var slashIdx = rel.indexOf('/');
         if (slashIdx > 0) {
-          byRelPath[rel.slice(slashIdx + 1)] = f;
+          var sub = rel.slice(slashIdx + 1);
+          if (!byRelPath[sub]) { byRelPath[sub] = f; relKeys.push(sub); }
         }
       }
     }
 
     function findMatchingFile(rawRef) {
-      var norm = String(rawRef || '').trim().replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
-      if (!norm) return null;
-      if (byRelPath[norm]) return byRelPath[norm];
-      var lastSlash = norm.lastIndexOf('/');
-      var base = lastSlash >= 0 ? norm.slice(lastSlash + 1) : norm;
-      return byBaseName[base] || null;
+      var normRaw = normalizeLocalRefPath(rawRef).toLowerCase();
+      if (!normRaw) return null;
+      var candidates = [normRaw];
+      try {
+        var decoded = decodeURIComponent(normRaw);
+        if (decoded && decoded !== normRaw) candidates.push(decoded);
+      } catch (e) {}
+
+      for (var c = 0; c < candidates.length; c++) {
+        var cand = candidates[c];
+        if (byRelPath[cand]) return byRelPath[cand];
+      }
+      // Match trailing relative path segments (e.g. C:/Users/Me/Campaign/tokens/orc.png -> tokens/orc.png).
+      for (var c2 = 0; c2 < candidates.length; c2++) {
+        var cand2 = candidates[c2];
+        var bestKey = '';
+        for (var rk = 0; rk < relKeys.length; rk++) {
+          var k = relKeys[rk];
+          if (k.indexOf('/') === -1) continue;
+          if ((cand2.length > k.length && cand2.endsWith('/' + k)) || (k.length > cand2.length && k.endsWith('/' + cand2))) {
+            if (k.length > bestKey.length) bestKey = k;
+          }
+        }
+        if (bestKey) return byRelPath[bestKey];
+      }
+      for (var c3 = 0; c3 < candidates.length; c3++) {
+        var cand3 = candidates[c3];
+        var lastSlash = cand3.lastIndexOf('/');
+        var base = lastSlash >= 0 ? cand3.slice(lastSlash + 1) : cand3;
+        if (byBaseName[base]) return byBaseName[base];
+      }
+      return null;
     }
 
-    var rawText = await txtFile.text();
+    var rawText = stripBom(await txtFile.text());
     var lines = rawText.split(/\r?\n/);
     var cache = {};
     var replacedCount = 0;
@@ -414,14 +497,15 @@
     var missingNames = [];
 
     async function resolveRef(rawRef, kind) {
-      if (!isLocalImageCandidate(rawRef)) return rawRef;
-      var matched = findMatchingFile(rawRef);
+      var cleaned = normalizeImageRef(rawRef);
+      if (!isLocalImageCandidate(cleaned)) return cleaned;
+      var matched = findMatchingFile(cleaned);
       if (!matched) {
-        if (!isBundledAssetPath(rawRef) && !missingSet[rawRef]) {
-          missingSet[rawRef] = true;
-          missingNames.push(rawRef);
+        if (!isBundledAssetPath(cleaned) && !missingSet[cleaned]) {
+          missingSet[cleaned] = true;
+          missingNames.push(cleaned);
         }
-        return rawRef;
+        return cleaned;
       }
       var cacheKey = kind + '|' + (matched.webkitRelativePath || matched.name) + '|' + matched.size;
       if (!cache[cacheKey]) {

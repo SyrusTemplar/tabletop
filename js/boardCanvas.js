@@ -891,12 +891,62 @@
       updateZoomLabel();
     }
 
+    function normalizeDroppedUrl(raw) {
+      var trimmed = String(raw || '').trim();
+      if (!trimmed) return '';
+      if (trimmed.indexOf('//') === 0) trimmed = 'https:' + trimmed;
+      return C.isValidImageUrl(trimmed) ? trimmed : '';
+    }
+
+    function extractDroppedImageUrl(dt) {
+      if (!dt || typeof dt.getData !== 'function') return '';
+      var html = '';
+      try { html = dt.getData('text/html') || ''; } catch (e) {}
+      if (html && typeof DOMParser !== 'undefined') {
+        try {
+          var doc = new DOMParser().parseFromString(html, 'text/html');
+          var imgs = doc.querySelectorAll('img');
+          for (var i = 0; i < imgs.length; i++) {
+            var rawSrc = imgs[i].getAttribute('src') || '';
+            var validSrc = normalizeDroppedUrl(rawSrc);
+            if (validSrc) return validSrc;
+          }
+        } catch (e) {}
+      }
+      var uriList = '';
+      try { uriList = dt.getData('text/uri-list') || ''; } catch (e) {}
+      if (uriList) {
+        var lines = uriList.split(/\r?\n/);
+        for (var j = 0; j < lines.length; j++) {
+          var line = lines[j].trim();
+          if (!line || line.charAt(0) === '#') continue;
+          var validUri = normalizeDroppedUrl(line);
+          if (validUri) return validUri;
+        }
+      }
+      var plain = '';
+      try { plain = dt.getData('text/plain') || ''; } catch (e) {}
+      if (plain) {
+        var trimmed = plain.trim();
+        if (trimmed.indexOf('\n') === -1 && /^(https?:\/\/|\/\/|data:image\/)/i.test(trimmed)) {
+          var validPlain = normalizeDroppedUrl(trimmed);
+          if (validPlain) return validPlain;
+        }
+      }
+      return '';
+    }
+
     function onDragOver(e) {
       if (state.role !== 'dm') return;
       var types = e.dataTransfer ? Array.from(e.dataTransfer.types || []) : [];
       var hasTokenDrag = Boolean(options.onDropNewToken) && (types.indexOf('application/x-vtt-token') !== -1 || Boolean(activeDragNewToken));
       var hasFileDrag = Boolean(options.onDropImageFiles) && types.indexOf('Files') !== -1;
-      if (!hasTokenDrag && !hasFileDrag) return;
+      var hasUrlDrag = Boolean(options.onDropImageUrls) && (
+        types.indexOf('text/uri-list') !== -1 ||
+        types.indexOf('text/html') !== -1 ||
+        types.indexOf('text/plain') !== -1
+      );
+      if (!hasTokenDrag && !hasFileDrag && !hasUrlDrag) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = 'copy';
       var size = (hasTokenDrag && activeDragNewToken && activeDragNewToken.sizeCells) || 1;
@@ -910,6 +960,28 @@
       dropPreview = null;
       if (state.role !== 'dm') return;
       var dt = e.dataTransfer;
+
+      // 1. Check internal DM token drawer drag first so it is never intercepted as a URL drop.
+      if (options.onDropNewToken) {
+        var payload = activeDragNewToken;
+        var raw = (dt && (dt.getData('application/x-vtt-token') || dt.getData('text/plain'))) || '';
+        if (raw) {
+          try {
+            var parsed = JSON.parse(raw);
+            if (parsed && parsed.name && parsed.imageUrl) payload = parsed;
+          } catch (err) {}
+        }
+        if (payload) {
+          activeDragNewToken = null;
+          e.preventDefault();
+          var cell = computeDropCell(e.clientX, e.clientY, payload.sizeCells || 1);
+          options.onDropNewToken(payload, cell.gridX, cell.gridY);
+          return;
+        }
+      }
+      activeDragNewToken = null;
+
+      // 2. Check dropped local PC image files.
       if (options.onDropImageFiles && dt && dt.files && dt.files.length) {
         var imgFiles = Array.prototype.slice.call(dt.files).filter(function (f) {
           return C.isSupportedImageFile ? C.isSupportedImageFile(f) : /^image\//i.test(String(f.type || ''));
@@ -927,20 +999,23 @@
           return;
         }
       }
-      if (!options.onDropNewToken) return;
-      var payload = activeDragNewToken;
-      var raw = (dt && (dt.getData('application/x-vtt-token') || dt.getData('text/plain'))) || '';
-      if (raw) {
-        try {
-          var parsed = JSON.parse(raw);
-          if (parsed && parsed.name && parsed.imageUrl) payload = parsed;
-        } catch (err) {}
+
+      // 3. Check dropped image URL from another browser window/tab.
+      if (options.onDropImageUrls && dt) {
+        var droppedUrl = extractDroppedImageUrl(dt);
+        if (droppedUrl) {
+          e.preventDefault();
+          var uCell = computeDropCell(e.clientX, e.clientY, 1);
+          options.onDropImageUrls({
+            urls: [droppedUrl],
+            gridX: uCell.gridX,
+            gridY: uCell.gridY,
+            clientX: e.clientX,
+            clientY: e.clientY,
+          });
+          return;
+        }
       }
-      activeDragNewToken = null;
-      if (!payload) return;
-      e.preventDefault();
-      var cell = computeDropCell(e.clientX, e.clientY, payload.sizeCells || 1);
-      options.onDropNewToken(payload, cell.gridX, cell.gridY);
     }
 
     canvas.addEventListener('pointerdown', onPointerDown);

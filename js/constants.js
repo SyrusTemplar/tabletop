@@ -54,6 +54,14 @@
     var trimmed = rawUrl.trim();
     if (!trimmed) return false;
     if (isDataImageUrl(trimmed)) return true;
+    if (/^https?:\/\//i.test(trimmed)) {
+      try {
+        var parsed = new URL(trimmed);
+        return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+      } catch (e) {
+        return false;
+      }
+    }
     if (trimmed.indexOf('..') !== -1) return false;
     if (
       trimmed.indexOf('images/') === 0 ||
@@ -62,12 +70,7 @@
     ) {
       return true;
     }
-    try {
-      var parsed = new URL(trimmed);
-      return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-    } catch (e) {
-      return false;
-    }
+    return false;
   }
 
   function resolveAssetUrl(rawUrl) {
