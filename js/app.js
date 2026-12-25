@@ -85,6 +85,63 @@
     }
   }
 
+  function bindImageUploadInput(fileInputId, targetUrlId, kind, onNotify) {
+    var fi = document.getElementById(fileInputId);
+    if (!fi) return;
+    fi.addEventListener('change', async function (e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        var dataUrl = await C.compressImageFile(file, kind);
+        var target = document.getElementById(targetUrlId);
+        if (target) target.value = dataUrl;
+        if (onNotify) onNotify('Loaded ' + file.name, false);
+      } catch (err) {
+        if (onNotify) onNotify((err && err.message) || 'Could not load image.', true);
+      } finally {
+        e.target.value = '';
+      }
+    });
+  }
+
+  function uploadLinkHtml(inputId, labelText) {
+    return (
+      '<label class="link-accent" style="cursor:pointer" title="Upload image from PC">' +
+      C.escapeHtml(labelText || 'Upload Image') +
+      '<input id="' + inputId + '" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/*" class="hidden">' +
+      '</label>'
+    );
+  }
+
+  function pasteLinkBtnHtml(btnId) {
+    return '<button id="' + btnId + '" type="button" class="link-accent">Paste Link</button>';
+  }
+
+  function bindPasteLinkButton(btnId, targetInputId, onNotify) {
+    var btn = document.getElementById(btnId);
+    if (!btn) return;
+    btn.addEventListener('click', async function () {
+      var inp = document.getElementById(targetInputId);
+      if (!navigator.clipboard || !navigator.clipboard.readText) {
+        if (inp) inp.focus();
+        if (onNotify) onNotify('Clipboard paste unavailable — press Ctrl+V in the field.', true);
+        return;
+      }
+      try {
+        var txt = (await navigator.clipboard.readText()).trim();
+        if (!txt) {
+          if (onNotify) onNotify('Clipboard is empty.', true);
+          return;
+        }
+        if (inp) inp.value = txt;
+        if (onNotify) onNotify('Pasted link from clipboard', false);
+      } catch (err) {
+        if (inp) inp.focus();
+        if (onNotify) onNotify('Clipboard access denied — press Ctrl+V in the field.', true);
+      }
+    });
+  }
+
   /* ===================== PLAYER ENTRY ===================== */
   function renderPlayerEntry() {
     var root = getRoot();
@@ -104,7 +161,7 @@
       '    <section class="entry-card">' +
       '      <div class="eyebrow">' + SVG.shield + '<span>Player Portal</span></div>' +
       '      <h1 class="entry-title">Join a Game Room</h1>' +
-      '      <p class="entry-subtitle">Enter the room code from your Dungeon Master to join the live battle map, move your assigned tokens, and roll dice.</p>' +
+      '      <p class="entry-subtitle">Enter the room code from your Dungeon Master and your true name to join the game.</p>' +
       '      <div id="entry-error" class="alert-error hidden"></div>' +
       '      <form id="player-join-form" class="stack-lg" style="margin-top:22px">' +
       '        <div>' +
@@ -174,9 +231,8 @@
     var root = getRoot();
     var premadeMaps = [];
     var premadeTexts = {};
-    var selectedMapFile = 'stone_keep.txt';
+    var selectedMapFile = '';
     var loadedConfigText = '';
-    var loadedTokenCount = null;
 
     root.innerHTML =
       '<div class="entry-shell">' +
@@ -186,28 +242,34 @@
       '      <div>' +
       '        <div class="eyebrow accent">' + SVG.crown + '<span>DM &amp; Host Control</span></div>' +
       '        <h1 class="entry-title">Host &amp; Manage Your Game Room</h1>' +
-      '        <p class="entry-subtitle">Your browser hosts the session directly over WebRTC using PeerJS — no Node.js or backend server required. Keep this tab open during play and share the room code with your players.</p>' +
+      '        <p class="entry-subtitle">Set up your map, or upload a set map file to start the game.</p>' +
       '      </div>' +
       '      <div id="dm-error" class="alert-error hidden"></div>' +
       '      <form id="dm-host-form" class="stack-md">' +
       '        <div class="surface-box stack-sm">' +
-      '          <div class="row-between">' +
+      '          <div class="row-between" style="flex-wrap:wrap;gap:8px">' +
       '            <span class="row" style="font-size:12px;font-weight:700">' + SVG.file + '<span>Initialization Text File (.txt)</span></span>' +
-      '            <label class="btn sm">' + SVG.upload + '<span>Upload Local .txt</span><input id="dm-txt-upload" type="file" accept=".txt,text/plain" class="hidden"></label>' +
+      '            <div class="row">' +
+      '              <label class="btn sm primary" style="cursor:pointer" title="Select a .txt file (optionally together with its image files)">' + SVG.upload + '<span>Upload .txt</span><input id="dm-txt-upload" type="file" accept=".txt,text/plain,image/*" multiple class="hidden"></label>' +
+      '              <label class="btn sm surface" style="cursor:pointer" title="Select a folder containing a .txt file and its images"><span>Folder</span><input id="dm-folder-upload" type="file" webkitdirectory directory multiple class="hidden"></label>' +
+      '              <button id="dm-blank-btn" type="button" class="btn sm surface" title="Reset to solid background color and grid">Blank Map</button>' +
+      '            </div>' +
       '          </div>' +
       '          <div class="row">' +
       '            <div class="input-with-icon">' + SVG.globe + '<input id="dm-remote-url" class="input sm mono" type="url" placeholder="Remote .txt URL (https://example.com/maps/keep.txt)"></div>' +
-      '            <button id="dm-load-url" type="button" class="btn sm">Load URL</button>' +
+      '            <button id="dm-load-url" type="button" class="btn sm surface">Load URL</button>' +
       '          </div>' +
-      '          <div id="dm-map-chips" class="row-wrap"></div>' +
-      '          <div id="dm-source-status" class="muted-note font-mono">Loading starter map...</div>' +
+      '          <div id="dm-map-chips" class="row-wrap hidden"></div>' +
       '        </div>' +
       '        <div class="grid-2">' +
       '          <div><label class="field-label" for="dm-room-name">Room Title</label><input id="dm-room-name" class="input" type="text" maxlength="60" required value="Stone Keep Encounter"></div>' +
       '          <div><label class="field-label" for="dm-name">DM Display Name</label><input id="dm-name" class="input" type="text" maxlength="40" required value="Dungeon Master"></div>' +
       '        </div>' +
       '        <div><label class="field-label" for="dm-passcode">Co-DM Passcode (optional — auto-generated if blank)</label><input id="dm-passcode" class="input" type="password" maxlength="64" placeholder="Secret passcode if you connect a second DM device"></div>' +
-      '        <div><label class="field-label" for="dm-bg-url">Battlemap Link (remotely hosted URL or starter map)</label><input id="dm-bg-url" class="input mono" type="text" required value="' + C.escapeHtml(C.MAP_PRESETS[0].url) + '"></div>' +
+      '        <div class="grid-2">' +
+      '          <div><div class="row-between"><label class="field-label" for="dm-bg-url">Battlemap Link (optional — blank for solid color + grid)</label>' + uploadLinkHtml('dm-bg-upload', 'Upload') + '</div><input id="dm-bg-url" class="input mono" type="text" placeholder="URL, uploaded image, or blank for grid + color" value="' + C.escapeHtml(C.MAP_PRESETS[0].url) + '"></div>' +
+      '          <div><label class="field-label" for="dm-bg-color">Background Color (when no image)</label><input id="dm-bg-color" type="color" value="#18181b" style="width:100%;height:42px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-input);cursor:pointer"></div>' +
+      '        </div>' +
       '        <div class="grid-3">' +
       '          <div><label class="field-label" for="dm-cols">Columns (A, B...)</label><input id="dm-cols" class="input mono" type="number" min="4" max="52" value="30"></div>' +
       '          <div><label class="field-label" for="dm-rows">Lines / Rows (1, 2...)</label><input id="dm-rows" class="input mono" type="number" min="4" max="40" value="30"></div>' +
@@ -235,9 +297,9 @@
 
     var errEl = document.getElementById('dm-error');
     var chipsEl = document.getElementById('dm-map-chips');
-    var statusEl = document.getElementById('dm-source-status');
     var roomNameEl = document.getElementById('dm-room-name');
     var bgUrlEl = document.getElementById('dm-bg-url');
+    var bgColorEl = document.getElementById('dm-bg-color');
     var colsEl = document.getElementById('dm-cols');
     var rowsEl = document.getElementById('dm-rows');
     var dpiEl = document.getElementById('dm-dpi');
@@ -248,12 +310,15 @@
       errEl.classList.remove('hidden');
     }
 
-    function updateStatus(text) {
-      statusEl.textContent = 'Active config: ' + text + (loadedTokenCount != null ? ' · ' + loadedTokenCount + ' initial tokens' : '');
-    }
-
     function renderChips() {
-      var html = premadeMaps.map(function (m) {
+      var customMaps = premadeMaps.filter(function (m) { return m.filename !== 'stone_keep.txt'; });
+      if (!customMaps.length) {
+        chipsEl.innerHTML = '';
+        chipsEl.classList.add('hidden');
+        return;
+      }
+      chipsEl.classList.remove('hidden');
+      chipsEl.innerHTML = customMaps.map(function (m) {
         var active = selectedMapFile === m.filename && !loadedConfigText;
         return (
           '<button type="button" class="btn sm font-mono js-map-chip' + (active ? ' active-chip' : ' surface') + '" data-file="' + C.escapeHtml(m.filename) + '">' +
@@ -261,76 +326,72 @@
           '</button>'
         );
       }).join('');
-      var blankActive = !selectedMapFile && !loadedConfigText;
-      html += '<button type="button" class="btn sm js-blank-chip' + (blankActive ? ' active-chip' : ' surface') + '">Blank Map</button>';
-      chipsEl.innerHTML = html;
 
       chipsEl.querySelectorAll('.js-map-chip').forEach(function (chip) {
         chip.addEventListener('click', function () {
           showErr('');
           selectedMapFile = chip.getAttribute('data-file');
           loadedConfigText = '';
-          var found = premadeMaps.find(function (m) { return m.filename === selectedMapFile; });
+          var found = customMaps.find(function (m) { return m.filename === selectedMapFile; });
           if (found) {
             roomNameEl.value = found.roomName;
             colsEl.value = found.gridCols;
             rowsEl.value = found.gridRows;
             dpiEl.value = found.squareDpi;
             bgUrlEl.value = found.battlemapUrl;
-            loadedTokenCount = found.tokenCount;
-            updateStatus('Selected maps/' + found.filename);
+            if (found.bgColor) bgColorEl.value = found.bgColor;
           }
           renderChips();
         });
       });
-
-      var blank = chipsEl.querySelector('.js-blank-chip');
-      if (blank) {
-        blank.addEventListener('click', function () {
-          selectedMapFile = '';
-          loadedConfigText = '';
-          loadedTokenCount = 0;
-          updateStatus('Blank map (configure manually)');
-          renderChips();
-        });
-      }
     }
+
+    document.getElementById('dm-blank-btn').addEventListener('click', function () {
+      showErr('');
+      selectedMapFile = '';
+      loadedConfigText = '';
+      bgUrlEl.value = '';
+      renderChips();
+    });
 
     M.listStaticPremadeMaps().then(function (res) {
       premadeMaps = res.summaries;
       premadeTexts = res.texts;
-      if (premadeMaps.length > 0) {
-        var first = premadeMaps[0];
-        selectedMapFile = first.filename;
-        roomNameEl.value = first.roomName;
-        colsEl.value = first.gridCols;
-        rowsEl.value = first.gridRows;
-        dpiEl.value = first.squareDpi;
-        bgUrlEl.value = first.battlemapUrl;
-        loadedTokenCount = first.tokenCount;
-        updateStatus('Selected maps/' + first.filename);
-      }
       renderChips();
     });
 
-    document.getElementById('dm-txt-upload').addEventListener('change', async function (e) {
-      var file = e.target.files && e.target.files[0];
-      if (!file) return;
-      showErr('');
-      var text = await file.text();
-      var parsed = M.parseMapConfigText(text);
-      loadedConfigText = text;
-      selectedMapFile = '';
-      roomNameEl.value = parsed.roomName;
-      colsEl.value = parsed.gridCols;
-      rowsEl.value = parsed.gridRows;
-      dpiEl.value = parsed.squareDpi;
-      bgUrlEl.value = parsed.battlemapUrl;
-      loadedTokenCount = parsed.tokens.length;
-      updateStatus('Loaded local file ' + file.name);
-      renderChips();
-      e.target.value = '';
+    bindImageUploadInput('dm-bg-upload', 'dm-bg-url', 'bg', function (msg, isErr) {
+      if (isErr) showErr(msg); else showErr('');
     });
+
+    async function handleLocalBundleUpload(e) {
+      var files = e.target.files;
+      if (!files || !files.length) return;
+      showErr('');
+      try {
+        var bundled = await M.bundleTxtWithLocalFiles(files);
+        var parsed = M.parseMapConfigText(bundled.configText);
+        loadedConfigText = bundled.configText;
+        selectedMapFile = '';
+        roomNameEl.value = parsed.roomName;
+        colsEl.value = parsed.gridCols;
+        rowsEl.value = parsed.gridRows;
+        dpiEl.value = parsed.squareDpi;
+        bgUrlEl.value = parsed.battlemapUrl;
+        if (parsed.bgColor) bgColorEl.value = parsed.bgColor;
+        if (bundled.missingNames.length) {
+          showErr('Loaded ' + bundled.txtName + ', but missing local image file(s): ' + bundled.missingNames.slice(0, 6).join(', ') + '. Select them together with the .txt or use Folder.');
+        }
+        renderChips();
+      } catch (err) {
+        showErr((err && err.message) || 'Could not load map text file.');
+      } finally {
+        e.target.value = '';
+      }
+    }
+
+    document.getElementById('dm-txt-upload').addEventListener('change', handleLocalBundleUpload);
+    document.getElementById('dm-folder-upload').addEventListener('change', handleLocalBundleUpload);
 
     document.getElementById('dm-load-url').addEventListener('click', async function () {
       var url = document.getElementById('dm-remote-url').value.trim();
@@ -349,8 +410,7 @@
         rowsEl.value = parsed.gridRows;
         dpiEl.value = parsed.squareDpi;
         bgUrlEl.value = parsed.battlemapUrl;
-        loadedTokenCount = parsed.tokens.length;
-        updateStatus('Loaded remote config');
+        if (parsed.bgColor) bgColorEl.value = parsed.bgColor;
         renderChips();
       } catch (err) {
         showErr((err && err.message) || 'Could not load remote text file.');
@@ -380,6 +440,7 @@
           dmName: document.getElementById('dm-name').value.trim(),
           dmPasscode: document.getElementById('dm-passcode').value.trim() || undefined,
           bgImageUrl: bgUrlEl.value.trim(),
+          bgColor: bgColorEl.value,
           gridCols: Number(colsEl.value),
           gridRows: Number(rowsEl.value),
           cellSize: Number(dpiEl.value),
@@ -436,7 +497,7 @@
     var dmPanelOpen = false;
     var dmPanelTab = 'tokens';
     var rosterOpen = false;
-    var mobileChatOpen = false;
+    var sidebarOpen = window.innerWidth > 1024;
     var diceCounts = { 4: 0, 6: 0, 8: 0, 10: 0, 12: 0, 20: 1, 100: 0 };
     var diceMod = 0;
     var diceLabel = '';
@@ -483,7 +544,7 @@
         ? '<button id="btn-export-txt" type="button" class="btn surface hide-sm" title="Export board setup to .txt file">' + SVG.download + '<span>Export .txt</span></button>' +
           '<button id="btn-dm-panel" type="button" class="btn surface" aria-expanded="false">' + SVG.sliders + '<span>Tools</span></button>'
         : '') +
-      '      <button id="btn-mobile-chat" type="button" class="btn surface mobile-only">' + SVG.chat + '<span>Dice &amp; Chat</span></button>' +
+      '      <button id="btn-toggle-sidebar" type="button" class="btn ' + (sidebarOpen ? 'primary' : 'surface') + '" title="Toggle Dice &amp; Chat panel" aria-expanded="' + (sidebarOpen ? 'true' : 'false') + '">' + SVG.chat + '<span class="hide-sm">Dice &amp; Chat</span></button>' +
       themeButtonHtml(false) +
       '      <button id="btn-mute" type="button" class="btn surface icon" aria-label="Toggle audio">' + SVG.vol + '</button>' +
       '      <button id="btn-leave" type="button" class="btn surface icon" title="Leave room">' + SVG.logout + '</button>' +
@@ -514,7 +575,6 @@
       '        <button id="zoom-in" type="button" class="btn sm ghost" aria-label="Zoom in">+</button>' +
       '        <button id="zoom-fit" type="button" class="btn sm ghost" title="Fit board to view">Fit</button>' +
       '      </div>' +
-      (isDm ? '<div id="dm-dock" class="dm-dock"></div>' : '') +
       '      <div id="room-toast" class="toast hidden"></div>' +
       '    </main>' +
       '    <aside id="sidebar" class="sidebar">' +
@@ -575,7 +635,7 @@
     }
 
     function exportTxtFile() {
-      var txt = M.serializeMapConfigText(state.room, state.tokens);
+      var txt = M.serializeMapConfigText(state.room, state.tokens, state.items || []);
       var blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
       var url = URL.createObjectURL(blob);
       var slug = (state.room.name || 'battlemap').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'battlemap';
@@ -601,6 +661,7 @@
       zoomEl: document.getElementById('zoom-readout'),
       room: state.room,
       tokens: state.tokens,
+      items: state.items || [],
       players: state.players,
       shapes: state.shapes || [],
       localColor: getLocalColor(),
@@ -632,6 +693,7 @@
             sendMsg({ type: 'token:create', token: Object.assign({}, payload, { gridX: gx, gridY: gy }) });
           }
         : null,
+      onDropImageFiles: isDm ? enqueueDroppedImages : null,
       onDmContextMenu: isDm ? openDmContextMenu : null,
     });
 
@@ -688,15 +750,29 @@
     function renderRoster() {
       var pop = document.getElementById('roster-popover');
       var rows = state.players.map(function (p) {
+        var colorControl = isDm
+          ? '<input type="color" class="roster-color-input js-player-color" data-player-id="' + C.escapeHtml(p.id) + '" value="' + C.escapeHtml(p.color) + '" title="Change color for ' + C.escapeHtml(p.name) + '" aria-label="Change color for ' + C.escapeHtml(p.name) + '">'
+          : '<span class="roster-dot" style="background:' + C.escapeHtml(p.color) + '"></span>';
         return (
           '<div class="roster-item">' +
-          '  <span class="row" style="min-width:0"><span class="roster-dot" style="background:' + C.escapeHtml(p.color) + '"></span>' +
+          '  <span class="row" style="min-width:0">' + colorControl +
           '  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + C.escapeHtml(p.name) + (p.role === 'dm' ? ' (DM)' : '') + '</span></span>' +
           '  <span class="' + (p.isOnline ? 'online-text' : 'away-text') + '">' + (p.isOnline ? 'Online' : 'Away') + '</span>' +
           '</div>'
         );
       }).join('');
-      pop.innerHTML = '<div style="font-size:12px;font-weight:700;color:var(--color-accent)">Table Roster (' + state.players.length + ')</div><div class="roster-list">' + rows + '</div>';
+      pop.innerHTML =
+        '<div style="font-size:12px;font-weight:700;color:var(--color-accent)">Table Roster (' + state.players.length + ')</div>' +
+        (isDm ? '<div class="muted-note" style="margin-top:2px;font-size:11px">Click a color dot to change a player\'s color</div>' : '') +
+        '<div class="roster-list">' + rows + '</div>';
+      if (isDm) {
+        pop.querySelectorAll('.js-player-color').forEach(function (inp) {
+          inp.addEventListener('change', function () {
+            var pid = inp.getAttribute('data-player-id');
+            sendMsg({ type: 'player:setColor', playerId: pid, color: inp.value });
+          });
+        });
+      }
     }
 
     function renderDiceTray() {
@@ -782,46 +858,19 @@
       feed.scrollTop = feed.scrollHeight;
     }
 
-    function renderDmDock() {
-      var dock = document.getElementById('dm-dock');
-      if (!dock) return;
-      var html = C.TOKEN_PRESETS.length ? '<span class="dm-dock-label hide-sm">Drag to map</span>' : '';
-      html += C.TOKEN_PRESETS.map(function (p, i) {
-        return (
-          '<div class="dock-token js-dock-token" draggable="true" data-idx="' + i + '" title="Drag ' + C.escapeHtml(p.label) + ' onto battle map" style="border-color:' + p.defaultColor + '">' +
-          '<img src="' + C.escapeHtml(C.resolveAssetUrl(p.url)) + '" alt="' + C.escapeHtml(p.label) + '" draggable="false">' +
-          '</div>'
-        );
-      }).join('');
-      html += '<button id="dock-custom" type="button" class="btn primary sm">' + SVG.plus + '<span class="hide-sm">Add Token</span></button>';
-      dock.innerHTML = html;
-
-      dock.querySelectorAll('.js-dock-token').forEach(function (el) {
-        el.addEventListener('dragstart', function (e) {
-          var p = C.TOKEN_PRESETS[Number(el.getAttribute('data-idx'))];
-          var payload = {
-            name: p.label,
-            imageUrl: p.url,
-            sizeCells: 1,
-            ownerPlayerId: null,
-            ringColor: p.defaultColor,
-            number: null,
-            notes: '',
-          };
-          board.setActiveDragToken(payload);
-          try {
-            var json = JSON.stringify(payload);
-            e.dataTransfer.setData('application/x-vtt-token', json);
-            e.dataTransfer.setData('text/plain', json);
-            e.dataTransfer.effectAllowed = 'copy';
-          } catch (err) {}
-        });
-        el.addEventListener('dragend', function () { board.setActiveDragToken(null); });
-      });
-      document.getElementById('dock-custom').addEventListener('click', function () {
-        dmPanelOpen = true;
-        renderDmDrawer();
-      });
+    function syncSidebar() {
+      var sb = document.getElementById('sidebar');
+      var btn = document.getElementById('btn-toggle-sidebar');
+      var isMobile = window.innerWidth <= 1024;
+      if (sb) {
+        sb.classList.toggle('mobile-open', isMobile && sidebarOpen);
+        sb.classList.toggle('sidebar-collapsed', !isMobile && !sidebarOpen);
+      }
+      if (btn) {
+        btn.classList.toggle('primary', sidebarOpen);
+        btn.classList.toggle('surface', !sidebarOpen);
+        btn.setAttribute('aria-expanded', sidebarOpen ? 'true' : 'false');
+      }
     }
 
     function syncDmToolsBtn() {
@@ -866,9 +915,10 @@
             '  <button id="dm-del-tok" type="button" class="btn danger sm">' + SVG.trash + '<span>Remove</span></button></div>' +
             '  <div class="grid-2">' +
             '    <div><label class="field-label muted">Name</label><input id="et-name" class="input sm" required value="' + C.escapeHtml(sel.name) + '"></div>' +
-            '    <div><label class="field-label muted">Assigned Player</label><select id="et-owner" class="select sm">' + ownerOpts(sel.ownerPlayerId) + '</select></div>' +
+            '    <div><label class="field-label muted">Type</label><select id="et-type" class="select sm"><option value="player"' + (sel.tokenType !== 'monster' ? ' selected' : '') + '>Player</option><option value="monster"' + (sel.tokenType === 'monster' ? ' selected' : '') + '>Monster</option></select></div>' +
             '  </div>' +
-            '  <div><label class="field-label muted">Token Image URL</label><input id="et-url" class="input sm mono" required value="' + C.escapeHtml(sel.imageUrl) + '"></div>' +
+            '  <div><label class="field-label muted">Assigned Player</label><select id="et-owner" class="select sm">' + ownerOpts(sel.ownerPlayerId) + '</select></div>' +
+            '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label><span class="row">' + pasteLinkBtnHtml('et-url-paste') + uploadLinkHtml('et-url-upload', 'Upload') + '</span></div><input id="et-url" class="input sm mono" required value="' + C.escapeHtml(sel.imageUrl) + '"></div>' +
             '  <div class="grid-3">' +
             '    <div><label class="field-label muted">Cell</label><input id="et-coord" class="input sm mono upper" value="' + M.gridToChessCoord(sel.gridX, sel.gridY) + '"></div>' +
             '    <div><label class="field-label muted">Number (opt)</label><input id="et-num" class="input sm mono" type="number" step="any" placeholder="—" value="' + (sel.number !== null && sel.number !== undefined ? C.escapeHtml(sel.number) : '') + '"></div>' +
@@ -892,9 +942,10 @@
             : '') +
           '  <div class="grid-2">' +
           '    <div><label class="field-label muted">Token Name</label><input id="nt-name" class="input sm" required placeholder="e.g. Goblin Skirmisher"></div>' +
-          '    <div><label class="field-label muted">Assign Owner</label><select id="nt-owner" class="select sm">' + ownerOpts('') + '</select></div>' +
+          '    <div><label class="field-label muted">Type</label><select id="nt-type" class="select sm"><option value="player">Player</option><option value="monster">Monster</option></select></div>' +
           '  </div>' +
-          '  <div><label class="field-label muted">Token Image URL</label><input id="nt-url" class="input sm mono" required placeholder="https://example.com/token.png"></div>' +
+          '  <div><label class="field-label muted">Assign Owner</label><select id="nt-owner" class="select sm">' + ownerOpts('') + '</select></div>' +
+          '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label><span class="row">' + pasteLinkBtnHtml('nt-url-paste') + uploadLinkHtml('nt-url-upload', 'Upload') + '</span></div><input id="nt-url" class="input sm mono" required placeholder="https://example.com/token.png or Upload"></div>' +
           '  <div class="grid-3">' +
           '    <div><label class="field-label muted">Location</label><input id="nt-coord" class="input sm mono upper" required value="A1"></div>' +
           '    <div><label class="field-label muted">Number (opt)</label><input id="nt-num" class="input sm mono" type="number" step="any" placeholder="—"></div>' +
@@ -905,42 +956,100 @@
           '    <div class="row"><div id="nt-drag" draggable="true" class="btn sm" style="cursor:grab">Drag to Map</div><button type="submit" class="btn primary sm">Place Token</button></div>' +
           '  </div>' +
           '</form>';
+      } else if (dmPanelTab === 'items') {
+        var itemsList = state.items || [];
+        bodyHtml +=
+          '<div class="stack-sm">' +
+          '  <div class="row-between"><strong style="font-size:13px;color:var(--color-accent)">Map Items (' + itemsList.length + ')</strong><span class="muted-note">Right-click item &rarr; Item Edit</span></div>' +
+          (itemsList.length
+            ? itemsList.map(function (it) {
+                var badge = it.layer === 'sky' ? 'SKY' : 'FLOOR';
+                var badgeColor = it.layer === 'sky' ? 'var(--color-accent)' : 'var(--color-muted)';
+                return (
+                  '<div class="map-item" style="gap:8px">' +
+                  '  <div style="min-width:0;flex:1">' +
+                  '    <div class="row" style="gap:6px"><span class="font-mono" style="font-size:10px;font-weight:700;color:' + badgeColor + '">[' + badge + ']</span>' +
+                  '    <span style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + C.escapeHtml(it.name) + '</span></div>' +
+                  '    <div class="muted-note font-mono">' + M.gridToChessCoord(it.gridX, it.gridY) + ' · ' + (it.widthCells || 1) + '×' + (it.heightCells || 1) + '</div>' +
+                  '  </div>' +
+                  '  <div class="row" style="gap:4px;flex-shrink:0">' +
+                  '    <button type="button" class="btn sm surface js-item-edit" data-id="' + C.escapeHtml(it.id) + '">Edit</button>' +
+                  '    <button type="button" class="btn sm danger js-item-del" data-id="' + C.escapeHtml(it.id) + '" title="Remove item">' + SVG.trash + '</button>' +
+                  '  </div>' +
+                  '</div>'
+                );
+              }).join('')
+            : '<div class="muted-note" style="padding:8px 0">No map items placed yet.</div>') +
+          '</div>' +
+          '<form id="dm-new-item" class="divider-top stack-sm">' +
+          '  <strong style="font-size:13px;color:var(--color-accent)">Add Map Item</strong>' +
+          '  <div class="grid-2">' +
+          '    <div><label class="field-label muted">Item Name</label><input id="ni-name" class="input sm" required placeholder="e.g. Oak Canopy"></div>' +
+          '    <div><label class="field-label muted">Layer</label><select id="ni-layer" class="select sm"><option value="floor">Floor (behind tokens)</option><option value="sky">Sky (over tokens)</option></select></div>' +
+          '  </div>' +
+          '  <div><div class="row-between"><label class="field-label muted">Image URL</label><span class="row">' + pasteLinkBtnHtml('ni-url-paste') + uploadLinkHtml('ni-url-upload', 'Upload') + '</span></div><input id="ni-url" class="input sm mono" required placeholder="https://example.com/item.png or Upload"></div>' +
+          '  <div class="grid-3">' +
+          '    <div><label class="field-label muted">Location</label><input id="ni-coord" class="input sm mono upper" required value="A1"></div>' +
+          '    <div><label class="field-label muted">Width (1–12)</label><input id="ni-w" class="input sm mono" type="number" min="1" max="12" value="2"></div>' +
+          '    <div><label class="field-label muted">Height (1–12)</label><input id="ni-h" class="input sm mono" type="number" min="1" max="12" value="2"></div>' +
+          '  </div>' +
+          '  <div><label class="field-label muted">Notes (optional)</label><input id="ni-notes" class="input sm" placeholder="e.g. Blocks view from above"></div>' +
+          '  <button type="submit" class="btn primary sm">Place Map Item</button>' +
+          '</form>';
       } else if (dmPanelTab === 'board') {
         bodyHtml =
           '<form id="dm-board-form" class="stack-md">' +
           '  <div><label class="field-label">Room Name</label><input id="bd-name" class="input" required value="' + C.escapeHtml(state.room.name) + '"></div>' +
-          '  <div><div class="row-between"><label class="field-label">Battlemap Link</label><button id="bd-starter" type="button" class="link-accent">Use Starter Map</button></div>' +
-          '  <input id="bd-url" class="input mono" required value="' + C.escapeHtml(state.room.bgImageUrl) + '"></div>' +
+          '  <div><div class="row-between"><label class="field-label">Battlemap Link</label><span class="row"><button id="bd-paste-bg" type="button" class="link-accent">Paste Link</button>' + uploadLinkHtml('bd-url-upload', 'Upload') + '<button id="bd-clear-bg" type="button" class="link-accent">No Image</button></span></div>' +
+          '  <input id="bd-url" class="input mono" placeholder="URL, uploaded image, or blank for grid + color" value="' + C.escapeHtml(state.room.bgImageUrl) + '"></div>' +
           '  <div class="grid-3">' +
           '    <div><label class="field-label muted">Columns (A..)</label><input id="bd-cols" class="input mono" type="number" min="4" max="52" value="' + state.room.gridCols + '"></div>' +
           '    <div><label class="field-label muted">Lines (1..)</label><input id="bd-rows" class="input mono" type="number" min="4" max="40" value="' + state.room.gridRows + '"></div>' +
           '    <div><label class="field-label muted">Square DPI</label><input id="bd-dpi" class="input mono" type="number" min="28" max="160" value="' + state.room.cellSize + '"></div>' +
           '  </div>' +
-          '  <div class="grid-2">' +
+          '  <div class="grid-3">' +
+          '    <div><label class="field-label muted">Background</label><input id="bd-bg-color" type="color" value="' + C.escapeHtml(state.room.bgColor || '#18181b') + '" style="width:100%;height:34px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input)"></div>' +
           '    <div><label class="field-label muted">Grid Color</label><input id="bd-color" type="color" value="' + C.escapeHtml(state.room.gridColor) + '" style="width:100%;height:34px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input)"></div>' +
-          '    <div><label class="field-label muted">Grid Opacity (' + Math.round(state.room.gridOpacity * 100) + '%)</label><input id="bd-opacity" type="range" min="0" max="0.85" step="0.05" value="' + state.room.gridOpacity + '" style="width:100%;margin-top:8px"></div>' +
+          '    <div><label class="field-label muted">Opacity (' + Math.round(state.room.gridOpacity * 100) + '%)</label><input id="bd-opacity" type="range" min="0" max="0.85" step="0.05" value="' + state.room.gridOpacity + '" style="width:100%;margin-top:8px"></div>' +
           '  </div>' +
           '  <button type="submit" class="btn primary lg">Update Board for All Players</button>' +
-          '</form>';
+          '</form>' +
+          '<div class="divider-top stack-sm" style="margin-top:16px">' +
+          '  <strong style="font-size:13px;color:var(--color-accent)">Jump Table to Another Map</strong>' +
+          (premadeMaps.length
+            ? premadeMaps.map(function (m) {
+                return '<div class="map-item"><div class="font-mono" style="font-size:11px;font-weight:700;color:var(--color-accent)">' + C.escapeHtml(m.filename) + '</div>' +
+                  '<button type="button" class="btn primary sm js-board-jumpfile" data-file="' + C.escapeHtml(m.filename) + '">Jump All</button></div>';
+              }).join('')
+            : '') +
+          '  <div class="row"><input id="bj-remote" class="input sm mono flex-1" type="url" placeholder="https://example.com/map.txt"><button id="bj-remote-btn" type="button" class="btn sm">Jump URL</button></div>' +
+          '  <div class="row" style="gap:6px"><label class="btn sm flex-1" style="cursor:pointer" title="Select .txt file (optionally with local images)">' + SVG.upload + '<span>Upload .txt</span><input id="bj-upload" type="file" accept=".txt,text/plain,image/*" multiple class="hidden"></label>' +
+          '  <label class="btn sm surface" style="cursor:pointer" title="Select folder with .txt and images"><span>Folder</span><input id="bj-folder-upload" type="file" webkitdirectory directory multiple class="hidden"></label></div>' +
+          '  <form id="dm-jump-form" class="stack-sm" style="padding-top:6px">' +
+          '    <input id="bj-name" class="input sm" required placeholder="New map title" value="' + C.escapeHtml(state.room.name) + '">' +
+          '    <div class="row" style="gap:6px"><input id="bj-url" class="input sm mono flex-1" placeholder="Image URL (optional)" value="' + C.escapeHtml(state.room.bgImageUrl) + '"><label class="btn sm surface" style="cursor:pointer" title="Upload image from PC">' + SVG.upload + '<input id="bj-url-upload" type="file" accept="image/*" class="hidden"></label></div>' +
+          '    <div class="row-between"><span class="muted-note">Background Color</span><input id="bj-bg-color" type="color" value="' + C.escapeHtml(state.room.bgColor || '#18181b') + '" style="width:56px;height:28px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input)"></div>' +
+          '    <div class="grid-3">' +
+          '      <input id="bj-cols" class="input sm mono" type="number" min="4" max="52" value="' + state.room.gridCols + '">' +
+          '      <input id="bj-rows" class="input sm mono" type="number" min="4" max="40" value="' + state.room.gridRows + '">' +
+          '      <input id="bj-dpi" class="input sm mono" type="number" min="28" max="160" value="' + state.room.cellSize + '">' +
+          '    </div>' +
+          '    <label class="row muted-note" style="cursor:pointer"><input id="bj-clear" type="checkbox" checked> Clear existing tokens on jump</label>' +
+          '    <button type="submit" class="btn primary lg">Jump DM &amp; Players Here</button>' +
+          '  </form>' +
+          '</div>';
       } else {
-        var currentTxt = M.serializeMapConfigText(state.room, state.tokens);
+        var currentTxt = M.serializeMapConfigText(state.room, state.tokens, state.items || []);
         bodyHtml =
           '<div class="stack-sm"><strong style="font-size:13px;color:var(--color-accent)">Export Current Setup</strong>' +
           '  <div class="row"><button id="tf-dl" type="button" class="btn primary sm">' + SVG.download + '<span>Download .txt</span></button>' +
           '  <button id="tf-copy" type="button" class="btn sm">' + SVG.copy + '<span>Copy Text</span></button></div></div>' +
-          '<div class="divider-top stack-sm"><strong style="font-size:13px;color:var(--color-accent)">Load Remote .txt URL</strong>' +
+          '<div class="divider-top stack-sm"><div class="row-between"><strong style="font-size:13px;color:var(--color-accent)">Load Remote .txt URL</strong>' + pasteLinkBtnHtml('tf-remote-paste') + '</div>' +
           '  <div class="row"><input id="tf-remote" class="input sm mono flex-1" type="url" placeholder="https://example.com/map.txt">' +
           '  <button id="tf-remote-btn" type="button" class="btn sm">Load URL</button></div></div>' +
-          (premadeMaps.length
-            ? '<div class="divider-top stack-sm"><strong style="font-size:13px;color:var(--color-accent)">Load from maps/ Subfolder</strong>' +
-              premadeMaps.map(function (m) {
-                return '<div class="map-item"><div style="min-width:0"><div class="font-mono" style="font-size:12px;font-weight:700;color:var(--color-accent)">' + C.escapeHtml(m.filename) + '</div>' +
-                  '<div class="muted-note">' + C.escapeHtml(m.roomName) + ' · ' + m.gridCols + '×' + m.gridRows + ' · ' + m.squareDpi + ' DPI</div></div>' +
-                  '<button type="button" class="btn primary sm js-load-map" data-file="' + C.escapeHtml(m.filename) + '">Load</button></div>';
-              }).join('') + '</div>'
-            : '') +
-          '<div class="divider-top stack-sm"><div class="row-between"><strong style="font-size:13px;color:var(--color-accent)">Load or Edit .txt Data</strong>' +
-          '  <label class="btn sm">' + SVG.upload + '<span>Upload .txt</span><input id="tf-upload" type="file" accept=".txt,text/plain" class="hidden"></label></div>' +
+          '<div class="divider-top stack-sm"><div class="row-between" style="flex-wrap:wrap;gap:6px"><strong style="font-size:13px;color:var(--color-accent)">Load or Edit .txt Data</strong>' +
+          '  <div class="row" style="gap:6px"><label class="btn sm" style="cursor:pointer" title="Select .txt file (optionally with local images)">' + SVG.upload + '<span>Upload .txt</span><input id="tf-upload" type="file" accept=".txt,text/plain,image/*" multiple class="hidden"></label>' +
+          '  <label class="btn sm surface" style="cursor:pointer" title="Select folder with .txt and images"><span>Folder</span><input id="tf-folder-upload" type="file" webkitdirectory directory multiple class="hidden"></label></div></div>' +
           '  <textarea id="tf-draft" class="textarea sm mono" rows="10" spellcheck="false">' + C.escapeHtml(currentTxt) + '</textarea>' +
           '  <button id="tf-apply" type="button" class="btn primary lg">Apply Text Config to Board</button></div>';
       }
@@ -952,6 +1061,7 @@
         '  </div><button id="dm-drawer-close" type="button" class="btn ghost icon">' + SVG.x + '</button></div>' +
         '<div class="dm-drawer-tabs"><div class="tabs-grid">' +
         '  <button type="button" class="tab-btn js-dm-tab' + (dmPanelTab === 'tokens' ? ' active' : '') + '" data-tab="tokens">Tokens (' + state.tokens.length + ')</button>' +
+        '  <button type="button" class="tab-btn js-dm-tab' + (dmPanelTab === 'items' ? ' active' : '') + '" data-tab="items">Items (' + (state.items || []).length + ')</button>' +
         '  <button type="button" class="tab-btn js-dm-tab' + (dmPanelTab === 'board' ? ' active' : '') + '" data-tab="board">Grid &amp; Map</button>' +
         '  <button type="button" class="tab-btn js-dm-tab' + (dmPanelTab === 'textfile' ? ' active' : '') + '" data-tab="textfile">Text (.txt)</button>' +
         '</div></div>' +
@@ -965,7 +1075,7 @@
       drawer.querySelectorAll('.js-dm-tab').forEach(function (tb) {
         tb.addEventListener('click', function () {
           dmPanelTab = tb.getAttribute('data-tab');
-          if (dmPanelTab === 'textfile') {
+          if (dmPanelTab === 'board') {
             M.listStaticPremadeMaps().then(function (r) { premadeMaps = r.summaries; renderDmDrawer(); });
           }
           renderDmDrawer();
@@ -982,8 +1092,12 @@
             });
           });
         }
+        bindPasteLinkButton('nt-url-paste', 'nt-url', showToast);
+        bindImageUploadInput('nt-url-upload', 'nt-url', 'token', showToast);
         var editForm = document.getElementById('dm-edit-tok');
         if (editForm && sel) {
+          bindPasteLinkButton('et-url-paste', 'et-url', showToast);
+          bindImageUploadInput('et-url-upload', 'et-url', 'token', showToast);
           document.getElementById('dm-del-tok').addEventListener('click', function () {
             sendMsg({ type: 'token:delete', tokenId: sel.id });
           });
@@ -996,6 +1110,7 @@
               tokenId: sel.id,
               patch: {
                 name: document.getElementById('et-name').value.trim(),
+                tokenType: document.getElementById('et-type').value === 'monster' ? 'monster' : 'player',
                 imageUrl: document.getElementById('et-url').value.trim(),
                 ownerPlayerId: document.getElementById('et-owner').value || null,
                 ringColor: document.getElementById('et-color').value,
@@ -1032,6 +1147,7 @@
             var rawNum = document.getElementById('nt-num').value.trim();
             var payload = {
               name: document.getElementById('nt-name').value.trim() || 'Token',
+              tokenType: document.getElementById('nt-type').value === 'monster' ? 'monster' : 'player',
               imageUrl: dragUrl,
               sizeCells: Math.max(1, Math.min(4, Number(document.getElementById('nt-size').value) || 1)),
               ownerPlayerId: document.getElementById('nt-owner').value || null,
@@ -1053,6 +1169,7 @@
             type: 'token:create',
             token: {
               name: document.getElementById('nt-name').value.trim(),
+              tokenType: document.getElementById('nt-type').value === 'monster' ? 'monster' : 'player',
               imageUrl: document.getElementById('nt-url').value.trim(),
               gridX: pos.gridX, gridY: pos.gridY, sizeCells: sz,
               ownerPlayerId: document.getElementById('nt-owner').value || null,
@@ -1062,9 +1179,54 @@
             },
           });
         });
+      } else if (dmPanelTab === 'items') {
+        drawer.querySelectorAll('.js-item-edit').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var id = btn.getAttribute('data-id');
+            var found = (state.items || []).find(function (it) { return it.id === id; });
+            if (!found) return;
+            openDmContextMenu({
+              clientX: Math.max(24, window.innerWidth - 740),
+              clientY: 84,
+              gridX: found.gridX,
+              gridY: found.gridY,
+              token: null,
+              item: found,
+              initialView: 'itemEdit',
+            });
+          });
+        });
+        drawer.querySelectorAll('.js-item-del').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            sendMsg({ type: 'item:delete', itemId: btn.getAttribute('data-id') });
+          });
+        });
+        bindPasteLinkButton('ni-url-paste', 'ni-url', showToast);
+        bindImageUploadInput('ni-url-upload', 'ni-url', 'item', showToast);
+        document.getElementById('dm-new-item').addEventListener('submit', function (e) {
+          e.preventDefault();
+          var iw = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ni-w').value) || 1)));
+          var ih = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ni-h').value) || 1)));
+          var ipos = M.chessCoordToGrid(document.getElementById('ni-coord').value, Math.max(1, state.room.gridCols - iw + 1), Math.max(1, state.room.gridRows - ih + 1));
+          sendMsg({
+            type: 'item:create',
+            item: {
+              name: document.getElementById('ni-name').value.trim(),
+              layer: document.getElementById('ni-layer').value === 'sky' ? 'sky' : 'floor',
+              imageUrl: document.getElementById('ni-url').value.trim(),
+              gridX: ipos.gridX,
+              gridY: ipos.gridY,
+              widthCells: iw,
+              heightCells: ih,
+              notes: document.getElementById('ni-notes').value.trim(),
+            },
+          });
+        });
       } else if (dmPanelTab === 'board') {
-        document.getElementById('bd-starter').addEventListener('click', function () {
-          document.getElementById('bd-url').value = C.MAP_PRESETS[0].url;
+        bindImageUploadInput('bd-url-upload', 'bd-url', 'bg', showToast);
+        bindPasteLinkButton('bd-paste-bg', 'bd-url', showToast);
+        document.getElementById('bd-clear-bg').addEventListener('click', function () {
+          document.getElementById('bd-url').value = '';
         });
         document.getElementById('dm-board-form').addEventListener('submit', function (e) {
           e.preventDefault();
@@ -1073,11 +1235,56 @@
             patch: {
               name: document.getElementById('bd-name').value.trim(),
               bgImageUrl: document.getElementById('bd-url').value.trim(),
+              bgColor: document.getElementById('bd-bg-color').value,
               gridCols: Number(document.getElementById('bd-cols').value),
               gridRows: Number(document.getElementById('bd-rows').value),
               cellSize: Number(document.getElementById('bd-dpi').value),
               gridColor: document.getElementById('bd-color').value,
               gridOpacity: Number(document.getElementById('bd-opacity').value),
+            },
+          });
+        });
+        drawer.querySelectorAll('.js-board-jumpfile').forEach(function (b) {
+          b.addEventListener('click', function () {
+            sendMsg({ type: 'board:loadText', mapFilename: b.getAttribute('data-file') });
+          });
+        });
+        document.getElementById('bj-remote-btn').addEventListener('click', function () {
+          var url = document.getElementById('bj-remote').value.trim();
+          if (url) sendMsg({ type: 'board:loadText', configUrl: url });
+        });
+        bindImageUploadInput('bj-url-upload', 'bj-url', 'bg', showToast);
+        async function handleBjBundle(e) {
+          var files = e.target.files;
+          if (!files || !files.length) return;
+          try {
+            var bundled = await M.bundleTxtWithLocalFiles(files);
+            sendMsg({ type: 'board:loadText', configText: bundled.configText });
+            if (bundled.missingNames.length) {
+              showToast('Missing image(s): ' + bundled.missingNames.slice(0, 4).join(', '), true);
+            } else if (bundled.replacedCount > 0) {
+              showToast('Loaded ' + bundled.txtName + ' with ' + bundled.replacedCount + ' local image(s)');
+            }
+          } catch (err) {
+            showToast((err && err.message) || 'Could not load map file.', true);
+          } finally {
+            e.target.value = '';
+          }
+        }
+        document.getElementById('bj-upload').addEventListener('change', handleBjBundle);
+        document.getElementById('bj-folder-upload').addEventListener('change', handleBjBundle);
+        document.getElementById('dm-jump-form').addEventListener('submit', function (e) {
+          e.preventDefault();
+          sendMsg({
+            type: 'board:update',
+            patch: {
+              name: document.getElementById('bj-name').value.trim(),
+              bgImageUrl: document.getElementById('bj-url').value.trim(),
+              bgColor: document.getElementById('bj-bg-color').value,
+              gridCols: Number(document.getElementById('bj-cols').value),
+              gridRows: Number(document.getElementById('bj-rows').value),
+              cellSize: Number(document.getElementById('bj-dpi').value),
+              clearTokens: document.getElementById('bj-clear').checked,
             },
           });
         });
@@ -1087,23 +1294,31 @@
           if (navigator.clipboard) navigator.clipboard.writeText(document.getElementById('tf-draft').value).catch(function () {});
           showToast('Copied map .txt config');
         });
+        bindPasteLinkButton('tf-remote-paste', 'tf-remote', showToast);
         document.getElementById('tf-remote-btn').addEventListener('click', function () {
           var url = document.getElementById('tf-remote').value.trim();
           if (url) sendMsg({ type: 'board:loadText', configUrl: url });
         });
-        drawer.querySelectorAll('.js-load-map').forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            sendMsg({ type: 'board:loadText', mapFilename: btn.getAttribute('data-file') });
-          });
-        });
-        document.getElementById('tf-upload').addEventListener('change', async function (e) {
-          var f = e.target.files && e.target.files[0];
-          if (!f) return;
-          var txt = await f.text();
-          document.getElementById('tf-draft').value = txt;
-          sendMsg({ type: 'board:loadText', configText: txt });
-          e.target.value = '';
-        });
+        async function handleTfBundle(e) {
+          var files = e.target.files;
+          if (!files || !files.length) return;
+          try {
+            var bundled = await M.bundleTxtWithLocalFiles(files);
+            document.getElementById('tf-draft').value = bundled.configText;
+            sendMsg({ type: 'board:loadText', configText: bundled.configText });
+            if (bundled.missingNames.length) {
+              showToast('Missing image(s): ' + bundled.missingNames.slice(0, 4).join(', '), true);
+            } else if (bundled.replacedCount > 0) {
+              showToast('Loaded ' + bundled.txtName + ' with ' + bundled.replacedCount + ' local image(s)');
+            }
+          } catch (err) {
+            showToast((err && err.message) || 'Could not load map file.', true);
+          } finally {
+            e.target.value = '';
+          }
+        }
+        document.getElementById('tf-upload').addEventListener('change', handleTfBundle);
+        document.getElementById('tf-folder-upload').addEventListener('change', handleTfBundle);
         document.getElementById('tf-apply').addEventListener('click', function () {
           sendMsg({ type: 'board:loadText', configText: document.getElementById('tf-draft').value });
         });
@@ -1112,31 +1327,92 @@
 
     function openDmContextMenu(ctx) {
       var ctxRoot = document.getElementById('ctx-root');
-      var view = 'menu';
+      var view = ctx.initialView || 'menu';
       var assignTokenId = (ctx.token && ctx.token.id) || (state.tokens[0] && state.tokens[0].id) || '';
+      var editingItemId = (ctx.item && ctx.item.id) || '';
       var coord = M.gridToChessCoord(ctx.gridX, ctx.gridY);
 
-      function close() { ctxRoot.innerHTML = ''; }
+      function getEditingItem() {
+        if (!editingItemId) return null;
+        return (state.items || []).find(function (it) { return it.id === editingItemId; }) || ctx.item || null;
+      }
+
+      function close() {
+        ctxRoot.innerHTML = '';
+        board.update({ selectedItemId: null });
+      }
 
       function draw() {
         var menuW = view === 'menu' ? 300 : 370;
-        var estH = view === 'menu' ? 330 : 460;
+        var estH = view === 'menu' ? 370 : 500;
         var left = Math.max(12, Math.min(ctx.clientX, window.innerWidth - menuW - 12));
         var top = Math.max(12, Math.min(ctx.clientY, window.innerHeight - estH - 12));
-        var title = view === 'menu' ? (ctx.token ? ctx.token.name : 'Square ' + coord)
+        var editIt = view === 'itemEdit' ? getEditingItem() : null;
+        var title = view === 'menu' ? (ctx.token ? ctx.token.name : (ctx.item ? ctx.item.name : 'Square ' + coord))
+          : view === 'itemEdit' ? ('Item Edit' + (editIt ? ': ' + editIt.name : ''))
+          : view === 'itemImport' ? 'Add Map Item at ' + coord
           : view === 'import' ? 'Import Token at ' + coord
-          : view === 'assign' ? 'Assign Token Control'
-          : view === 'board' ? 'Map Background, Grid & DPI'
-          : 'Jump Table to Another Map';
+          : 'Assign Token Control';
+
+        if (view === 'itemEdit' && editIt) {
+          board.update({ selectedItemId: editIt.id });
+        } else {
+          board.update({ selectedItemId: null });
+        }
 
         var body = '';
         if (view === 'menu') {
           body =
+            (ctx.item
+              ? '<button type="button" class="ctx-action js-cv" data-v="itemEdit">' + SVG.sliders + '<div><div style="font-size:12px;font-weight:700">Item Edit</div><div class="muted-note">' + C.escapeHtml(ctx.item.name) + ' · ' + (ctx.item.layer === 'sky' ? 'SKY' : 'FLOOR') + ' · ' + (ctx.item.widthCells || 1) + '×' + (ctx.item.heightCells || 1) + '</div></div></button>'
+              : '') +
             '<button type="button" class="ctx-action js-cv" data-v="import">' + SVG.plus + '<div><div style="font-size:12px;font-weight:700">Import Token at ' + coord + '</div><div class="muted-note">Scaled to map DPI (' + state.room.cellSize + ' px/sq)</div></div></button>' +
+            '<button type="button" class="ctx-action js-cv" data-v="itemImport">' + SVG.plus + '<div><div style="font-size:12px;font-weight:700">Add Map Item at ' + coord + '</div><div class="muted-note">Floor (behind) or Sky (over tokens)</div></div></button>' +
             '<button type="button" class="ctx-action js-cv" data-v="assign">' + SVG.users + '<div><div style="font-size:12px;font-weight:700">Assign Token Control to Player</div><div class="muted-note">' + (ctx.token ? 'Target: ' + C.escapeHtml(ctx.token.name) : state.tokens.length + ' tokens on board') + '</div></div></button>' +
-            '<button type="button" class="ctx-action js-cv" data-v="board">' + SVG.sliders + '<div><div style="font-size:12px;font-weight:700">Map Background, Grid &amp; DPI</div><div class="muted-note font-mono">' + state.room.gridCols + '×' + state.room.gridRows + ' · ' + state.room.cellSize + ' DPI</div></div></button>' +
-            '<button type="button" class="ctx-action js-cv" data-v="jump">' + SVG.globe + '<div><div style="font-size:12px;font-weight:700">Jump DM &amp; Players to Another Map</div><div class="muted-note">Preset .txt, URL, or custom map</div></div></button>' +
             (ctx.token ? '<button type="button" id="ctx-del" class="ctx-action danger">' + SVG.trash + '<span style="font-size:12px;font-weight:700">Remove ' + C.escapeHtml(ctx.token.name) + '</span></button>' : '');
+        } else if (view === 'itemEdit' && editIt) {
+          body =
+            '<form id="ctx-item-edit-form" class="stack-sm">' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted">Item Name</label><input id="ie-name" class="input sm" required value="' + C.escapeHtml(editIt.name) + '"></div>' +
+            '    <div><label class="field-label muted">Layer</label><select id="ie-layer" class="select sm"><option value="floor"' + (editIt.layer !== 'sky' ? ' selected' : '') + '>Floor (behind tokens)</option><option value="sky"' + (editIt.layer === 'sky' ? ' selected' : '') + '>Sky (over tokens)</option></select></div>' +
+            '  </div>' +
+            '  <div><div class="row-between"><label class="field-label muted">Image URL</label>' + uploadLinkHtml('ie-url-upload', 'Upload') + '</div><input id="ie-url" class="input sm mono" required value="' + C.escapeHtml(editIt.imageUrl) + '"></div>' +
+            '  <div class="grid-3">' +
+            '    <div><label class="field-label muted">Location</label><input id="ie-coord" class="input sm mono upper" required value="' + M.gridToChessCoord(editIt.gridX, editIt.gridY) + '"></div>' +
+            '    <div><label class="field-label muted">Width (1–12)</label><input id="ie-w" class="input sm mono" type="number" min="1" max="12" value="' + (editIt.widthCells || 1) + '"></div>' +
+            '    <div><label class="field-label muted">Height (1–12)</label><input id="ie-h" class="input sm mono" type="number" min="1" max="12" value="' + (editIt.heightCells || 1) + '"></div>' +
+            '  </div>' +
+            '  <div class="row-between">' +
+            '    <span class="muted-note">Move item</span>' +
+            '    <div class="row" style="gap:4px">' +
+            '      <button type="button" class="btn sm surface js-ie-nudge" data-dx="-1" data-dy="0" title="Move left">&larr;</button>' +
+            '      <button type="button" class="btn sm surface js-ie-nudge" data-dx="0" data-dy="-1" title="Move up">&uarr;</button>' +
+            '      <button type="button" class="btn sm surface js-ie-nudge" data-dx="0" data-dy="1" title="Move down">&darr;</button>' +
+            '      <button type="button" class="btn sm surface js-ie-nudge" data-dx="1" data-dy="0" title="Move right">&rarr;</button>' +
+            '    </div>' +
+            '  </div>' +
+            '  <div><label class="field-label muted">Notes (optional)</label><input id="ie-notes" class="input sm" value="' + C.escapeHtml(editIt.notes || '') + '"></div>' +
+            '  <div class="row-between">' +
+            '    <button type="button" id="ie-del" class="btn danger sm">' + SVG.trash + '<span>Remove Item</span></button>' +
+            '    <button type="submit" class="btn primary sm">Save Changes</button>' +
+            '  </div>' +
+            '</form>';
+        } else if (view === 'itemImport') {
+          body =
+            '<form id="ctx-item-import-form" class="stack-sm">' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted">Item Name</label><input id="cii-name" class="input sm" required placeholder="e.g. Oak Canopy"></div>' +
+            '    <div><label class="field-label muted">Layer</label><select id="cii-layer" class="select sm"><option value="floor">Floor (behind tokens)</option><option value="sky">Sky (over tokens)</option></select></div>' +
+            '  </div>' +
+            '  <div><div class="row-between"><label class="field-label muted">Image URL</label>' + uploadLinkHtml('cii-url-upload', 'Upload') + '</div><input id="cii-url" class="input sm mono" required placeholder="https://example.com/item.png or Upload"></div>' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted">Width (1–12)</label><input id="cii-w" class="input sm mono" type="number" min="1" max="12" value="2"></div>' +
+            '    <div><label class="field-label muted">Height (1–12)</label><input id="cii-h" class="input sm mono" type="number" min="1" max="12" value="2"></div>' +
+            '  </div>' +
+            '  <div><label class="field-label muted">Notes (optional)</label><input id="cii-notes" class="input sm" placeholder="e.g. Hides tokens underneath"></div>' +
+            '  <div class="row-between"><span class="muted-note font-mono">Cell ' + coord + '</span><button type="submit" class="btn primary sm">Place at ' + coord + '</button></div>' +
+            '</form>';
         } else if (view === 'import') {
           body =
             '<form id="ctx-import-form" class="stack-sm">' +
@@ -1147,10 +1423,11 @@
               : '') +
             '  <div class="grid-2">' +
             '    <div><label class="field-label muted">Token Name</label><input id="ci-name" class="input sm" required placeholder="e.g. Goblin"></div>' +
-            '    <div><label class="field-label muted">Assign Control</label><select id="ci-owner" class="select sm"><option value="">DM Controlled</option>' +
-                 state.players.map(function (p) { return '<option value="' + C.escapeHtml(p.id) + '">' + C.escapeHtml(p.name) + '</option>'; }).join('') + '</select></div>' +
+            '    <div><label class="field-label muted">Type</label><select id="ci-type" class="select sm"><option value="player">Player</option><option value="monster">Monster</option></select></div>' +
             '  </div>' +
-            '  <div><label class="field-label muted">Token Image URL</label><input id="ci-url" class="input sm mono" required placeholder="https://example.com/token.png"></div>' +
+            '  <div><label class="field-label muted">Assign Control</label><select id="ci-owner" class="select sm"><option value="">DM Controlled</option>' +
+                 state.players.map(function (p) { return '<option value="' + C.escapeHtml(p.id) + '">' + C.escapeHtml(p.name) + '</option>'; }).join('') + '</select></div>' +
+            '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label>' + uploadLinkHtml('ci-url-upload', 'Upload') + '</div><input id="ci-url" class="input sm mono" required placeholder="https://example.com/token.png or Upload"></div>' +
             '  <div class="grid-2">' +
             '    <div><label class="field-label muted">Size (@ ' + state.room.cellSize + ' DPI)</label><select id="ci-size" class="select sm mono"><option value="1">1×1</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option></select></div>' +
             '    <div><label class="field-label muted">Number (optional)</label><input id="ci-num" class="input sm mono" type="number" step="any" placeholder="—"></div>' +
@@ -1170,40 +1447,6 @@
                 var act = target && target.ownerPlayerId === p.id;
                 return '<button type="button" class="assign-row js-assign' + (act ? ' active' : '') + '" data-owner="' + C.escapeHtml(p.id) + '"><span class="row"><span class="roster-dot" style="background:' + C.escapeHtml(p.color) + '"></span>' + C.escapeHtml(p.name) + '</span>' + (act ? SVG.check : '') + '</button>';
               }).join('') + '</div>';
-        } else if (view === 'board') {
-          body =
-            '<form id="ctx-board-form" class="stack-sm">' +
-            '  <div><label class="field-label muted">Map Background URL</label><input id="cb-url" class="input sm mono" required value="' + C.escapeHtml(state.room.bgImageUrl) + '"></div>' +
-            '  <div class="grid-3">' +
-            '    <div><label class="field-label muted">Columns</label><input id="cb-cols" class="input sm mono" type="number" min="4" max="52" value="' + state.room.gridCols + '"></div>' +
-            '    <div><label class="field-label muted">Rows</label><input id="cb-rows" class="input sm mono" type="number" min="4" max="40" value="' + state.room.gridRows + '"></div>' +
-            '    <div><label class="field-label muted">DPI</label><input id="cb-dpi" class="input sm mono" type="number" min="28" max="160" value="' + state.room.cellSize + '"></div>' +
-            '  </div>' +
-            '  <button type="submit" class="btn primary lg">Apply Map Changes</button>' +
-            '</form>';
-        } else {
-          body =
-            '<div class="stack-sm">' +
-            (premadeMaps.length
-              ? premadeMaps.map(function (m) {
-                  return '<div class="map-item"><div class="font-mono" style="font-size:11px;font-weight:700;color:var(--color-accent)">' + C.escapeHtml(m.filename) + '</div>' +
-                    '<button type="button" class="btn primary sm js-ctx-jumpfile" data-file="' + C.escapeHtml(m.filename) + '">Jump All</button></div>';
-                }).join('')
-              : '') +
-            '  <div class="row"><input id="cj-remote" class="input sm mono flex-1" type="url" placeholder="https://example.com/map.txt"><button id="cj-remote-btn" type="button" class="btn sm">Jump URL</button></div>' +
-            '  <label class="btn sm">' + SVG.upload + '<span>Upload .txt to Jump</span><input id="cj-upload" type="file" accept=".txt,text/plain" class="hidden"></label>' +
-            '  <form id="ctx-jump-form" class="divider-top stack-sm" style="padding-top:10px">' +
-            '    <input id="cj-name" class="input sm" required placeholder="New map title" value="' + C.escapeHtml(state.room.name) + '">' +
-            '    <input id="cj-url" class="input sm mono" required placeholder="https://example.com/new-map.jpg" value="' + C.escapeHtml(state.room.bgImageUrl) + '">' +
-            '    <div class="grid-3">' +
-            '      <input id="cj-cols" class="input sm mono" type="number" min="4" max="52" value="' + state.room.gridCols + '">' +
-            '      <input id="cj-rows" class="input sm mono" type="number" min="4" max="40" value="' + state.room.gridRows + '">' +
-            '      <input id="cj-dpi" class="input sm mono" type="number" min="28" max="160" value="' + state.room.cellSize + '">' +
-            '    </div>' +
-            '    <label class="row muted-note" style="cursor:pointer"><input id="cj-clear" type="checkbox" checked> Clear existing tokens on jump</label>' +
-            '    <button type="submit" class="btn primary lg">Jump DM &amp; Players Here</button>' +
-            '  </form>' +
-            '</div>';
         }
 
         ctxRoot.innerHTML =
@@ -1230,15 +1473,76 @@
           ctxRoot.querySelectorAll('.js-cv').forEach(function (b) {
             b.addEventListener('click', function () {
               view = b.getAttribute('data-v');
-              if (view === 'jump' && !premadeMaps.length) {
-                M.listStaticPremadeMaps().then(function (r) { premadeMaps = r.summaries; draw(); });
-              }
               draw();
             });
           });
           var del = document.getElementById('ctx-del');
           if (del) del.addEventListener('click', function () { sendMsg({ type: 'token:delete', tokenId: ctx.token.id }); close(); });
+        } else if (view === 'itemEdit' && editIt) {
+          bindImageUploadInput('ie-url-upload', 'ie-url', 'item', showToast);
+          ctxRoot.querySelectorAll('.js-ie-nudge').forEach(function (nb) {
+            nb.addEventListener('click', function () {
+              var cur = getEditingItem();
+              if (!cur) return;
+              var dx = Number(nb.getAttribute('data-dx')) || 0;
+              var dy = Number(nb.getAttribute('data-dy')) || 0;
+              var iw = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ie-w').value) || cur.widthCells || 1)));
+              var ih = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ie-h').value) || cur.heightCells || 1)));
+              var nx = Math.max(0, Math.min(Math.max(0, state.room.gridCols - iw), cur.gridX + dx));
+              var ny = Math.max(0, Math.min(Math.max(0, state.room.gridRows - ih), cur.gridY + dy));
+              document.getElementById('ie-coord').value = M.gridToChessCoord(nx, ny);
+              ctx.item = Object.assign({}, cur, { gridX: nx, gridY: ny, widthCells: iw, heightCells: ih });
+              sendMsg({ type: 'item:update', itemId: cur.id, patch: { gridX: nx, gridY: ny, widthCells: iw, heightCells: ih } });
+            });
+          });
+          document.getElementById('ie-del').addEventListener('click', function () {
+            sendMsg({ type: 'item:delete', itemId: editIt.id });
+            close();
+          });
+          document.getElementById('ctx-item-edit-form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var iw = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ie-w').value) || 1)));
+            var ih = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ie-h').value) || 1)));
+            var ipos = M.chessCoordToGrid(document.getElementById('ie-coord').value, Math.max(1, state.room.gridCols - iw + 1), Math.max(1, state.room.gridRows - ih + 1));
+            sendMsg({
+              type: 'item:update',
+              itemId: editIt.id,
+              patch: {
+                name: document.getElementById('ie-name').value.trim(),
+                layer: document.getElementById('ie-layer').value === 'sky' ? 'sky' : 'floor',
+                imageUrl: document.getElementById('ie-url').value.trim(),
+                gridX: ipos.gridX,
+                gridY: ipos.gridY,
+                widthCells: iw,
+                heightCells: ih,
+                notes: document.getElementById('ie-notes').value.trim(),
+              },
+            });
+            close();
+          });
+        } else if (view === 'itemImport') {
+          bindImageUploadInput('cii-url-upload', 'cii-url', 'item', showToast);
+          document.getElementById('ctx-item-import-form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var iw = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('cii-w').value) || 1)));
+            var ih = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('cii-h').value) || 1)));
+            sendMsg({
+              type: 'item:create',
+              item: {
+                name: document.getElementById('cii-name').value.trim() || 'Map Item',
+                layer: document.getElementById('cii-layer').value === 'sky' ? 'sky' : 'floor',
+                imageUrl: document.getElementById('cii-url').value.trim(),
+                gridX: Math.min(ctx.gridX, Math.max(0, state.room.gridCols - iw)),
+                gridY: Math.min(ctx.gridY, Math.max(0, state.room.gridRows - ih)),
+                widthCells: iw,
+                heightCells: ih,
+                notes: document.getElementById('cii-notes').value.trim(),
+              },
+            });
+            close();
+          });
         } else if (view === 'import') {
+          bindImageUploadInput('ci-url-upload', 'ci-url', 'token', showToast);
           ctxRoot.querySelectorAll('.js-ctx-preset').forEach(function (b) {
             b.addEventListener('click', function () {
               var p = C.TOKEN_PRESETS[Number(b.getAttribute('data-idx'))];
@@ -1255,6 +1559,7 @@
               type: 'token:create',
               token: {
                 name: document.getElementById('ci-name').value.trim() || 'New Token',
+                tokenType: document.getElementById('ci-type').value === 'monster' ? 'monster' : 'player',
                 imageUrl: document.getElementById('ci-url').value.trim(),
                 gridX: Math.min(ctx.gridX, Math.max(0, state.room.gridCols - sz)),
                 gridY: Math.min(ctx.gridY, Math.max(0, state.room.gridRows - sz)),
@@ -1276,56 +1581,292 @@
               close();
             });
           });
-        } else if (view === 'board') {
-          document.getElementById('ctx-board-form').addEventListener('submit', function (e) {
-            e.preventDefault();
-            sendMsg({
-              type: 'board:update',
-              patch: {
-                bgImageUrl: document.getElementById('cb-url').value.trim(),
-                gridCols: Number(document.getElementById('cb-cols').value),
-                gridRows: Number(document.getElementById('cb-rows').value),
-                cellSize: Number(document.getElementById('cb-dpi').value),
-              },
-            });
-            close();
-          });
-        } else {
-          ctxRoot.querySelectorAll('.js-ctx-jumpfile').forEach(function (b) {
-            b.addEventListener('click', function () {
-              sendMsg({ type: 'board:loadText', mapFilename: b.getAttribute('data-file') });
-              close();
-            });
-          });
-          document.getElementById('cj-remote-btn').addEventListener('click', function () {
-            var url = document.getElementById('cj-remote').value.trim();
-            if (url) { sendMsg({ type: 'board:loadText', configUrl: url }); close(); }
-          });
-          document.getElementById('cj-upload').addEventListener('change', async function (e) {
-            var f = e.target.files && e.target.files[0];
-            if (!f) return;
-            sendMsg({ type: 'board:loadText', configText: await f.text() });
-            close();
-          });
-          document.getElementById('ctx-jump-form').addEventListener('submit', function (e) {
-            e.preventDefault();
-            sendMsg({
-              type: 'board:update',
-              patch: {
-                name: document.getElementById('cj-name').value.trim(),
-                bgImageUrl: document.getElementById('cj-url').value.trim(),
-                gridCols: Number(document.getElementById('cj-cols').value),
-                gridRows: Number(document.getElementById('cj-rows').value),
-                cellSize: Number(document.getElementById('cj-dpi').value),
-                clearTokens: document.getElementById('cj-clear').checked,
-              },
-            });
-            close();
-          });
         }
       }
 
       draw();
+    }
+
+    var dropQueue = [];
+    var dropModalOpen = false;
+
+    function stripFileExtension(filename) {
+      return String(filename || 'Imported').replace(/\.[^./\\]+$/, '').trim() || 'Imported';
+    }
+
+    function enqueueDroppedImages(info) {
+      if (!isDm || !info || !info.files || !info.files.length) return;
+      for (var i = 0; i < info.files.length; i++) {
+        dropQueue.push({
+          file: info.files[i],
+          gridX: info.gridX,
+          gridY: info.gridY,
+          clientX: info.clientX,
+          clientY: info.clientY,
+        });
+      }
+      if (!dropModalOpen) processNextDropImage();
+    }
+
+    async function processNextDropImage() {
+      if (!dropQueue.length) { dropModalOpen = false; return; }
+      dropModalOpen = true;
+      var entry = dropQueue.shift();
+      var meta;
+      try {
+        meta = await C.readImageMeta(entry.file);
+      } catch (err) {
+        showToast((err && err.message) || 'Could not read dropped image.', true);
+        processNextDropImage();
+        return;
+      }
+
+      var ctxRoot = document.getElementById('ctx-root');
+      var dpi = state.room.cellSize || 70;
+      var baseName = stripFileExtension(entry.file.name);
+      var coord = M.gridToChessCoord(entry.gridX, entry.gridY);
+      var natW = meta.width || 0;
+      var natH = meta.height || 0;
+      var estCols = natW ? Math.max(4, Math.min(52, Math.round(natW / dpi))) : state.room.gridCols;
+      var estRows = natH ? Math.max(4, Math.min(40, Math.round(natH / dpi))) : state.room.gridRows;
+      var estItemW = natW ? Math.max(1, Math.min(12, Math.round(natW / dpi))) : 2;
+      var estItemH = natH ? Math.max(1, Math.min(12, Math.round(natH / dpi))) : 2;
+      var selectedType = (natW && natH && Math.min(natW, natH) >= dpi * 8) ? 'map' : 'player';
+      var draftName = baseName;
+      var tokSize = 1;
+      var itemW = estItemW;
+      var itemH = estItemH;
+      var mapCols = estCols;
+      var mapRows = estRows;
+      var ownerId = '';
+      var tokNum = '';
+      var itemNotes = '';
+      var tokColor = '#f59e0b';
+
+      var onKeyDown = function (ev) {
+        if (ev.key === 'Escape') closeModal(false);
+      };
+      window.addEventListener('keydown', onKeyDown);
+
+      function closeModal(keepQueue) {
+        window.removeEventListener('keydown', onKeyDown);
+        ctxRoot.innerHTML = '';
+        if (keepQueue) {
+          processNextDropImage();
+        } else {
+          dropQueue = [];
+          dropModalOpen = false;
+        }
+      }
+
+      function computeTargetDims() {
+        var sqW = selectedType === 'map' ? mapCols : (selectedType === 'floor' || selectedType === 'sky' ? itemW : tokSize);
+        var sqH = selectedType === 'map' ? mapRows : (selectedType === 'floor' || selectedType === 'sky' ? itemH : tokSize);
+        var rawW = sqW * dpi;
+        var rawH = sqH * dpi;
+        var cap = Math.min(1, 2048 / Math.max(rawW, rawH));
+        return { sqW: sqW, sqH: sqH, pxW: Math.max(1, Math.round(rawW * cap)), pxH: Math.max(1, Math.round(rawH * cap)), rawW: rawW, rawH: rawH };
+      }
+
+      function updateResReadout() {
+        var el = document.getElementById('di-res-readout');
+        if (!el) return;
+        var d = computeTargetDims();
+        var note = (d.rawW !== d.pxW || d.rawH !== d.pxH) ? ' (capped to ' + d.pxW + '×' + d.pxH + ' px)' : '';
+        el.textContent = d.sqW + '×' + d.sqH + ' sq → ' + d.rawW + '×' + d.rawH + ' px @ ' + dpi + ' DPI' + note;
+      }
+
+      function renderModal() {
+        var menuW = 390;
+        var estH = 490;
+        var left = Math.max(12, Math.min(entry.clientX || (window.innerWidth / 2 - menuW / 2), window.innerWidth - menuW - 12));
+        var top = Math.max(12, Math.min(entry.clientY || 90, window.innerHeight - estH - 12));
+        var isToken = selectedType === 'player' || selectedType === 'monster';
+        var isItem = selectedType === 'floor' || selectedType === 'sky';
+        var isMap = selectedType === 'map';
+
+        var sizeFields = '';
+        if (isMap) {
+          sizeFields =
+            '<div class="grid-2">' +
+            '  <div><label class="field-label muted">Width (Columns, 4–52)</label><input id="di-map-w" class="input sm mono" type="number" min="4" max="52" value="' + mapCols + '"></div>' +
+            '  <div><label class="field-label muted">Height (Rows, 4–40)</label><input id="di-map-h" class="input sm mono" type="number" min="4" max="40" value="' + mapRows + '"></div>' +
+            '</div>';
+        } else if (isItem) {
+          sizeFields =
+            '<div class="grid-2">' +
+            '  <div><label class="field-label muted">Width (Squares, 1–12)</label><input id="di-item-w" class="input sm mono" type="number" min="1" max="12" value="' + itemW + '"></div>' +
+            '  <div><label class="field-label muted">Height (Squares, 1–12)</label><input id="di-item-h" class="input sm mono" type="number" min="1" max="12" value="' + itemH + '"></div>' +
+            '</div>' +
+            '<div><label class="field-label muted">Notes (optional)</label><input id="di-notes" class="input sm" value="' + C.escapeHtml(itemNotes) + '" placeholder="Optional description"></div>';
+        } else {
+          sizeFields =
+            '<div class="grid-2">' +
+            '  <div><label class="field-label muted">Size (Squares)</label><select id="di-tok-size" class="select sm mono">' +
+                 [1, 2, 3, 4].map(function (n) { return '<option value="' + n + '"' + (tokSize === n ? ' selected' : '') + '>' + n + '×' + n + '</option>'; }).join('') +
+            '  </select></div>' +
+            '  <div><label class="field-label muted">Number (optional)</label><input id="di-tok-num" class="input sm mono" type="number" step="any" placeholder="—" value="' + C.escapeHtml(tokNum) + '"></div>' +
+            '</div>' +
+            '<div class="grid-2">' +
+            '  <div><label class="field-label muted">Assign Control</label><select id="di-owner" class="select sm"><option value="">DM Controlled</option>' +
+                 state.players.map(function (p) { return '<option value="' + C.escapeHtml(p.id) + '"' + (ownerId === p.id ? ' selected' : '') + '>' + C.escapeHtml(p.name) + '</option>'; }).join('') +
+            '  </select></div>' +
+            '  <div><label class="field-label muted">Ring Color</label><input id="di-color" type="color" value="' + C.escapeHtml(tokColor) + '" style="width:100%;height:34px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input);cursor:pointer"></div>' +
+            '</div>';
+        }
+
+        var remaining = dropQueue.length;
+        ctxRoot.innerHTML =
+          '<div id="di-bg" class="ctx-backdrop">' +
+          '  <div class="ctx-menu" style="left:' + left + 'px;top:' + top + 'px;width:' + Math.min(menuW, window.innerWidth - 24) + 'px">' +
+          '    <div class="ctx-head">' +
+          '      <div>' +
+          '        <div style="font-size:12px;font-weight:700;color:var(--color-accent)">Import Dropped Image' + (remaining ? ' (+' + remaining + ' queued)' : '') + '</div>' +
+          '        <div class="muted-note font-mono">Cell ' + coord + ' · Source ' + (natW && natH ? natW + '×' + natH + ' px' : 'image') + '</div>' +
+          '      </div>' +
+          '      <button id="di-close" type="button" class="btn ghost icon" style="padding:4px">' + SVG.x + '</button>' +
+          '    </div>' +
+          '    <div class="ctx-body">' +
+          '      <form id="di-form" class="stack-sm">' +
+          '        <div class="row" style="gap:10px;align-items:center">' +
+          '          <img src="' + C.escapeHtml(meta.dataUrl) + '" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--color-border);flex-shrink:0;background:var(--color-bg)">' +
+          '          <div class="flex-1" style="min-width:0">' +
+          '            <label class="field-label muted">Name (from filename)</label>' +
+          '            <input id="di-name" class="input sm" required maxlength="' + (isMap ? 60 : 48) + '" value="' + C.escapeHtml(draftName) + '">' +
+          '          </div>' +
+          '        </div>' +
+          '        <div>' +
+          '          <label class="field-label muted">Import As</label>' +
+          '          <select id="di-type" class="select sm">' +
+          '            <option value="map"' + (selectedType === 'map' ? ' selected' : '') + '>Map (Background)</option>' +
+          '            <option value="floor"' + (selectedType === 'floor' ? ' selected' : '') + '>Floor Item (behind tokens)</option>' +
+          '            <option value="sky"' + (selectedType === 'sky' ? ' selected' : '') + '>Sky Item (over tokens)</option>' +
+          '            <option value="player"' + (selectedType === 'player' ? ' selected' : '') + '>Player Token</option>' +
+          '            <option value="monster"' + (selectedType === 'monster' ? ' selected' : '') + '>Monster Token</option>' +
+          '          </select>' +
+          '        </div>' +
+                   sizeFields +
+          '        <div id="di-res-readout" class="surface-box font-mono muted-note" style="padding:8px 10px;font-size:11px"></div>' +
+          '        <div class="row-between" style="gap:8px;padding-top:4px">' +
+          '          <button id="di-cancel" type="button" class="btn sm surface">' + (remaining ? 'Skip' : 'Cancel') + '</button>' +
+          '          <button id="di-submit" type="submit" class="btn sm primary">Import ' + (isMap ? 'Map' : (isItem ? 'Item' : 'Token')) + '</button>' +
+          '        </div>' +
+          '      </form>' +
+          '    </div>' +
+          '  </div>' +
+          '</div>';
+
+        updateResReadout();
+
+        document.getElementById('di-bg').addEventListener('click', function (ev) { if (ev.target.id === 'di-bg') closeModal(false); });
+        document.getElementById('di-close').addEventListener('click', function () { closeModal(false); });
+        document.getElementById('di-cancel').addEventListener('click', function () { closeModal(remaining > 0); });
+        document.getElementById('di-name').addEventListener('input', function (ev) { draftName = ev.target.value; });
+        document.getElementById('di-type').addEventListener('change', function (ev) {
+          selectedType = ev.target.value;
+          renderModal();
+        });
+
+        if (isMap) {
+          document.getElementById('di-map-w').addEventListener('input', function (ev) {
+            mapCols = Math.max(4, Math.min(52, Math.round(Number(ev.target.value) || 4)));
+            updateResReadout();
+          });
+          document.getElementById('di-map-h').addEventListener('input', function (ev) {
+            mapRows = Math.max(4, Math.min(40, Math.round(Number(ev.target.value) || 4)));
+            updateResReadout();
+          });
+        } else if (isItem) {
+          document.getElementById('di-item-w').addEventListener('input', function (ev) {
+            itemW = Math.max(1, Math.min(12, Math.round(Number(ev.target.value) || 1)));
+            updateResReadout();
+          });
+          document.getElementById('di-item-h').addEventListener('input', function (ev) {
+            itemH = Math.max(1, Math.min(12, Math.round(Number(ev.target.value) || 1)));
+            updateResReadout();
+          });
+          document.getElementById('di-notes').addEventListener('input', function (ev) { itemNotes = ev.target.value; });
+        } else {
+          document.getElementById('di-tok-size').addEventListener('change', function (ev) {
+            tokSize = Math.max(1, Math.min(4, Number(ev.target.value) || 1));
+            updateResReadout();
+          });
+          document.getElementById('di-tok-num').addEventListener('input', function (ev) { tokNum = ev.target.value; });
+          document.getElementById('di-owner').addEventListener('change', function (ev) { ownerId = ev.target.value; });
+          document.getElementById('di-color').addEventListener('input', function (ev) { tokColor = ev.target.value; });
+        }
+
+        document.getElementById('di-form').addEventListener('submit', async function (ev) {
+          ev.preventDefault();
+          var subBtn = document.getElementById('di-submit');
+          subBtn.disabled = true;
+          subBtn.textContent = 'Importing...';
+          var finalName = (document.getElementById('di-name').value || '').trim() || baseName;
+          var dims = computeTargetDims();
+          var kind = isMap ? 'bg' : (isItem ? 'item' : 'token');
+          try {
+            var scaledUrl = await C.scaleImageFileToPixels(entry.file, dims.pxW, dims.pxH, kind);
+            if (isMap) {
+              sendMsg({
+                type: 'board:update',
+                patch: {
+                  name: finalName.slice(0, 60),
+                  bgImageUrl: scaledUrl,
+                  gridCols: mapCols,
+                  gridRows: mapRows,
+                },
+              });
+              showToast('Imported map "' + finalName + '" (' + dims.pxW + '×' + dims.pxH + ' px)');
+            } else if (isItem) {
+              var gxI = Math.min(entry.gridX, Math.max(0, state.room.gridCols - itemW));
+              var gyI = Math.min(entry.gridY, Math.max(0, state.room.gridRows - itemH));
+              sendMsg({
+                type: 'item:create',
+                item: {
+                  name: finalName.slice(0, 48),
+                  layer: selectedType === 'sky' ? 'sky' : 'floor',
+                  imageUrl: scaledUrl,
+                  gridX: gxI,
+                  gridY: gyI,
+                  widthCells: itemW,
+                  heightCells: itemH,
+                  notes: itemNotes.trim().slice(0, 200),
+                },
+              });
+              if (!muted) S.playTokenMove();
+              showToast('Placed ' + (selectedType === 'sky' ? 'sky' : 'floor') + ' item "' + finalName + '"');
+            } else {
+              var gxT = Math.min(entry.gridX, Math.max(0, state.room.gridCols - tokSize));
+              var gyT = Math.min(entry.gridY, Math.max(0, state.room.gridRows - tokSize));
+              var rawN = String(tokNum || '').trim();
+              sendMsg({
+                type: 'token:create',
+                token: {
+                  name: finalName.slice(0, 48),
+                  tokenType: selectedType === 'monster' ? 'monster' : 'player',
+                  imageUrl: scaledUrl,
+                  gridX: gxT,
+                  gridY: gyT,
+                  sizeCells: tokSize,
+                  ownerPlayerId: ownerId || null,
+                  ringColor: tokColor,
+                  number: rawN === '' ? null : Number(rawN),
+                  notes: '',
+                },
+              });
+              if (!muted) S.playTokenMove();
+              showToast('Placed ' + (selectedType === 'monster' ? 'monster' : 'player') + ' token "' + finalName + '"');
+            }
+            closeModal(true);
+          } catch (err) {
+            showToast((err && err.message) || 'Could not import image.', true);
+            subBtn.disabled = false;
+            subBtn.textContent = 'Import ' + (isMap ? 'Map' : (isItem ? 'Item' : 'Token'));
+          }
+        });
+      }
+
+      renderModal();
     }
 
     // Wire header, tool, dice, chat events
@@ -1358,16 +1899,22 @@
         renderDmDrawer();
       });
     }
-    document.getElementById('btn-mobile-chat').addEventListener('click', function () {
-      mobileChatOpen = !mobileChatOpen;
-      document.getElementById('sidebar').classList.toggle('mobile-open', mobileChatOpen);
-    });
+    var sidebarBtn = document.getElementById('btn-toggle-sidebar');
+    if (sidebarBtn) {
+      sidebarBtn.addEventListener('click', function () {
+        sidebarOpen = !sidebarOpen;
+        syncSidebar();
+      });
+    }
+    var onResizeSidebar = function () { syncSidebar(); };
+    window.addEventListener('resize', onResizeSidebar);
     document.getElementById('btn-mute').addEventListener('click', function () {
       muted = !muted;
       document.getElementById('btn-mute').innerHTML = muted ? SVG.mute : SVG.vol;
     });
     document.getElementById('btn-leave').addEventListener('click', function () {
       window.removeEventListener('beforeunload', onBeforeUnload);
+      window.removeEventListener('resize', onResizeSidebar);
       unsubConn();
       unsubMsgs();
       board.destroy();
@@ -1472,6 +2019,28 @@
           state.tokens = state.tokens.filter(function (t) { return t.id !== msg.tokenId; });
           if (selectedTokenId === msg.tokenId) selectedTokenId = null;
           break;
+        case 'item:created':
+          state.items = state.items || [];
+          if (!state.items.some(function (it) { return it.id === msg.item.id; })) {
+            state.items = state.items.concat([msg.item]).sort(function (a, b) {
+              if (a.layer !== b.layer) return a.layer === 'floor' ? -1 : 1;
+              var nc = String(a.name || '').localeCompare(String(b.name || ''));
+              if (nc !== 0) return nc;
+              return String(a.id || '').localeCompare(String(b.id || ''));
+            });
+          }
+          break;
+        case 'item:updated':
+          state.items = (state.items || []).map(function (it) { return it.id === msg.item.id ? msg.item : it; }).sort(function (a, b) {
+            if (a.layer !== b.layer) return a.layer === 'floor' ? -1 : 1;
+            var nc = String(a.name || '').localeCompare(String(b.name || ''));
+            if (nc !== 0) return nc;
+            return String(a.id || '').localeCompare(String(b.id || ''));
+          });
+          break;
+        case 'item:deleted':
+          state.items = (state.items || []).filter(function (it) { return it.id !== msg.itemId; });
+          break;
         case 'board:updated':
           if ((state.room.activeTurnIndex !== msg.room.activeTurnIndex || state.room.roundNumber !== msg.room.roundNumber) && !muted) {
             S.playTurnAdvance();
@@ -1507,21 +2076,22 @@
           return;
       }
       var act = getActiveToken();
-      board.update({ room: state.room, tokens: state.tokens, players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act ? act.id : null, selectedTokenId: selectedTokenId });
+      board.update({ room: state.room, tokens: state.tokens, items: state.items || [], players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act ? act.id : null, selectedTokenId: selectedTokenId });
       syncHeader();
       syncSelectedCard();
       renderMessages();
+      if (rosterOpen) renderRoster();
       if (dmPanelOpen) renderDmDrawer();
     });
 
     // Initial paint
     var act0 = getActiveToken();
-    board.update({ room: state.room, tokens: state.tokens, players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act0 ? act0.id : null, selectedTokenId: null });
+    board.update({ room: state.room, tokens: state.tokens, items: state.items || [], players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act0 ? act0.id : null, selectedTokenId: null });
     syncHeader();
     syncSelectedCard();
     renderDiceTray();
     renderMessages();
-    if (isDm) renderDmDock();
+    syncSidebar();
   }
 
   document.addEventListener('DOMContentLoaded', function () {

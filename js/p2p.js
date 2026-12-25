@@ -312,20 +312,24 @@
         ? M.parseMapConfigText(params.configText)
         : null;
 
-    var chosenBg = sanitizeText(
-      params.bgImageUrl || (parsedText && parsedText.battlemapUrl) || C.MAP_PRESETS[0].url,
-      1024,
-      C.MAP_PRESETS[0].url
-    );
-    if (!C.isValidImageUrl(chosenBg)) {
+    var chosenBg;
+    if (params.bgImageUrl !== undefined) {
+      chosenBg = String(params.bgImageUrl).trim();
+    } else if (parsedText) {
+      chosenBg = String(parsedText.battlemapUrl || '').trim();
+    } else {
+      chosenBg = C.MAP_PRESETS[0].url;
+    }
+    if (chosenBg && !C.isValidImageUrl(chosenBg)) {
       try { peer.destroy(); } catch (e) {}
-      throw new Error('Invalid battlemap link. Use an https:// image URL or starter asset.');
+      throw new Error('Invalid battlemap link. Use an https:// image URL, starter asset, or leave blank.');
     }
 
     var roomConfig = {
       id: roomCode,
       name: sanitizeText(params.roomName || (parsedText && parsedText.roomName), 60, 'Stone Keep Encounter'),
       bgImageUrl: chosenBg,
+      bgColor: validHex(params.bgColor || (parsedText && parsedText.bgColor), '#18181b'),
       gridCols: clampInt(params.gridCols != null ? params.gridCols : (parsedText && parsedText.gridCols), 4, 52, 30),
       gridRows: clampInt(params.gridRows != null ? params.gridRows : (parsedText && parsedText.gridRows), 4, 40, 30),
       cellSize: clampInt(params.cellSize != null ? params.cellSize : (parsedText && parsedText.squareDpi), 28, 160, 70),
@@ -367,6 +371,7 @@
           id: id,
           roomId: roomCode,
           name: pt.name,
+          tokenType: pt.tokenType === 'monster' ? 'monster' : 'player',
           imageUrl: pt.imageUrl,
           gridX: Math.min(pt.gridX, maxX),
           gridY: Math.min(pt.gridY, maxY),
@@ -375,6 +380,29 @@
           ringColor: pt.ringColor,
           number: normalizeOptionalNumber(pt.number),
           notes: pt.notes,
+          updatedAt: now,
+        });
+      });
+    }
+
+    var itemsMap = new Map();
+    if (parsedText && parsedText.items) {
+      parsedText.items.forEach(function (pi) {
+        if (!C.isValidImageUrl(pi.imageUrl)) return;
+        var w = clampInt(pi.widthCells, 1, 12, 1);
+        var h = clampInt(pi.heightCells, 1, 12, 1);
+        var iid = randomId();
+        itemsMap.set(iid, {
+          id: iid,
+          roomId: roomCode,
+          name: sanitizeText(pi.name, 48, 'Item'),
+          layer: pi.layer === 'sky' ? 'sky' : 'floor',
+          imageUrl: String(pi.imageUrl).trim(),
+          gridX: Math.min(clampInt(pi.gridX, 0, roomConfig.gridCols - 1, 0), Math.max(0, roomConfig.gridCols - w)),
+          gridY: Math.min(clampInt(pi.gridY, 0, roomConfig.gridRows - 1, 0), Math.max(0, roomConfig.gridRows - h)),
+          widthCells: w,
+          heightCells: h,
+          notes: sanitizeText(pi.notes, 200, ''),
           updatedAt: now,
         });
       });
@@ -417,6 +445,15 @@
         .sort(compareTokens);
     }
 
+    function getSortedItems() {
+      return Array.from(itemsMap.values())
+        .map(function (it) { return Object.assign({}, it); })
+        .sort(function (a, b) {
+          if (a.layer !== b.layer) return a.layer === 'floor' ? -1 : 1;
+          return String(a.name || '').localeCompare(String(b.name || ''));
+        });
+    }
+
     function getMessagesForPlayer(requester) {
       if (requester.role === 'dm') return messages.slice(-200);
       return messages
@@ -431,6 +468,7 @@
         room: Object.assign({}, roomConfig),
         players: getPublicPlayers(),
         tokens: getSortedTokens(),
+        items: getSortedItems(),
         shapes: shapes.slice(),
         messages: getMessagesForPlayer(requester),
       };
@@ -468,11 +506,13 @@
 
     function applyBoardUpdate(patch) {
       if (patch.bgImageUrl !== undefined) {
-        if (!C.isValidImageUrl(patch.bgImageUrl)) {
-          throw new Error('Invalid background image URL. Use an http(s) URL.');
+        var nextBg = String(patch.bgImageUrl).trim();
+        if (nextBg && !C.isValidImageUrl(nextBg)) {
+          throw new Error('Invalid background image URL. Use an http(s) URL or leave blank.');
         }
-        roomConfig.bgImageUrl = String(patch.bgImageUrl).trim();
+        roomConfig.bgImageUrl = nextBg;
       }
+      if (patch.bgColor !== undefined) roomConfig.bgColor = validHex(patch.bgColor, roomConfig.bgColor || '#18181b');
       if (patch.name !== undefined) roomConfig.name = sanitizeText(patch.name, 60, roomConfig.name);
       if (patch.gridCols !== undefined) roomConfig.gridCols = clampInt(patch.gridCols, 4, 52, roomConfig.gridCols);
       if (patch.gridRows !== undefined) roomConfig.gridRows = clampInt(patch.gridRows, 4, 40, roomConfig.gridRows);
@@ -487,6 +527,7 @@
 
       if (patch.clearTokens) {
         tokensMap.clear();
+        itemsMap.clear();
         shapes = [];
         roomConfig.activeTurnIndex = 0;
         roomConfig.roundNumber = 1;
@@ -495,17 +536,23 @@
           t.gridX = Math.min(t.gridX, Math.max(0, roomConfig.gridCols - t.sizeCells));
           t.gridY = Math.min(t.gridY, Math.max(0, roomConfig.gridRows - t.sizeCells));
         });
+        itemsMap.forEach(function (it) {
+          it.gridX = Math.min(it.gridX, Math.max(0, roomConfig.gridCols - it.widthCells));
+          it.gridY = Math.min(it.gridY, Math.max(0, roomConfig.gridRows - it.heightCells));
+        });
       }
     }
 
     function applyMapConfigText(rawText) {
       var parsed = M.parseMapConfigText(rawText);
-      if (!C.isValidImageUrl(parsed.battlemapUrl)) {
+      var nextMapBg = String(parsed.battlemapUrl || '').trim();
+      if (nextMapBg && !C.isValidImageUrl(nextMapBg)) {
         throw new Error('Invalid BATTLEMAP_URL in text config.');
       }
       var ts = new Date().toISOString();
       roomConfig.name = sanitizeText(parsed.roomName, 60, roomConfig.name);
-      roomConfig.bgImageUrl = parsed.battlemapUrl.trim();
+      roomConfig.bgImageUrl = nextMapBg;
+      roomConfig.bgColor = validHex(parsed.bgColor, roomConfig.bgColor || '#18181b');
       roomConfig.gridCols = clampInt(parsed.gridCols, 4, 52, 30);
       roomConfig.gridRows = clampInt(parsed.gridRows, 4, 40, 30);
       roomConfig.cellSize = clampInt(parsed.squareDpi, 28, 160, 70);
@@ -516,6 +563,7 @@
       roomConfig.updatedAt = ts;
 
       tokensMap.clear();
+      itemsMap.clear();
       shapes = [];
       parsed.tokens.forEach(function (pt) {
         if (!C.isValidImageUrl(pt.imageUrl)) return;
@@ -524,6 +572,7 @@
           id: id,
           roomId: roomCode,
           name: pt.name,
+          tokenType: pt.tokenType === 'monster' ? 'monster' : 'player',
           imageUrl: pt.imageUrl,
           gridX: Math.min(pt.gridX, Math.max(0, roomConfig.gridCols - pt.sizeCells)),
           gridY: Math.min(pt.gridY, Math.max(0, roomConfig.gridRows - pt.sizeCells)),
@@ -532,6 +581,25 @@
           ringColor: pt.ringColor,
           number: normalizeOptionalNumber(pt.number),
           notes: pt.notes,
+          updatedAt: ts,
+        });
+      });
+      (parsed.items || []).forEach(function (pi) {
+        if (!C.isValidImageUrl(pi.imageUrl)) return;
+        var w = clampInt(pi.widthCells, 1, 12, 1);
+        var h = clampInt(pi.heightCells, 1, 12, 1);
+        var iid = randomId();
+        itemsMap.set(iid, {
+          id: iid,
+          roomId: roomCode,
+          name: sanitizeText(pi.name, 48, 'Item'),
+          layer: pi.layer === 'sky' ? 'sky' : 'floor',
+          imageUrl: String(pi.imageUrl).trim(),
+          gridX: Math.min(clampInt(pi.gridX, 0, roomConfig.gridCols - 1, 0), Math.max(0, roomConfig.gridCols - w)),
+          gridY: Math.min(clampInt(pi.gridY, 0, roomConfig.gridRows - 1, 0), Math.max(0, roomConfig.gridRows - h)),
+          widthCells: w,
+          heightCells: h,
+          notes: sanitizeText(pi.notes, 200, ''),
           updatedAt: ts,
         });
       });
@@ -576,6 +644,7 @@
               id: randomId(),
               roomId: roomCode,
               name: sanitizeText(msg.token.name, 48, 'New Token'),
+              tokenType: msg.token.tokenType === 'monster' ? 'monster' : 'player',
               imageUrl: String(msg.token.imageUrl).trim(),
               gridX: clampInt(msg.token.gridX, 0, Math.max(0, roomConfig.gridCols - sizeCells), 0),
               gridY: clampInt(msg.token.gridY, 0, Math.max(0, roomConfig.gridRows - sizeCells), 0),
@@ -612,6 +681,7 @@
               existing.ownerPlayerId = p.ownerPlayerId && playersMap.has(p.ownerPlayerId) ? p.ownerPlayerId : null;
             }
             if (p.name !== undefined) existing.name = sanitizeText(p.name, 48, existing.name);
+            if (p.tokenType === 'player' || p.tokenType === 'monster') existing.tokenType = p.tokenType;
             if (p.ringColor !== undefined) existing.ringColor = validHex(p.ringColor, existing.ringColor);
             if (p.number !== undefined) existing.number = normalizeOptionalNumber(p.number);
             if (p.notes !== undefined) existing.notes = sanitizeText(p.notes, 200, '');
@@ -623,6 +693,64 @@
             if (!isDm) { replyError('Only the DM can remove tokens.'); return; }
             if (tokensMap.delete(msg.tokenId)) {
               broadcastAll({ type: 'token:deleted', tokenId: msg.tokenId });
+            }
+            break;
+          }
+          case 'item:create': {
+            if (!isDm) { replyError('Only the DM can add map items.'); return; }
+            var rawItem = msg.item || {};
+            if (!C.isValidImageUrl(rawItem.imageUrl)) throw new Error('Invalid item image URL.');
+            var iw = clampInt(rawItem.widthCells, 1, 12, 1);
+            var ih = clampInt(rawItem.heightCells, 1, 12, 1);
+            var its = new Date().toISOString();
+            var createdItem = {
+              id: randomId(),
+              roomId: roomCode,
+              name: sanitizeText(rawItem.name, 48, 'Map Item'),
+              layer: rawItem.layer === 'sky' ? 'sky' : 'floor',
+              imageUrl: String(rawItem.imageUrl).trim(),
+              gridX: clampInt(rawItem.gridX, 0, Math.max(0, roomConfig.gridCols - iw), 0),
+              gridY: clampInt(rawItem.gridY, 0, Math.max(0, roomConfig.gridRows - ih), 0),
+              widthCells: iw,
+              heightCells: ih,
+              notes: sanitizeText(rawItem.notes, 200, ''),
+              updatedAt: its,
+            };
+            itemsMap.set(createdItem.id, createdItem);
+            roomConfig.updatedAt = its;
+            broadcastAll({ type: 'item:created', item: Object.assign({}, createdItem) });
+            break;
+          }
+          case 'item:update': {
+            if (!isDm) { replyError('Only the DM can move or resize map items.'); return; }
+            var exItem = itemsMap.get(msg.itemId);
+            if (!exItem) return;
+            var ip = msg.patch || {};
+            if (ip.imageUrl !== undefined) {
+              if (!C.isValidImageUrl(ip.imageUrl)) throw new Error('Invalid item image URL.');
+              exItem.imageUrl = String(ip.imageUrl).trim();
+            }
+            var nw = ip.widthCells !== undefined ? clampInt(ip.widthCells, 1, 12, exItem.widthCells) : exItem.widthCells;
+            var nh = ip.heightCells !== undefined ? clampInt(ip.heightCells, 1, 12, exItem.heightCells) : exItem.heightCells;
+            exItem.widthCells = nw;
+            exItem.heightCells = nh;
+            exItem.gridX = ip.gridX !== undefined
+              ? clampInt(ip.gridX, 0, Math.max(0, roomConfig.gridCols - nw), exItem.gridX)
+              : clampInt(exItem.gridX, 0, Math.max(0, roomConfig.gridCols - nw), 0);
+            exItem.gridY = ip.gridY !== undefined
+              ? clampInt(ip.gridY, 0, Math.max(0, roomConfig.gridRows - nh), exItem.gridY)
+              : clampInt(exItem.gridY, 0, Math.max(0, roomConfig.gridRows - nh), 0);
+            if (ip.name !== undefined) exItem.name = sanitizeText(ip.name, 48, exItem.name);
+            if (ip.layer === 'floor' || ip.layer === 'sky') exItem.layer = ip.layer;
+            if (ip.notes !== undefined) exItem.notes = sanitizeText(ip.notes, 200, '');
+            exItem.updatedAt = roomConfig.updatedAt = new Date().toISOString();
+            broadcastAll({ type: 'item:updated', item: Object.assign({}, exItem) });
+            break;
+          }
+          case 'item:delete': {
+            if (!isDm) { replyError('Only the DM can remove map items.'); return; }
+            if (itemsMap.delete(msg.itemId)) {
+              broadcastAll({ type: 'item:deleted', itemId: msg.itemId });
             }
             break;
           }
@@ -795,6 +923,14 @@
               shapes = shapes.filter(function (s) { return s.ownerPlayerId !== actor.id; });
               broadcastAll({ type: 'shape:cleared', scope: 'owner', ownerPlayerId: actor.id });
             }
+            break;
+          }
+          case 'player:setColor': {
+            if (!isDm) { replyError('Only the DM can change player colors.'); return; }
+            var targetEntry = playersMap.get(msg.playerId);
+            if (!targetEntry) return;
+            targetEntry.info.color = validHex(msg.color, targetEntry.info.color);
+            broadcastAll({ type: 'players:updated', players: getPublicPlayers() });
             break;
           }
         }

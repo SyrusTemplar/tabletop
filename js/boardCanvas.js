@@ -12,11 +12,13 @@
     var state = {
       room: options.room,
       tokens: options.tokens || [],
+      items: options.items || [],
       players: options.players || [],
       shapes: options.shapes || [],
       localColor: options.localColor || (options.role === 'dm' ? '#f59e0b' : '#3b82f6'),
       activeTokenId: null,
       selectedTokenId: null,
+      selectedItemId: null,
       playerId: options.playerId,
       role: options.role,
       toolMode: 'move',
@@ -115,6 +117,73 @@
         if (wx >= x0 && wx <= x0 + span && wy >= y0 && wy <= y0 + span) return t;
       }
       return null;
+    }
+
+    function findItemAtWorld(wx, wy) {
+      var list = state.items || [];
+      for (var pass = 0; pass < 2; pass++) {
+        var targetLayer = pass === 0 ? 'sky' : 'floor';
+        for (var i = list.length - 1; i >= 0; i--) {
+          var it = list[i];
+          if ((it.layer || 'floor') !== targetLayer) continue;
+          var x0 = it.gridX * state.room.cellSize;
+          var y0 = it.gridY * state.room.cellSize;
+          var w = (it.widthCells || 1) * state.room.cellSize;
+          var h = (it.heightCells || 1) * state.room.cellSize;
+          if (wx >= x0 && wx <= x0 + w && wy >= y0 && wy <= y0 + h) return it;
+        }
+      }
+      return null;
+    }
+
+    function isTokenUnderSky(token) {
+      var list = state.items || [];
+      var tx0 = token.gridX;
+      var ty0 = token.gridY;
+      var tx1 = tx0 + token.sizeCells;
+      var ty1 = ty0 + token.sizeCells;
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        if (it.layer !== 'sky') continue;
+        var ix0 = it.gridX;
+        var iy0 = it.gridY;
+        var ix1 = ix0 + (it.widthCells || 1);
+        var iy1 = iy0 + (it.heightCells || 1);
+        if (tx0 < ix1 && tx1 > ix0 && ty0 < iy1 && ty1 > iy0) return true;
+      }
+      return false;
+    }
+
+    function drawMapItem(ctx, it, cellSize, isSelected) {
+      var x = it.gridX * cellSize;
+      var y = it.gridY * cellSize;
+      var w = (it.widthCells || 1) * cellSize;
+      var h = (it.heightCells || 1) * cellSize;
+      var entry = getImage(it.imageUrl, false);
+      ctx.save();
+      if (entry && entry.status === 'loaded') {
+        ctx.drawImage(entry.img, x, y, w, h);
+      } else {
+        ctx.fillStyle = it.layer === 'sky' ? 'rgba(56,189,248,0.22)' : 'rgba(245,158,11,0.18)';
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = it.layer === 'sky' ? 'rgba(56,189,248,0.7)' : 'rgba(245,158,11,0.6)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x, y, w, h);
+        if (it.name) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(it.name, x + w / 2, y + h / 2, Math.max(12, w - 8));
+        }
+      }
+      if (isSelected) {
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.5 / state.zoom;
+        ctx.setLineDash([6 / state.zoom, 4 / state.zoom]);
+        ctx.strokeRect(x, y, w, h);
+      }
+      ctx.restore();
     }
 
     function clearLongPress() {
@@ -255,21 +324,27 @@
         ctx.translate(state.panX, state.panY);
         ctx.scale(state.zoom, state.zoom);
 
-        ctx.fillStyle = isLight ? '#dbe6ec' : '#141414';
+        var hasBgImage = Boolean(room.bgImageUrl && String(room.bgImageUrl).trim());
+        var boardFill = room.bgColor || (isLight ? '#dbe6ec' : '#18181b');
+        ctx.fillStyle = boardFill;
         ctx.fillRect(0, 0, bw, bh);
 
-        var bgEntry = getImage(room.bgImageUrl, true);
-        if (bgEntry && bgEntry.status === 'loaded') {
-          ctx.drawImage(bgEntry.img, 0, 0, bw, bh);
-        } else {
-          for (var gx = 0; gx < room.gridCols; gx++) {
-            for (var gy = 0; gy < room.gridRows; gy++) {
-              ctx.fillStyle = isLight
-                ? ((gx + gy) % 2 === 0 ? '#e8f0f4' : '#d7e3ea')
-                : ((gx + gy) % 2 === 0 ? '#181818' : '#0f0f0f');
-              ctx.fillRect(gx * room.cellSize, gy * room.cellSize, room.cellSize, room.cellSize);
+        if (hasBgImage) {
+          var bgEntry = getImage(room.bgImageUrl, true);
+          if (bgEntry && bgEntry.status === 'loaded') {
+            ctx.drawImage(bgEntry.img, 0, 0, bw, bh);
+          } else {
+            for (var gx = 0; gx < room.gridCols; gx++) {
+              for (var gy = 0; gy < room.gridRows; gy++) {
+                ctx.fillStyle = isLight
+                  ? ((gx + gy) % 2 === 0 ? '#e8f0f4' : '#d7e3ea')
+                  : ((gx + gy) % 2 === 0 ? '#181818' : '#0f0f0f');
+                ctx.fillRect(gx * room.cellSize, gy * room.cellSize, room.cellSize, room.cellSize);
+              }
             }
           }
+        } else if (bgWarnEl) {
+          bgWarnEl.classList.add('hidden');
         }
 
         // Grid lines
@@ -356,6 +431,16 @@
           ctx.restore();
         }
 
+        // Floor items (behind tokens)
+        if (state.items && state.items.length > 0) {
+          for (var fi = 0; fi < state.items.length; fi++) {
+            var fit = state.items[fi];
+            if ((fit.layer || 'floor') === 'floor') {
+              drawMapItem(ctx, fit, room.cellSize, state.selectedItemId === fit.id);
+            }
+          }
+        }
+
         // Drawn shapes (descriptions/AOEs) beneath tokens
         if (state.shapes && state.shapes.length > 0) {
           for (var si = 0; si < state.shapes.length; si++) {
@@ -366,7 +451,7 @@
           drawShapeOnCtx(ctx, draftShape, room.cellSize, true);
         }
 
-        // Tokens
+        // Tokens (50% opacity when hidden by a SKYITEM)
         var sorted = state.tokens.slice().sort(function (a, b) {
           if (drag && drag.tokenId === a.id) return 1;
           if (drag && drag.tokenId === b.id) return -1;
@@ -387,6 +472,10 @@
           var isActive = token.id === state.activeTokenId;
           var isSel = token.id === state.selectedTokenId;
           var isHov = token.id === state.hoverTokenId;
+          var underSky = isTokenUnderSky(token);
+
+          ctx.save();
+          if (underSky) ctx.globalAlpha = 0.5;
 
           if (isActive) {
             var pulse = 0.5 + 0.5 * Math.sin(time * 0.005);
@@ -494,6 +583,55 @@
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(token.name, tcx, pillY + 8, pillW - 6);
+            ctx.restore();
+          }
+          ctx.restore(); // end token opacity wrapper
+        }
+
+        // Sky items (drawn over tokens, hiding tokens beneath)
+        if (state.items && state.items.length > 0) {
+          for (var ki = 0; ki < state.items.length; ki++) {
+            var kit = state.items[ki];
+            if (kit.layer === 'sky') {
+              drawMapItem(ctx, kit, room.cellSize, state.selectedItemId === kit.id);
+            }
+          }
+        }
+
+        // DM-only 50% ghost peek for tokens hidden beneath sky items so the DM never loses track of them
+        if (state.role === 'dm' && state.items && state.items.length > 0) {
+          for (var gi = 0; gi < sorted.length; gi++) {
+            var gtok = sorted[gi];
+            if (!isTokenUnderSky(gtok)) continue;
+            var gDragged = drag && drag.mode === 'token' && drag.tokenId === gtok.id;
+            var gSpan = gtok.sizeCells * room.cellSize;
+            var gwx = gDragged ? drag.pointerWorldX - drag.offsetWorldX : gtok.gridX * room.cellSize;
+            var gwy = gDragged ? drag.pointerWorldY - drag.offsetWorldY : gtok.gridY * room.cellSize;
+            var gcx = gwx + gSpan / 2;
+            var gcy = gwy + gSpan / 2;
+            var grad = gSpan * 0.41;
+            ctx.save();
+            ctx.globalAlpha = 0.5;
+            ctx.beginPath();
+            ctx.arc(gcx, gcy, grad, 0, Math.PI * 2);
+            ctx.closePath();
+            ctx.clip();
+            var gEntry = getImage(gtok.imageUrl, false);
+            if (gEntry && gEntry.status === 'loaded') {
+              ctx.drawImage(gEntry.img, gcx - grad, gcy - grad, grad * 2, grad * 2);
+            } else {
+              ctx.fillStyle = '#1e293b';
+              ctx.fillRect(gcx - grad, gcy - grad, grad * 2, grad * 2);
+            }
+            ctx.restore();
+            ctx.save();
+            ctx.globalAlpha = 0.5;
+            ctx.beginPath();
+            ctx.arc(gcx, gcy, grad, 0, Math.PI * 2);
+            ctx.strokeStyle = resolveTokenColor(gtok);
+            ctx.lineWidth = Math.max(2, room.cellSize * 0.045);
+            ctx.setLineDash([5, 4]);
+            ctx.stroke();
             ctx.restore();
           }
         }
@@ -617,7 +755,7 @@
           lastLongPressAt = Date.now();
           try { if (canvas.hasPointerCapture(pid)) canvas.releasePointerCapture(pid); } catch (err) {}
           try { if (navigator.vibrate) navigator.vibrate(18); } catch (err) {}
-          options.onDmContextMenu({ clientX: sx, clientY: sy, gridX: info.gridX, gridY: info.gridY, token: hit });
+          options.onDmContextMenu({ clientX: sx, clientY: sy, gridX: info.gridX, gridY: info.gridY, token: hit, item: findItemAtWorld(info.world.x, info.world.y) });
         }, 480);
       }
 
@@ -734,8 +872,9 @@
       if (state.role !== 'dm' || !options.onDmContextMenu) return;
       var info = computeCellAtClient(e.clientX, e.clientY);
       var hit = findTokenAtWorld(info.world.x, info.world.y);
+      var hitItem = findItemAtWorld(info.world.x, info.world.y);
       if (hit) options.onSelectToken(hit.id);
-      options.onDmContextMenu({ clientX: e.clientX, clientY: e.clientY, gridX: info.gridX, gridY: info.gridY, token: hit });
+      options.onDmContextMenu({ clientX: e.clientX, clientY: e.clientY, gridX: info.gridX, gridY: info.gridY, token: hit, item: hitItem });
     }
 
     function onWheel(e) {
@@ -753,13 +892,14 @@
     }
 
     function onDragOver(e) {
-      if (state.role !== 'dm' || !options.onDropNewToken) return;
+      if (state.role !== 'dm') return;
       var types = e.dataTransfer ? Array.from(e.dataTransfer.types || []) : [];
-      var ok = types.indexOf('application/x-vtt-token') !== -1 || Boolean(activeDragNewToken);
-      if (!ok) return;
+      var hasTokenDrag = Boolean(options.onDropNewToken) && (types.indexOf('application/x-vtt-token') !== -1 || Boolean(activeDragNewToken));
+      var hasFileDrag = Boolean(options.onDropImageFiles) && types.indexOf('Files') !== -1;
+      if (!hasTokenDrag && !hasFileDrag) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = 'copy';
-      var size = (activeDragNewToken && activeDragNewToken.sizeCells) || 1;
+      var size = (hasTokenDrag && activeDragNewToken && activeDragNewToken.sizeCells) || 1;
       var cell = computeDropCell(e.clientX, e.clientY, size);
       dropPreview = { gridX: cell.gridX, gridY: cell.gridY, sizeCells: size };
     }
@@ -768,9 +908,28 @@
 
     function onDrop(e) {
       dropPreview = null;
-      if (state.role !== 'dm' || !options.onDropNewToken) return;
+      if (state.role !== 'dm') return;
+      var dt = e.dataTransfer;
+      if (options.onDropImageFiles && dt && dt.files && dt.files.length) {
+        var imgFiles = Array.prototype.slice.call(dt.files).filter(function (f) {
+          return C.isSupportedImageFile ? C.isSupportedImageFile(f) : /^image\//i.test(String(f.type || ''));
+        });
+        if (imgFiles.length) {
+          e.preventDefault();
+          var fCell = computeDropCell(e.clientX, e.clientY, 1);
+          options.onDropImageFiles({
+            files: imgFiles,
+            gridX: fCell.gridX,
+            gridY: fCell.gridY,
+            clientX: e.clientX,
+            clientY: e.clientY,
+          });
+          return;
+        }
+      }
+      if (!options.onDropNewToken) return;
       var payload = activeDragNewToken;
-      var raw = e.dataTransfer.getData('application/x-vtt-token') || e.dataTransfer.getData('text/plain');
+      var raw = (dt && (dt.getData('application/x-vtt-token') || dt.getData('text/plain'))) || '';
       if (raw) {
         try {
           var parsed = JSON.parse(raw);
@@ -809,17 +968,26 @@
       update: function (patch) {
         if (patch.room) {
           state.room = patch.room;
-          getImage(state.room.bgImageUrl, true);
+          if (state.room.bgImageUrl && String(state.room.bgImageUrl).trim()) {
+            getImage(state.room.bgImageUrl, true);
+          } else if (bgWarnEl) {
+            bgWarnEl.classList.add('hidden');
+          }
         }
         if (patch.tokens) {
           state.tokens = patch.tokens;
           state.tokens.forEach(function (t) { getImage(t.imageUrl, false); });
+        }
+        if (patch.items) {
+          state.items = patch.items;
+          state.items.forEach(function (it) { getImage(it.imageUrl, false); });
         }
         if (patch.players) state.players = patch.players;
         if (patch.shapes) state.shapes = patch.shapes;
         if (patch.localColor) state.localColor = patch.localColor;
         if (patch.activeTokenId !== undefined) state.activeTokenId = patch.activeTokenId;
         if (patch.selectedTokenId !== undefined) state.selectedTokenId = patch.selectedTokenId;
+        if (patch.selectedItemId !== undefined) state.selectedItemId = patch.selectedItemId;
       },
       addPing: function (ping) {
         if (!ping) return;

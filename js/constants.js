@@ -17,6 +17,11 @@
     '#8b5cf6',
     '#06b6d4',
     '#ec4899',
+    '#84cc16',
+    '#f97316',
+    '#14b8a6',
+    '#eab308',
+    '#6366f1',
   ];
 
   var DIE_TYPES = [4, 6, 8, 10, 12, 20, 100];
@@ -37,10 +42,19 @@
     '',
   ].join('\n');
 
+  function isDataImageUrl(rawUrl) {
+    if (typeof rawUrl !== 'string') return false;
+    var trimmed = rawUrl.trim();
+    if (trimmed.length > 10 * 1024 * 1024) return false;
+    return /^data:image\/(png|jpe?g|webp|gif|avif);base64,[A-Za-z0-9+/=\s]+$/i.test(trimmed);
+  }
+
   function isValidImageUrl(rawUrl) {
     if (typeof rawUrl !== 'string') return false;
     var trimmed = rawUrl.trim();
-    if (!trimmed || trimmed.indexOf('..') !== -1) return false;
+    if (!trimmed) return false;
+    if (isDataImageUrl(trimmed)) return true;
+    if (trimmed.indexOf('..') !== -1) return false;
     if (
       trimmed.indexOf('images/') === 0 ||
       trimmed.indexOf('./images/') === 0 ||
@@ -60,6 +74,7 @@
     if (typeof rawUrl !== 'string') return '';
     var trimmed = rawUrl.trim();
     if (!trimmed) return '';
+    if (isDataImageUrl(trimmed)) return trimmed;
     if (/^https?:\/\//i.test(trimmed)) return trimmed;
 
     var cleanRel = trimmed
@@ -75,6 +90,174 @@
       .replace(/\/dm\/?$/i, '/');
     var normalized = basePath.endsWith('/') ? basePath : basePath + '/';
     return normalized + cleanRel;
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || '')); };
+      reader.onerror = function () { reject(new Error('Could not read file: ' + (file && file.name ? file.name : 'image'))); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function compressImageFile(file, kind) {
+    if (!file) return Promise.reject(new Error('No image file selected.'));
+    var type = String(file.type || '').toLowerCase();
+    var name = String(file.name || '').toLowerCase();
+    var isSupported =
+      /^image\/(png|jpe?g|webp|gif|avif)$/.test(type) ||
+      (!type && /\.(png|jpe?g|webp|gif|avif)$/.test(name));
+    if (!isSupported) {
+      return Promise.reject(new Error('Unsupported image format. Use PNG, JPG, WebP, GIF, or AVIF.'));
+    }
+
+    var isBg = kind === 'bg';
+    var isToken = kind === 'token';
+    var maxDim = isBg ? 2048 : (isToken ? 512 : 1024);
+    var quality = isBg ? 0.82 : (isToken ? 0.86 : 0.85);
+    var skipThreshold = isBg ? 280 * 1024 : 120 * 1024;
+
+    return readFileAsDataUrl(file).then(function (origDataUrl) {
+      if (type === 'image/gif' || /\.gif$/.test(name) || file.size <= skipThreshold) {
+        if (isDataImageUrl(origDataUrl)) return origDataUrl;
+      }
+      if (typeof Image === 'undefined' || typeof document === 'undefined') {
+        return origDataUrl;
+      }
+      return new Promise(function (resolve) {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var w = img.naturalWidth || img.width;
+            var h = img.naturalHeight || img.height;
+            if (!w || !h) { resolve(origDataUrl); return; }
+            var scale = Math.min(1, maxDim / Math.max(w, h));
+            var tw = Math.max(1, Math.round(w * scale));
+            var th = Math.max(1, Math.round(h * scale));
+            var canvas = document.createElement('canvas');
+            canvas.width = tw;
+            canvas.height = th;
+            var ctx = canvas.getContext('2d');
+            if (!ctx) { resolve(origDataUrl); return; }
+            ctx.drawImage(img, 0, 0, tw, th);
+            var out = canvas.toDataURL('image/webp', quality);
+            if (!out || out.indexOf('data:image/webp') !== 0) {
+              out = isBg ? canvas.toDataURL('image/jpeg', quality) : canvas.toDataURL('image/png');
+            }
+            if (out && out.length < origDataUrl.length) {
+              resolve(out);
+            } else {
+              resolve(origDataUrl);
+            }
+          } catch (e) {
+            resolve(origDataUrl);
+          }
+        };
+        img.onerror = function () { resolve(origDataUrl); };
+        img.src = origDataUrl;
+      });
+    }).then(function (finalUrl) {
+      if (!isDataImageUrl(finalUrl)) {
+        throw new Error('Could not encode image as a supported data URL.');
+      }
+      return finalUrl;
+    });
+  }
+
+  function isSupportedImageFile(file) {
+    if (!file) return false;
+    var type = String(file.type || '').toLowerCase();
+    var name = String(file.name || '').toLowerCase();
+    return (
+      /^image\/(png|jpe?g|webp|gif|avif)$/.test(type) ||
+      (!type && /\.(png|jpe?g|webp|gif|avif)$/.test(name))
+    );
+  }
+
+  function readImageMeta(file) {
+    if (!isSupportedImageFile(file)) {
+      return Promise.reject(new Error('Unsupported image format. Use PNG, JPG, WebP, GIF, or AVIF.'));
+    }
+    return readFileAsDataUrl(file).then(function (dataUrl) {
+      return new Promise(function (resolve) {
+        if (typeof Image === 'undefined') {
+          resolve({ width: 0, height: 0, dataUrl: dataUrl });
+          return;
+        }
+        var img = new Image();
+        img.onload = function () {
+          resolve({ width: img.naturalWidth || img.width || 0, height: img.naturalHeight || img.height || 0, dataUrl: dataUrl });
+        };
+        img.onerror = function () {
+          resolve({ width: 0, height: 0, dataUrl: dataUrl });
+        };
+        img.src = dataUrl;
+      });
+    });
+  }
+
+  function scaleImageFileToPixels(file, targetW, targetH, kind) {
+    if (!isSupportedImageFile(file)) {
+      return Promise.reject(new Error('Unsupported image format. Use PNG, JPG, WebP, GIF, or AVIF.'));
+    }
+    var type = String(file.type || '').toLowerCase();
+    var name = String(file.name || '').toLowerCase();
+    var isBg = kind === 'bg';
+    var quality = isBg ? 0.84 : (kind === 'token' ? 0.86 : 0.85);
+    var maxCap = 2048;
+    var rawW = Math.max(1, Math.round(Number(targetW) || 1));
+    var rawH = Math.max(1, Math.round(Number(targetH) || 1));
+    var capScale = Math.min(1, maxCap / Math.max(rawW, rawH));
+    var cw = Math.max(1, Math.round(rawW * capScale));
+    var ch = Math.max(1, Math.round(rawH * capScale));
+
+    return readFileAsDataUrl(file).then(function (origDataUrl) {
+      if (type === 'image/gif' || /\.gif$/.test(name) || typeof Image === 'undefined' || typeof document === 'undefined') {
+        if (isDataImageUrl(origDataUrl)) return origDataUrl;
+      }
+      return new Promise(function (resolve) {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var sw = img.naturalWidth || img.width;
+            var sh = img.naturalHeight || img.height;
+            if (!sw || !sh) { resolve(origDataUrl); return; }
+            var canvas = document.createElement('canvas');
+            canvas.width = cw;
+            canvas.height = ch;
+            var ctx = canvas.getContext('2d');
+            if (!ctx) { resolve(origDataUrl); return; }
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            if (isBg) {
+              ctx.drawImage(img, 0, 0, cw, ch);
+            } else {
+              var fit = Math.min(cw / sw, ch / sh);
+              var dw = Math.max(1, Math.round(sw * fit));
+              var dh = Math.max(1, Math.round(sh * fit));
+              var dx = Math.round((cw - dw) / 2);
+              var dy = Math.round((ch - dh) / 2);
+              ctx.drawImage(img, dx, dy, dw, dh);
+            }
+            var out = canvas.toDataURL('image/webp', quality);
+            if (!out || out.indexOf('data:image/webp') !== 0) {
+              out = isBg ? canvas.toDataURL('image/jpeg', quality) : canvas.toDataURL('image/png');
+            }
+            resolve(out || origDataUrl);
+          } catch (e) {
+            resolve(origDataUrl);
+          }
+        };
+        img.onerror = function () { resolve(origDataUrl); };
+        img.src = origDataUrl;
+      });
+    }).then(function (finalUrl) {
+      if (!isDataImageUrl(finalUrl)) {
+        throw new Error('Could not encode image as a supported data URL.');
+      }
+      return finalUrl;
+    });
   }
 
   function getTheme() {
@@ -117,8 +300,14 @@
     PLAYER_COLORS: PLAYER_COLORS,
     DIE_TYPES: DIE_TYPES,
     DEFAULT_STONE_KEEP_TXT: DEFAULT_STONE_KEEP_TXT,
+    isDataImageUrl: isDataImageUrl,
     isValidImageUrl: isValidImageUrl,
+    isSupportedImageFile: isSupportedImageFile,
     resolveAssetUrl: resolveAssetUrl,
+    readFileAsDataUrl: readFileAsDataUrl,
+    readImageMeta: readImageMeta,
+    compressImageFile: compressImageFile,
+    scaleImageFileToPixels: scaleImageFileToPixels,
     getTheme: getTheme,
     applyTheme: applyTheme,
     toggleTheme: toggleTheme,

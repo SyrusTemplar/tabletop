@@ -22,13 +22,18 @@ GRID_COLOR=#f8fafc
 # GRID_OPACITY: decimal from 0 to 0.85
 GRID_OPACITY=0.32
 
-# --- Battleground Background Image ---
+# --- Solid Background Color (used when no background image is set) ---
+# Accepted aliases: BG_COLOR, BACKGROUND_COLOR, BOARD_COLOR (6-digit hex color #RRGGBB)
+BG_COLOR=#18181b
+
+# --- Battleground Background Image (optional — leave blank for solid color + grid) ---
 # Accepted aliases: BATTLEMAP_URL, MAP_URL, BG_URL (https://, http://, or relative images/...)
 BATTLEMAP_URL=https://example.com/assets/maps/sunken_citadel_courtyard.jpg
 
-# --- Tokens ---
+# --- Tokens (PLAYERTOKEN for players, MONSTERTOKEN for monsters; legacy TOKEN also supported) ---
 # Format:
-# TOKEN=Name | ImageURL | Size | ChessLocation | RingColor | Number | Notes
+# PLAYERTOKEN=Name | ImageURL | Size | ChessLocation | RingColor | Number | Notes
+# MONSTERTOKEN=Name | ImageURL | Size | ChessLocation | RingColor | Number | Notes
 # - Name: up to 48 chars (avoid '|' characters)
 # - ImageURL: remote https:// or http:// URL, or relative images/... path
 # - Size: 1 to 4 (also accepts NxN such as 2x2)
@@ -37,13 +42,24 @@ BATTLEMAP_URL=https://example.com/assets/maps/sunken_citadel_courtyard.jpg
 # - Number: optional number (-999999 to 999999; leave blank to omit)
 # - Notes: optional text, up to 200 chars
 
-TOKEN=Sir Rowan Vance | https://example.com/assets/tokens/sir_rowan_knight.png | 1 | D7 | #3b82f6 | 1 | Human Paladin, Vanguard Shield
-TOKEN=Mira Solis | https://example.com/assets/tokens/mira_solis_mage.png | 1 | B9 | #10b981 | 2 | High Elf Evoker, Arcane Staff
-TOKEN=Kestrel Ash | https://example.com/assets/tokens/kestrel_ash_rogue.png | 1 | F5 | #f59e0b | 3 | Halfling Scout, Twin Daggers
-TOKEN=Brother Orin | https://example.com/assets/tokens/brother_orin_cleric.png | 1 | 4,11 | #06b6d4 | 4.5 | Dwarf Cleric placed via col,row coordinate with decimal number
-TOKEN=Ironbound Golem | https://example.com/assets/tokens/ironbound_golem.png | 2x2 | N10 | #8b5cf6 |  | Large 2x2 construct with omitted optional number
-TOKEN=Citadel Siege Ram | https://example.com/assets/tokens/siege_ram.png | 3 | T14 | #ec4899 | -1 | Huge 3x3 prop with negative number
-TOKEN=Ancient Tide Wyrm | https://example.com/assets/tokens/ancient_tide_wyrm.png | 4 | Z4 | #ef4444 | 100 | Gargantuan 4x4 boss encounter
+PLAYERTOKEN=Sir Rowan Vance | https://example.com/assets/tokens/sir_rowan_knight.png | 1 | D7 | #3b82f6 | 1 | Human Paladin, Vanguard Shield
+PLAYERTOKEN=Mira Solis | https://example.com/assets/tokens/mira_solis_mage.png | 1 | B9 | #10b981 | 2 | High Elf Evoker, Arcane Staff
+PLAYERTOKEN=Kestrel Ash | https://example.com/assets/tokens/kestrel_ash_rogue.png | 1 | F5 | #f59e0b | 3 | Halfling Scout, Twin Daggers
+PLAYERTOKEN=Brother Orin | https://example.com/assets/tokens/brother_orin_cleric.png | 1 | 4,11 | #06b6d4 | 4.5 | Dwarf Cleric placed via col,row coordinate with decimal number
+MONSTERTOKEN=Ironbound Golem | https://example.com/assets/tokens/ironbound_golem.png | 2x2 | N10 | #8b5cf6 |  | Large 2x2 construct with omitted optional number
+MONSTERTOKEN=Citadel Siege Ram | https://example.com/assets/tokens/siege_ram.png | 3 | T14 | #ec4899 | -1 | Huge 3x3 prop with negative number
+MONSTERTOKEN=Ancient Tide Wyrm | https://example.com/assets/tokens/ancient_tide_wyrm.png | 4 | Z4 | #ef4444 | 100 | Gargantuan 4x4 boss encounter
+
+# --- Map Items (FLOORITEM lays behind tokens; SKYITEM / SKYITEMS lays over tokens and fades hidden tokens to 50% opacity) ---
+# Format:
+# FLOORITEM=Name | ImageURL | Size(W or WxH) | ChessLocation | Notes
+# SKYITEM=Name | ImageURL | Size(W or WxH) | ChessLocation | Notes
+# - Size: 1 to 12 (square e.g. 2, or rectangular e.g. 3x2)
+
+FLOORITEM=Banquet Table | https://example.com/assets/items/wooden_table.png | 3x2 | G8 | Solid oak table behind tokens
+FLOORITEM=Woven Carpet | https://example.com/assets/items/red_carpet.png | 4x6 | J4 | Courtyard carpet runner
+SKYITEM=Ancient Oak Canopy | https://example.com/assets/items/oak_canopy.png | 4x4 | D6 | Tree canopy covering tokens below
+SKYITEMS=Gatehouse Arch | https://example.com/assets/items/arch_roof.png | 5x2 | N2 | Roof overhang (SKYITEMS alias example)
 
 # --- Optional: Uncomment lines below to test alias tags ---
 ' NAME=Alias Override Example
@@ -52,5 +68,9 @@ TOKEN=Ancient Tide Wyrm | https://example.com/assets/tokens/ancient_tide_wyrm.pn
 ' MAP_DPI=70
 ' CELL_SIZE=70
 ' SQUARE_PX=70
+' BACKGROUND_COLOR=#1e293b
+' BOARD_COLOR=#0f172a
 ' MAP_URL=https://example.com/assets/maps/alias_example_map.jpg
 ' BG_URL=https://example.com/assets/maps/alias_example_bg.jpg
+' TOKEN=Legacy Alias Token | https://example.com/assets/tokens/legacy.png | 1 | A1 | #94a3b8 |  | Backward-compatible TOKEN alias
+

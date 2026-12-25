@@ -60,11 +60,16 @@
       squareDpi: 70,
       gridColor: '#e2e8f0',
       gridOpacity: 0.28,
+      bgColor: '#18181b',
       battlemapUrl: C.MAP_PRESETS[0].url,
       tokens: [],
+      items: [],
     };
+    var hasBgUrl = false;
+    var hasBgColor = false;
 
     var pendingTokens = [];
+    var pendingItems = [];
     var lines = String(rawText || '').split(/\r?\n/);
 
     for (var i = 0; i < lines.length; i++) {
@@ -102,19 +107,44 @@
         case 'GRID_OPACITY':
           config.gridOpacity = clamp(Number(val), 0, 0.85, config.gridOpacity);
           break;
+        case 'BG_COLOR':
+        case 'BACKGROUND_COLOR':
+        case 'BOARD_COLOR':
+          if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+            config.bgColor = val;
+            hasBgColor = true;
+          }
+          break;
         case 'BATTLEMAP_URL':
         case 'MAP_URL':
         case 'BG_URL':
-          if (val) config.battlemapUrl = val;
+          config.battlemapUrl = val;
+          hasBgUrl = true;
+          break;
+        case 'PLAYERTOKEN':
+          pendingTokens.push({ raw: val, tokenType: 'player' });
+          break;
+        case 'MONSTERTOKEN':
+          pendingTokens.push({ raw: val, tokenType: 'monster' });
           break;
         case 'TOKEN':
-          pendingTokens.push(val);
+          pendingTokens.push({ raw: val, tokenType: 'player' });
+          break;
+        case 'FLOORITEM':
+          pendingItems.push({ raw: val, layer: 'floor' });
+          break;
+        case 'SKYITEM':
+        case 'SKYITEMS':
+          pendingItems.push({ raw: val, layer: 'sky' });
           break;
       }
     }
+    if (!hasBgUrl && hasBgColor) {
+      config.battlemapUrl = '';
+    }
 
     for (var j = 0; j < pendingTokens.length; j++) {
-      var parts = pendingTokens[j].split('|').map(function (p) { return p.trim(); });
+      var parts = pendingTokens[j].raw.split('|').map(function (p) { return p.trim(); });
       var name = (parts[0] || 'Token').slice(0, 48);
       var imageUrl = parts[1] || '';
       if (!imageUrl) continue;
@@ -134,6 +164,7 @@
 
       config.tokens.push({
         name: name,
+        tokenType: pendingTokens[j].tokenType,
         imageUrl: imageUrl,
         sizeCells: sizeCells,
         gridX: pos.gridX,
@@ -144,10 +175,39 @@
       });
     }
 
+    for (var k = 0; k < pendingItems.length; k++) {
+      var iparts = pendingItems[k].raw.split('|').map(function (p) { return p.trim(); });
+      var iname = (iparts[0] || 'Item').slice(0, 48);
+      var iurl = iparts[1] || '';
+      if (!iurl) continue;
+      var rawISize = (iparts[2] || '1').toLowerCase();
+      var sizeMatch = rawISize.match(/^(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)$/);
+      var wCells = sizeMatch ? clamp(Math.round(Number(sizeMatch[1])), 1, 12, 1) : clamp(Math.round(Number(rawISize)), 1, 12, 1);
+      var hCells = sizeMatch ? clamp(Math.round(Number(sizeMatch[2])), 1, 12, wCells) : wCells;
+      var iloc = iparts[3] || 'A1';
+      var ipos = chessCoordToGrid(
+        iloc,
+        Math.max(1, config.gridCols - wCells + 1),
+        Math.max(1, config.gridRows - hCells + 1)
+      );
+      var inotes = (iparts[4] || '').slice(0, 200);
+
+      config.items.push({
+        name: iname,
+        layer: pendingItems[k].layer,
+        imageUrl: iurl,
+        widthCells: wCells,
+        heightCells: hCells,
+        gridX: ipos.gridX,
+        gridY: ipos.gridY,
+        notes: inotes,
+      });
+    }
+
     return config;
   }
 
-  function serializeMapConfigText(room, tokens) {
+  function serializeMapConfigText(room, tokens, items) {
     var header = [
       '# Ironbound Table - Map Initialization File',
       '# Generated from board configuration. Drop into the maps/ subfolder or load anytime.',
@@ -157,11 +217,13 @@
       'SQUARE_DPI=' + room.cellSize,
       'GRID_COLOR=' + room.gridColor,
       'GRID_OPACITY=' + room.gridOpacity,
-      'BATTLEMAP_URL=' + room.bgImageUrl,
+      'BG_COLOR=' + (room.bgColor || '#18181b'),
+      'BATTLEMAP_URL=' + (room.bgImageUrl || ''),
       '',
-      '# TOKENS: Name | ImageURL | Size | ChessLocation | RingColor | Number | Notes',
+      '# TOKENS: PLAYERTOKEN or MONSTERTOKEN = Name | ImageURL | Size | ChessLocation | RingColor | Number | Notes',
     ];
-    var tokenLines = tokens.map(function (t) {
+    var tokenLines = (tokens || []).map(function (t) {
+      var tag = t.tokenType === 'monster' ? 'MONSTERTOKEN=' : 'PLAYERTOKEN=';
       var coord = gridToChessCoord(t.gridX, t.gridY);
       var safeName = String(t.name || 'Token').replace(/\|/g, '-');
       var safeNotes = String(t.notes || '').replace(/\|/g, '-');
@@ -169,7 +231,7 @@
         ? String(t.number)
         : '';
       return (
-        'TOKEN=' +
+        tag +
         safeName + ' | ' +
         t.imageUrl + ' | ' +
         t.sizeCells + ' | ' +
@@ -179,7 +241,25 @@
         (safeNotes ? ' | ' + safeNotes : '')
       );
     });
-    return header.concat(tokenLines, ['']).join('\n');
+    var itemHeader = (items && items.length)
+      ? ['', '# ITEMS: FLOORITEM (behind tokens) or SKYITEM (over tokens) = Name | ImageURL | Size(WxH) | ChessLocation | Notes']
+      : [];
+    var itemLines = (items || []).map(function (it) {
+      var itag = it.layer === 'sky' ? 'SKYITEM=' : 'FLOORITEM=';
+      var icoord = gridToChessCoord(it.gridX, it.gridY);
+      var safeIName = String(it.name || 'Item').replace(/\|/g, '-');
+      var safeINotes = String(it.notes || '').replace(/\|/g, '-');
+      var szStr = it.widthCells === it.heightCells ? String(it.widthCells) : (it.widthCells + 'x' + it.heightCells);
+      return (
+        itag +
+        safeIName + ' | ' +
+        it.imageUrl + ' | ' +
+        szStr + ' | ' +
+        icoord +
+        (safeINotes ? ' | ' + safeINotes : '')
+      );
+    });
+    return header.concat(tokenLines, itemHeader, itemLines, ['']).join('\n');
   }
 
   async function listStaticPremadeMaps() {
@@ -219,6 +299,7 @@
           gridRows: parsed.gridRows,
           squareDpi: parsed.squareDpi,
           tokenCount: parsed.tokens.length,
+          bgColor: parsed.bgColor,
           battlemapUrl: parsed.battlemapUrl,
         });
       })
@@ -259,7 +340,7 @@
       var res = await fetch(parsed.toString(), { signal: controller.signal });
       if (!res.ok) throw new Error('Remote server returned HTTP ' + res.status);
       var text = await res.text();
-      if (text.length > 256 * 1024) throw new Error('Remote text file exceeds 256 KB limit.');
+      if (text.length > 8 * 1024 * 1024) throw new Error('Remote text file exceeds 8 MB limit.');
       return text;
     } catch (err) {
       if (err && err.name === 'AbortError') throw new Error('Timed out fetching remote .txt file.');
@@ -272,12 +353,144 @@
     }
   }
 
+  function isLocalImageCandidate(val) {
+    var trimmed = String(val || '').trim();
+    if (!trimmed) return false;
+    if (/^https?:\/\//i.test(trimmed)) return false;
+    if (C.isDataImageUrl && C.isDataImageUrl(trimmed)) return false;
+    return true;
+  }
+
+  function isBundledAssetPath(val) {
+    var norm = String(val || '').trim().replace(/\\/g, '/');
+    return (
+      norm.indexOf('images/') === 0 ||
+      norm.indexOf('./images/') === 0 ||
+      norm.indexOf('/src/assets/images/') === 0
+    );
+  }
+
+  async function bundleTxtWithLocalFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) throw new Error('No files selected.');
+    var txtFiles = files.filter(function (f) { return /\.txt$/i.test(String(f.name || '')); });
+    if (!txtFiles.length) throw new Error('Select a .txt map initialization file (optionally with its image files).');
+    var txtFile = txtFiles[0];
+
+    var byRelPath = {};
+    var byBaseName = {};
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i];
+      if (!f || f === txtFile) continue;
+      var type = String(f.type || '').toLowerCase();
+      var base = String(f.name || '').toLowerCase();
+      var isImg = /^image\/(png|jpe?g|webp|gif|avif)$/.test(type) || /\.(png|jpe?g|webp|gif|avif)$/.test(base);
+      if (!isImg) continue;
+      byBaseName[base] = f;
+      var rel = String(f.webkitRelativePath || f.name || '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+      if (rel) {
+        byRelPath[rel] = f;
+        var slashIdx = rel.indexOf('/');
+        if (slashIdx > 0) {
+          byRelPath[rel.slice(slashIdx + 1)] = f;
+        }
+      }
+    }
+
+    function findMatchingFile(rawRef) {
+      var norm = String(rawRef || '').trim().replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+      if (!norm) return null;
+      if (byRelPath[norm]) return byRelPath[norm];
+      var lastSlash = norm.lastIndexOf('/');
+      var base = lastSlash >= 0 ? norm.slice(lastSlash + 1) : norm;
+      return byBaseName[base] || null;
+    }
+
+    var rawText = await txtFile.text();
+    var lines = rawText.split(/\r?\n/);
+    var cache = {};
+    var replacedCount = 0;
+    var missingSet = {};
+    var missingNames = [];
+
+    async function resolveRef(rawRef, kind) {
+      if (!isLocalImageCandidate(rawRef)) return rawRef;
+      var matched = findMatchingFile(rawRef);
+      if (!matched) {
+        if (!isBundledAssetPath(rawRef) && !missingSet[rawRef]) {
+          missingSet[rawRef] = true;
+          missingNames.push(rawRef);
+        }
+        return rawRef;
+      }
+      var cacheKey = kind + '|' + (matched.webkitRelativePath || matched.name) + '|' + matched.size;
+      if (!cache[cacheKey]) {
+        cache[cacheKey] = await C.compressImageFile(matched, kind);
+      }
+      replacedCount++;
+      return cache[cacheKey];
+    }
+
+    var outLines = [];
+    for (var li = 0; li < lines.length; li++) {
+      var origLine = lines[li];
+      var trimmed = origLine.trim();
+      if (!trimmed || trimmed.charAt(0) === '#' || trimmed.charAt(0) === "'") {
+        outLines.push(origLine);
+        continue;
+      }
+      var eqIdx = origLine.indexOf('=');
+      if (eqIdx <= 0) {
+        outLines.push(origLine);
+        continue;
+      }
+      var keyRaw = origLine.slice(0, eqIdx);
+      var key = keyRaw.trim().toUpperCase();
+      var val = origLine.slice(eqIdx + 1).trim();
+
+      if (key === 'BATTLEMAP_URL' || key === 'MAP_URL' || key === 'BG_URL') {
+        var resolvedBg = await resolveRef(val, 'bg');
+        outLines.push(keyRaw + '=' + resolvedBg);
+      } else if (
+        key === 'PLAYERTOKEN' ||
+        key === 'MONSTERTOKEN' ||
+        key === 'TOKEN' ||
+        key === 'FLOORITEM' ||
+        key === 'SKYITEM' ||
+        key === 'SKYITEMS'
+      ) {
+        var kind = (key === 'PLAYERTOKEN' || key === 'MONSTERTOKEN' || key === 'TOKEN') ? 'token' : 'item';
+        var parts = origLine.slice(eqIdx + 1).split('|');
+        if (parts.length >= 2) {
+          var imgRef = parts[1].trim();
+          var resolvedImg = await resolveRef(imgRef, kind);
+          if (resolvedImg !== imgRef) {
+            parts[1] = ' ' + resolvedImg + (parts.length > 2 ? ' ' : '');
+          }
+          outLines.push(keyRaw + '=' + parts.join('|'));
+        } else {
+          outLines.push(origLine);
+        }
+      } else {
+        outLines.push(origLine);
+      }
+    }
+
+    return {
+      txtName: txtFile.name,
+      configText: outLines.join('\n'),
+      replacedCount: replacedCount,
+      missingNames: missingNames,
+    };
+  }
+
   global.VTT_MAPS = {
     colIndexToLetters: colIndexToLetters,
     gridToChessCoord: gridToChessCoord,
     chessCoordToGrid: chessCoordToGrid,
     parseMapConfigText: parseMapConfigText,
     serializeMapConfigText: serializeMapConfigText,
+    bundleTxtWithLocalFiles: bundleTxtWithLocalFiles,
     listStaticPremadeMaps: listStaticPremadeMaps,
     fetchStaticPremadeMapText: fetchStaticPremadeMapText,
     fetchRemoteMapText: fetchRemoteMapText,
