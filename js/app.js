@@ -34,6 +34,11 @@
     line: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="19" x2="19" y2="5"/></svg>',
     circle: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8"/></svg>',
     rect: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="5" width="16" height="14" rx="1.5"/></svg>',
+    copy: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    move: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>',
+    fog: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M3 19h18M6 22h12"/></svg>',
+    eye: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.8"/></svg>',
+    eyeOff: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.9 17.9A10 10 0 0 1 12 18c-6.5 0-10-6-10-6a18.5 18.5 0 0 1 5.1-5.1M9.9 4.2A9.8 9.8 0 0 1 12 4c6.5 0 10 6 10 6a18.4 18.4 0 0 1-2.2 3.2M14.1 14.1a3 3 0 0 1-4.2-4.2M3 3l18 18"/></svg>',
   };
 
   function getRoot() {
@@ -140,6 +145,73 @@
         if (onNotify) onNotify('Clipboard access denied — press Ctrl+V in the field.', true);
       }
     });
+  }
+
+  function condStripHtml(conditions) {
+    var list = C.normalizeConditions ? C.normalizeConditions(conditions) : [];
+    if (!list.length) return '';
+    return (
+      '<div class="cond-strip">' +
+      list.map(function (id) {
+        var def = C.getCondition(id);
+        if (!def) return '';
+        return '<span class="cond-mini" title="' + C.escapeHtml(def.label) + '"><img src="' + def.dataUrl + '" alt="' + C.escapeHtml(def.label) + '"><span>' + C.escapeHtml(def.label) + '</span></span>';
+      }).join('') +
+      '</div>'
+    );
+  }
+
+  function condPickerHtml(selectedIds) {
+    var activeSet = {};
+    var norm = C.normalizeConditions ? C.normalizeConditions(selectedIds) : [];
+    for (var i = 0; i < norm.length; i++) activeSet[norm[i]] = true;
+    return (
+      '<div class="cond-grid" data-cond-order="' + C.escapeHtml(norm.join(',')) + '">' +
+      (C.CONDITIONS || []).map(function (def) {
+        var isOn = Boolean(activeSet[def.id]);
+        return (
+          '<button type="button" class="cond-btn js-cond-btn' + (isOn ? ' active' : '') + '" data-cond="' + def.id + '" aria-pressed="' + (isOn ? 'true' : 'false') + '">' +
+          '  <img src="' + def.dataUrl + '" alt="">' +
+          '  <span>' + C.escapeHtml(def.label) + '</span>' +
+          '</button>'
+        );
+      }).join('') +
+      '</div>'
+    );
+  }
+
+  function bindCondPicker(containerEl, onChange) {
+    if (!containerEl) return;
+    var gridEl = containerEl.querySelector('.cond-grid');
+    containerEl.querySelectorAll('.js-cond-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-cond');
+        var nextActive = !btn.classList.contains('active');
+        btn.classList.toggle('active', nextActive);
+        btn.setAttribute('aria-pressed', nextActive ? 'true' : 'false');
+        if (gridEl) {
+          var current = readCondPicker(containerEl).filter(function (x) { return x !== id; });
+          if (nextActive && id) current.push(id);
+          gridEl.setAttribute('data-cond-order', current.join(','));
+        }
+        if (onChange) onChange(readCondPicker(containerEl));
+      });
+    });
+  }
+
+  function readCondPicker(containerEl) {
+    if (!containerEl) return [];
+    var gridEl = containerEl.querySelector('.cond-grid');
+    if (gridEl && gridEl.hasAttribute('data-cond-order')) {
+      var raw = gridEl.getAttribute('data-cond-order') || '';
+      var ordered = raw ? raw.split(',').filter(Boolean) : [];
+      return C.normalizeConditions ? C.normalizeConditions(ordered) : ordered;
+    }
+    var out = [];
+    containerEl.querySelectorAll('.js-cond-btn.active').forEach(function (btn) {
+      out.push(btn.getAttribute('data-cond'));
+    });
+    return C.normalizeConditions ? C.normalizeConditions(out) : out;
   }
 
   /* ===================== PLAYER ENTRY ===================== */
@@ -504,6 +576,16 @@
     var diceVisibility = 'public';
     var premadeMaps = [];
     var toastTimer = null;
+    var dmFogOpacityPct = 65;
+    if (isDm) {
+      try {
+        var savedFogOp = Number(localStorage.getItem('vtt_dm_fog_opacity'));
+        if (Number.isFinite(savedFogOp) && savedFogOp >= 0 && savedFogOp <= 100) {
+          dmFogOpacityPct = Math.round(savedFogOp);
+        }
+      } catch (e) {}
+    }
+    var currentToolMode = 'move';
 
     var onBeforeUnload = function (e) {
       e.preventDefault();
@@ -569,6 +651,18 @@
       '        <button id="tool-circle" type="button" class="btn sm ghost" title="Draw circle" aria-label="Draw circle">' + SVG.circle + '</button>' +
       '        <button id="tool-rect" type="button" class="btn sm ghost" title="Draw rectangle" aria-label="Draw rectangle">' + SVG.rect + '</button>' +
       '        <button id="tool-clear-shapes" type="button" class="btn sm ghost" title="' + (isDm ? 'Clear all drawings on map' : 'Clear your drawings') + '">Clear</button>' +
+      (isDm
+        ? '        <span class="tool-sep"></span>' +
+          '        <div class="fog-tool-group">' +
+          '          <button id="tool-fog" type="button" class="btn sm ghost" title="Toggle Fog mode (Click to toggle, drag to draw)">' + SVG.fog + '<span>Fog</span></button>' +
+          '          <div class="fog-opacity-wrap" title="DM preview opacity for active fog (players always see 100%)">' +
+          '            <input id="fog-opacity-slider" class="fog-opacity-slider" type="range" min="0" max="100" step="5" value="' + dmFogOpacityPct + '" aria-label="DM fog opacity">' +
+          '            <span id="fog-opacity-val" class="fog-opacity-val font-mono">' + dmFogOpacityPct + '%</span>' +
+          '          </div>' +
+          '          <button id="fog-hide-all" type="button" class="btn sm ghost" title="Activate all fog items">Hide All</button>' +
+          '          <button id="fog-reveal-all" type="button" class="btn sm ghost" title="Reveal all fog items">Reveal All</button>' +
+          '        </div>'
+        : '') +
       '        <span class="tool-sep"></span>' +
       '        <button id="zoom-out" type="button" class="btn sm ghost" aria-label="Zoom out">-</button>' +
       '        <span id="zoom-readout" class="zoom-readout font-mono">100%</span>' +
@@ -635,7 +729,7 @@
     }
 
     function exportTxtFile() {
-      var txt = M.serializeMapConfigText(state.room, state.tokens, state.items || []);
+      var txt = M.serializeMapConfigText(state.room, state.tokens, state.items || [], state.fogItems || []);
       var blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
       var url = URL.createObjectURL(blob);
       var slug = (state.room.name || 'battlemap').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'battlemap';
@@ -662,6 +756,8 @@
       room: state.room,
       tokens: state.tokens,
       items: state.items || [],
+      fogItems: state.fogItems || [],
+      dmFogOpacity: dmFogOpacityPct / 100,
       players: state.players,
       shapes: state.shapes || [],
       localColor: getLocalColor(),
@@ -681,6 +777,40 @@
         board.update({ tokens: state.tokens });
         sendMsg({ type: 'token:move', tokenId: tid, gridX: gx, gridY: gy });
       },
+      onMoveItem: isDm
+        ? function (iid, gx, gy) {
+            state.items = (state.items || []).map(function (it) {
+              return it.id === iid ? Object.assign({}, it, { gridX: gx, gridY: gy }) : it;
+            });
+            if (!muted) S.playTokenMove();
+            board.update({ items: state.items });
+            sendMsg({ type: 'item:update', itemId: iid, patch: { gridX: gx, gridY: gy } });
+          }
+        : null,
+      onToggleFog: isDm
+        ? function (fogId) {
+            var target = (state.fogItems || []).find(function (f) { return f.id === fogId; });
+            if (!target) return;
+            var nextActive = !target.active;
+            sendMsg({ type: 'fog:toggle', fogId: fogId, active: nextActive });
+            showToast('Fog "' + target.name + '" ' + (nextActive ? 'hidden from players.' : 'revealed.'));
+          }
+        : null,
+      onCreateFogRect: isDm
+        ? function (rect, clientX, clientY) {
+            openFogCreateModal(rect, clientX, clientY);
+          }
+        : null,
+      onAppendFogRect: isDm
+        ? function (fogId, rect) {
+            var target = (state.fogItems || []).find(function (f) { return f.id === fogId; });
+            if (!target) return;
+            var nextRects = (target.rects || []).concat([rect]);
+            sendMsg({ type: 'fog:update', fogId: fogId, patch: { rects: nextRects } });
+            board.update({ selectedFogId: null });
+            showToast('Added ' + M.formatFogRect(rect) + ' to "' + target.name + '".');
+          }
+        : null,
       onPingMap: function (col, row) {
         sendMsg({ type: 'map:ping', col: col, row: row });
       },
@@ -697,6 +827,15 @@
       onDropImageUrls: isDm ? enqueueDroppedImageUrls : null,
       onDmContextMenu: isDm ? openDmContextMenu : null,
     });
+
+    function syncFogToolbar() {
+      if (!isDm) return;
+      var hasFog = (state.fogItems || []).length > 0;
+      var hideBtn = document.getElementById('fog-hide-all');
+      var revBtn = document.getElementById('fog-reveal-all');
+      if (hideBtn) hideBtn.disabled = !hasFog;
+      if (revBtn) revBtn.disabled = !hasFog;
+    }
 
     function syncHeader() {
       var active = getActiveToken();
@@ -723,6 +862,55 @@
       if (rosterOpen) renderRoster();
     }
 
+    function openConditionsModal(tok, anchorX, anchorY) {
+      if (!tok) return;
+      var canEdit = isDm || tok.ownerPlayerId === auth.playerId;
+      if (!canEdit) return;
+      var ctxRoot = document.getElementById('ctx-root');
+      var curConds = C.normalizeConditions(tok.conditions);
+      function renderCondModal() {
+        var menuW = 330;
+        var estH = 390;
+        var left = Math.max(12, Math.min(anchorX != null ? anchorX : (window.innerWidth / 2 - menuW / 2), window.innerWidth - menuW - 12));
+        var top = Math.max(12, Math.min(anchorY != null ? anchorY : (window.innerHeight - estH - 80), window.innerHeight - estH - 12));
+        ctxRoot.innerHTML =
+          '<div id="cm-bg" class="ctx-backdrop">' +
+          '  <div class="ctx-menu" style="left:' + left + 'px;top:' + top + 'px;width:' + Math.min(menuW, window.innerWidth - 24) + 'px">' +
+          '    <div class="ctx-head">' +
+          '      <div><div style="font-size:12px;font-weight:700;color:var(--color-accent)">Conditions: ' + C.escapeHtml(tok.name) + '</div>' +
+          '      <div class="muted-note font-mono">' + curConds.length + ' active · click to toggle</div></div>' +
+          '      <button id="cm-close" type="button" class="btn ghost icon" style="padding:4px">' + SVG.x + '</button>' +
+          '    </div>' +
+          '    <div class="ctx-body" id="cm-body">' +
+                 condPickerHtml(curConds) +
+          '      <div class="row-between" style="padding-top:4px">' +
+          '        <button id="cm-clear" type="button" class="btn sm surface"' + (curConds.length ? '' : ' disabled') + '>Clear All</button>' +
+          '        <button id="cm-done" type="button" class="btn sm primary">Done</button>' +
+          '      </div>' +
+          '    </div>' +
+          '  </div>' +
+          '</div>';
+        var closeCm = function () { ctxRoot.innerHTML = ''; };
+        document.getElementById('cm-bg').addEventListener('click', function (ev) { if (ev.target.id === 'cm-bg') closeCm(); });
+        document.getElementById('cm-close').addEventListener('click', closeCm);
+        document.getElementById('cm-done').addEventListener('click', closeCm);
+        document.getElementById('cm-clear').addEventListener('click', function () {
+          curConds = [];
+          sendMsg({ type: 'token:setConditions', tokenId: tok.id, conditions: [] });
+          renderCondModal();
+        });
+        bindCondPicker(document.getElementById('cm-body'), function (next) {
+          curConds = next;
+          sendMsg({ type: 'token:setConditions', tokenId: tok.id, conditions: next });
+          var countNote = ctxRoot.querySelector('.ctx-head .muted-note');
+          if (countNote) countNote.textContent = next.length + ' active · click to toggle';
+          var clrBtn = document.getElementById('cm-clear');
+          if (clrBtn) clrBtn.disabled = next.length === 0;
+        });
+      }
+      renderCondModal();
+    }
+
     function syncSelectedCard() {
       var card = document.getElementById('selected-card');
       var sel = getSelectedToken();
@@ -730,14 +918,27 @@
       var owner = sel.ownerPlayerId ? state.players.find(function (p) { return p.id === sel.ownerPlayerId; }) : null;
       var dm = state.players.find(function (p) { return p.role === 'dm'; });
       var tokColor = (owner && owner.color) || (dm && dm.color) || sel.ringColor || '#f59e0b';
+      var canEditConds = isDm || sel.ownerPlayerId === auth.playerId;
+      var activeConds = C.normalizeConditions(sel.conditions);
       card.innerHTML =
-        '<img src="' + C.escapeHtml(C.resolveAssetUrl(sel.imageUrl)) + '" alt="" style="border-color:' + C.escapeHtml(tokColor) + '">' +
-        '<div style="min-width:0">' +
+        '<img src="' + C.escapeHtml(C.resolveAssetUrl(sel.imageUrl)) + '" alt="" style="border-color:' + C.escapeHtml(tokColor) +
+        (activeConds.indexOf('dead') !== -1 ? ';filter:grayscale(100%)' : '') +
+        (activeConds.indexOf('invisible') !== -1 ? ';opacity:0.5' : '') + '">' +
+        '<div style="min-width:0;flex:1">' +
         '  <div class="selected-title">' + C.escapeHtml(sel.name) + '</div>' +
-        '  <div class="selected-sub font-mono">Cell ' + M.gridToChessCoord(sel.gridX, sel.gridY) + (sel.number !== null && sel.number !== undefined && sel.number !== '' ? ' · #' + C.escapeHtml(sel.number) : '') + (owner ? ' · ' + C.escapeHtml(owner.name) : ' · DM') + '</div>' +
+        '  <div class="selected-sub font-mono">Cell ' + M.gridToChessCoord(sel.gridX, sel.gridY) + (owner ? ' · ' + C.escapeHtml(owner.name) : ' · DM') + '</div>' +
+           condStripHtml(activeConds) +
         '</div>' +
+        (canEditConds ? '<button id="sel-cond-btn" type="button" class="btn sm surface">Conditions' + (activeConds.length ? ' (' + activeConds.length + ')' : '') + '</button>' : '') +
         (isDm ? '<button id="sel-edit-btn" type="button" class="btn sm">Edit</button>' : '');
       card.classList.remove('hidden');
+      var cb = document.getElementById('sel-cond-btn');
+      if (cb) {
+        cb.addEventListener('click', function () {
+          var rect = cb.getBoundingClientRect();
+          openConditionsModal(sel, rect.left, Math.max(12, rect.top - 390));
+        });
+      }
       var eb = document.getElementById('sel-edit-btn');
       if (eb) {
         eb.addEventListener('click', function () {
@@ -920,13 +1121,13 @@
             '  </div>' +
             '  <div><label class="field-label muted">Assigned Player</label><select id="et-owner" class="select sm">' + ownerOpts(sel.ownerPlayerId) + '</select></div>' +
             '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label><span class="row">' + pasteLinkBtnHtml('et-url-paste') + uploadLinkHtml('et-url-upload', 'Upload') + '</span></div><input id="et-url" class="input sm mono" required value="' + C.escapeHtml(sel.imageUrl) + '"></div>' +
-            '  <div class="grid-3">' +
+            '  <div class="grid-2">' +
             '    <div><label class="field-label muted">Cell</label><input id="et-coord" class="input sm mono upper" value="' + M.gridToChessCoord(sel.gridX, sel.gridY) + '"></div>' +
-            '    <div><label class="field-label muted">Number (opt)</label><input id="et-num" class="input sm mono" type="number" step="any" placeholder="—" value="' + (sel.number !== null && sel.number !== undefined ? C.escapeHtml(sel.number) : '') + '"></div>' +
             '    <div><label class="field-label muted">Size</label><select id="et-size" class="select sm mono">' +
                  [1, 2, 3, 4].map(function (n) { return '<option value="' + n + '"' + (sel.sizeCells === n ? ' selected' : '') + '>' + n + '×' + n + '</option>'; }).join('') +
             '    </select></div>' +
             '  </div>' +
+            '  <div id="et-cond-wrap"><label class="field-label muted">Conditions</label>' + condPickerHtml(sel.conditions) + '</div>' +
             '  <div class="row-between"><input id="et-color" type="color" value="' + C.escapeHtml(sel.ringColor) + '" style="width:42px;height:28px;border:none;background:none;cursor:pointer">' +
             '  <button type="submit" class="btn primary sm">Apply Changes</button></div>' +
             '</form>';
@@ -947,11 +1148,11 @@
           '  </div>' +
           '  <div><label class="field-label muted">Assign Owner</label><select id="nt-owner" class="select sm">' + ownerOpts('') + '</select></div>' +
           '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label><span class="row">' + pasteLinkBtnHtml('nt-url-paste') + uploadLinkHtml('nt-url-upload', 'Upload') + '</span></div><input id="nt-url" class="input sm mono" required placeholder="https://example.com/token.png or Upload"></div>' +
-          '  <div class="grid-3">' +
+          '  <div class="grid-2">' +
           '    <div><label class="field-label muted">Location</label><input id="nt-coord" class="input sm mono upper" required value="A1"></div>' +
-          '    <div><label class="field-label muted">Number (opt)</label><input id="nt-num" class="input sm mono" type="number" step="any" placeholder="—"></div>' +
           '    <div><label class="field-label muted">Size</label><select id="nt-size" class="select sm mono"><option value="1">1×1</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option></select></div>' +
           '  </div>' +
+          '  <div id="nt-cond-wrap"><label class="field-label muted">Conditions (optional)</label>' + condPickerHtml([]) + '</div>' +
           '  <div class="row-between">' +
           '    <input id="nt-color" type="color" value="#f59e0b" style="width:42px;height:28px;border:none;background:none;cursor:pointer">' +
           '    <div class="row"><div id="nt-drag" draggable="true" class="btn sm" style="cursor:grab">Drag to Map</div><button type="submit" class="btn primary sm">Place Token</button></div>' +
@@ -1040,7 +1241,7 @@
           '  </form>' +
           '</div>';
       } else {
-        var currentTxt = M.serializeMapConfigText(state.room, state.tokens, state.items || []);
+        var currentTxt = M.serializeMapConfigText(state.room, state.tokens, state.items || [], state.fogItems || []);
         bodyHtml =
           '<div class="stack-sm"><strong style="font-size:13px;color:var(--color-accent)">Export Current Setup</strong>' +
           '  <div class="row"><button id="tf-dl" type="button" class="btn primary sm">' + SVG.download + '<span>Download .txt</span></button>' +
@@ -1099,6 +1300,8 @@
         if (editForm && sel) {
           bindPasteLinkButton('et-url-paste', 'et-url', showToast);
           bindImageUploadInput('et-url-upload', 'et-url', 'token', showToast);
+          var etCondWrap = document.getElementById('et-cond-wrap');
+          bindCondPicker(etCondWrap, null);
           document.getElementById('dm-del-tok').addEventListener('click', function () {
             sendMsg({ type: 'token:delete', tokenId: sel.id });
           });
@@ -1118,11 +1321,13 @@
                 sizeCells: sz,
                 gridX: pos.gridX,
                 gridY: pos.gridY,
-                number: document.getElementById('et-num').value.trim() === '' ? null : Number(document.getElementById('et-num').value),
+                conditions: readCondPicker(etCondWrap),
               },
             });
           });
         }
+        var ntCondWrap = document.getElementById('nt-cond-wrap');
+        bindCondPicker(ntCondWrap, null);
         drawer.querySelectorAll('.js-preset-tok').forEach(function (btn) {
           var p = C.TOKEN_PRESETS[Number(btn.getAttribute('data-idx'))];
           btn.addEventListener('click', function () {
@@ -1130,7 +1335,7 @@
             document.getElementById('nt-color').value = p.defaultColor;
           });
           btn.addEventListener('dragstart', function (e) {
-            var payload = { name: p.label, imageUrl: p.url, sizeCells: 1, ownerPlayerId: null, ringColor: p.defaultColor, number: null, notes: '' };
+            var payload = { name: p.label, imageUrl: p.url, sizeCells: 1, ownerPlayerId: null, ringColor: p.defaultColor, conditions: [], notes: '' };
             board.setActiveDragToken(payload);
             try { e.dataTransfer.setData('application/x-vtt-token', JSON.stringify(payload)); } catch (err) {}
           });
@@ -1145,7 +1350,6 @@
               showToast('Enter a Token Image URL before dragging to the map.', true);
               return;
             }
-            var rawNum = document.getElementById('nt-num').value.trim();
             var payload = {
               name: document.getElementById('nt-name').value.trim() || 'Token',
               tokenType: document.getElementById('nt-type').value === 'monster' ? 'monster' : 'player',
@@ -1153,7 +1357,7 @@
               sizeCells: Math.max(1, Math.min(4, Number(document.getElementById('nt-size').value) || 1)),
               ownerPlayerId: document.getElementById('nt-owner').value || null,
               ringColor: document.getElementById('nt-color').value,
-              number: rawNum === '' ? null : Number(rawNum),
+              conditions: readCondPicker(ntCondWrap),
               notes: '',
             };
             board.setActiveDragToken(payload);
@@ -1164,7 +1368,6 @@
         document.getElementById('dm-new-tok').addEventListener('submit', function (e) {
           e.preventDefault();
           var sz = Number(document.getElementById('nt-size').value) || 1;
-          var rawNum = document.getElementById('nt-num').value.trim();
           var pos = M.chessCoordToGrid(document.getElementById('nt-coord').value, Math.max(1, state.room.gridCols - sz + 1), Math.max(1, state.room.gridRows - sz + 1));
           sendMsg({
             type: 'token:create',
@@ -1175,7 +1378,7 @@
               gridX: pos.gridX, gridY: pos.gridY, sizeCells: sz,
               ownerPlayerId: document.getElementById('nt-owner').value || null,
               ringColor: document.getElementById('nt-color').value,
-              number: rawNum === '' ? null : Number(rawNum),
+              conditions: readCondPicker(ntCondWrap),
               notes: '',
             },
           });
@@ -1326,11 +1529,135 @@
       }
     }
 
+    function findClosestClearSquare(startX, startY, widthCells, heightCells, mode, itemLayer) {
+      var cols = Math.max(1, Number(state.room.gridCols) || 1);
+      var rows = Math.max(1, Number(state.room.gridRows) || 1);
+      var w = Math.max(1, Math.min(cols, Number(widthCells) || 1));
+      var h = Math.max(1, Math.min(rows, Number(heightCells) || 1));
+      var maxX = Math.max(0, cols - w);
+      var maxY = Math.max(0, rows - h);
+      var sx = Math.max(0, Math.min(maxX, Math.round(Number(startX) || 0)));
+      var sy = Math.max(0, Math.min(maxY, Math.round(Number(startY) || 0)));
+      var tokensList = state.tokens || [];
+      var itemsList = state.items || [];
+
+      function overlaps(ax, ay, aw, ah, bx, by, bw, bh) {
+        return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+      }
+
+      function isClear(cx, cy, checkTokens, layerFilter) {
+        if (checkTokens) {
+          for (var ti = 0; ti < tokensList.length; ti++) {
+            var t = tokensList[ti];
+            var ts = Math.max(1, Number(t.sizeCells) || 1);
+            if (overlaps(cx, cy, w, h, t.gridX, t.gridY, ts, ts)) return false;
+          }
+        }
+        if (layerFilter) {
+          for (var ii = 0; ii < itemsList.length; ii++) {
+            var it = itemsList[ii];
+            if ((it.layer || 'floor') !== layerFilter) continue;
+            var iw = Math.max(1, Number(it.widthCells) || 1);
+            var ih = Math.max(1, Number(it.heightCells) || 1);
+            if (overlaps(cx, cy, w, h, it.gridX, it.gridY, iw, ih)) return false;
+          }
+        }
+        return true;
+      }
+
+      function isBetter(cand, best) {
+        if (!best) return true;
+        if (cand.distSq !== best.distSq) return cand.distSq < best.distSq;
+        if (cand.leftPenalty !== best.leftPenalty) return cand.leftPenalty < best.leftPenalty;
+        if (cand.upPenalty !== best.upPenalty) return cand.upPenalty < best.upPenalty;
+        if (cand.dyAbs !== best.dyAbs) return cand.dyAbs < best.dyAbs;
+        if (cand.y !== best.y) return cand.y < best.y;
+        return cand.x < best.x;
+      }
+
+      function searchBest(checkTokens, layerFilter) {
+        var best = null;
+        for (var cy = 0; cy <= maxY; cy++) {
+          for (var cx = 0; cx <= maxX; cx++) {
+            if (cx === sx && cy === sy) continue;
+            if (!isClear(cx, cy, checkTokens, layerFilter)) continue;
+            var dx = cx - sx;
+            var dy = cy - sy;
+            var cand = {
+              x: cx,
+              y: cy,
+              distSq: dx * dx + dy * dy,
+              leftPenalty: cx < sx ? 1 : 0,
+              upPenalty: cy < sy ? 1 : 0,
+              dyAbs: Math.abs(dy),
+            };
+            if (isBetter(cand, best)) best = cand;
+          }
+        }
+        return best ? { gridX: best.x, gridY: best.y } : null;
+      }
+
+      if (mode === 'item') {
+        var targetLayer = itemLayer === 'sky' ? 'sky' : 'floor';
+        return searchBest(true, targetLayer) || searchBest(false, targetLayer) || { gridX: sx, gridY: sy };
+      }
+      return searchBest(true, null) || { gridX: sx, gridY: sy };
+    }
+
+    function openFogCreateModal(rect, clientX, clientY) {
+      var ctxRoot = document.getElementById('ctx-root');
+      var menuW = 320;
+      var left = Math.max(12, Math.min(clientX, window.innerWidth - menuW - 12));
+      var top = Math.max(12, Math.min(clientY, window.innerHeight - 250));
+      var rectStr = M.formatFogRect(rect);
+      var defName = 'Fog Area ' + ((state.fogItems || []).length + 1);
+      ctxRoot.innerHTML =
+        '<div id="fog-new-bg" class="ctx-backdrop">' +
+        '  <div class="ctx-menu" style="left:' + left + 'px;top:' + top + 'px;width:' + menuW + 'px">' +
+        '    <div class="ctx-head">' +
+        '      <div><div style="font-size:12px;font-weight:700;color:var(--color-accent)">New Fog of War Area</div>' +
+        '      <div class="muted-note font-mono">Bounds ' + C.escapeHtml(rectStr) + '</div></div>' +
+        '      <button id="fog-new-close" type="button" class="btn ghost icon" style="padding:4px">' + SVG.x + '</button>' +
+        '    </div>' +
+        '    <div class="ctx-body">' +
+        '      <form id="fog-new-form" class="stack-sm">' +
+        '        <div><label class="field-label muted">Fog Item Name</label><input id="fog-new-name" class="input sm" maxlength="48" required value="' + C.escapeHtml(defName) + '"></div>' +
+        '        <label class="row muted-note" style="cursor:pointer"><input id="fog-new-active" type="checkbox" checked> Start active (hidden from players)</label>' +
+        '        <div class="row-between">' +
+        '          <button type="button" id="fog-new-cancel" class="btn sm surface">Cancel</button>' +
+        '          <button type="submit" class="btn sm primary">Create Fog Area</button>' +
+        '        </div>' +
+        '      </form>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+      function closeFogModal() { ctxRoot.innerHTML = ''; }
+      document.getElementById('fog-new-bg').addEventListener('click', function (e) { if (e.target.id === 'fog-new-bg') closeFogModal(); });
+      document.getElementById('fog-new-close').addEventListener('click', closeFogModal);
+      document.getElementById('fog-new-cancel').addEventListener('click', closeFogModal);
+      var nameInp = document.getElementById('fog-new-name');
+      if (nameInp) { nameInp.focus(); nameInp.select(); }
+      document.getElementById('fog-new-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var nm = nameInp.value.trim() || defName;
+        var act = document.getElementById('fog-new-active').checked;
+        sendMsg({
+          type: 'fog:create',
+          fogItem: { name: nm, active: act, rects: [rect] },
+        });
+        showToast('Created fog "' + nm + '" (' + rectStr + ').');
+        closeFogModal();
+      });
+    }
+
     function openDmContextMenu(ctx) {
       var ctxRoot = document.getElementById('ctx-root');
       var view = ctx.initialView || 'menu';
       var assignTokenId = (ctx.token && ctx.token.id) || (state.tokens[0] && state.tokens[0].id) || '';
       var editingItemId = (ctx.item && ctx.item.id) || '';
+      var hitFogs = Array.isArray(ctx.fogItems) ? ctx.fogItems : [];
+      var editingFogId = (hitFogs[0] && hitFogs[0].id) || '';
+      var fogMode = Boolean(ctx.fogMode);
       var coord = M.gridToChessCoord(ctx.gridX, ctx.gridY);
 
       function getEditingItem() {
@@ -1338,39 +1665,143 @@
         return (state.items || []).find(function (it) { return it.id === editingItemId; }) || ctx.item || null;
       }
 
+      function getEditingFog() {
+        if (!editingFogId) return null;
+        return (state.fogItems || []).find(function (f) { return f.id === editingFogId; }) || hitFogs[0] || null;
+      }
+
       function close() {
         ctxRoot.innerHTML = '';
-        board.update({ selectedItemId: null });
+        board.update({ selectedItemId: null, selectedFogId: null });
       }
 
       function draw() {
-        var menuW = view === 'menu' ? 300 : 370;
-        var estH = view === 'menu' ? 370 : 500;
+        var menuW = view === 'menu' ? 310 : 380;
+        var estH = view === 'menu' ? 420 : 520;
         var left = Math.max(12, Math.min(ctx.clientX, window.innerWidth - menuW - 12));
         var top = Math.max(12, Math.min(ctx.clientY, window.innerHeight - estH - 12));
         var editIt = view === 'itemEdit' ? getEditingItem() : null;
-        var title = view === 'menu' ? (ctx.token ? ctx.token.name : (ctx.item ? ctx.item.name : 'Square ' + coord))
+        var editFog = view === 'fogEdit' ? getEditingFog() : null;
+        var hasTarget = Boolean(ctx.token || ctx.item);
+        var title = view === 'menu'
+          ? (fogMode && editFog ? editFog.name : (ctx.token ? ctx.token.name : (ctx.item ? ctx.item.name : 'Square ' + coord)))
           : view === 'itemEdit' ? ('Item Edit' + (editIt ? ': ' + editIt.name : ''))
+          : view === 'fogEdit' ? ('Edit Fog' + (editFog ? ': ' + editFog.name : ''))
+          : view === 'fogPickAdd' ? 'Add Rectangle to Fog Item'
           : view === 'itemImport' ? 'Add Map Item at ' + coord
           : view === 'import' ? 'Import Token at ' + coord
+          : view === 'conditions' ? ('Conditions' + (ctx.token ? ': ' + ctx.token.name : ''))
           : 'Assign Token Control';
 
         if (view === 'itemEdit' && editIt) {
-          board.update({ selectedItemId: editIt.id });
+          board.update({ selectedItemId: editIt.id, selectedFogId: null });
+        } else if (view === 'fogEdit' && editFog) {
+          board.update({ selectedItemId: null, selectedFogId: editFog.id });
         } else {
-          board.update({ selectedItemId: null });
+          board.update({ selectedItemId: null, selectedFogId: null });
         }
 
         var body = '';
         if (view === 'menu') {
+          var fogToggleButtons = hitFogs.map(function (fi) {
+            var liveFi = (state.fogItems || []).find(function (x) { return x.id === fi.id; }) || fi;
+            var statusLbl = liveFi.active ? 'Reveal (currently Hidden)' : 'Hide (currently Open)';
+            return (
+              '<button type="button" class="ctx-action js-fog-quick-toggle" data-fog-id="' + C.escapeHtml(liveFi.id) + '">' +
+              (liveFi.active ? SVG.eye : SVG.eyeOff) +
+              '<div><div style="font-size:12px;font-weight:700">Toggle Fog: ' + C.escapeHtml(liveFi.name) + '</div>' +
+              '<div class="muted-note">' + statusLbl + '</div></div></button>'
+            );
+          }).join('');
+
+          if (fogMode) {
+            var primaryFog = editFog;
+            var allFogs = state.fogItems || [];
+            var otherFogs = primaryFog ? allFogs.filter(function (f) { return f.id !== primaryFog.id; }) : allFogs;
+            var addToExistingBtn = '';
+            if (!primaryFog && allFogs.length === 1) {
+              addToExistingBtn =
+                '<button type="button" class="ctx-action js-fog-pick-add" data-fog-id="' + C.escapeHtml(allFogs[0].id) + '">' + SVG.rect +
+                '<div><div style="font-size:12px;font-weight:700">Add Rectangle to ' + C.escapeHtml(allFogs[0].name) + '</div>' +
+                '<div class="muted-note">Draw another area on the map</div></div></button>';
+            } else if ((!primaryFog && allFogs.length > 1) || (primaryFog && otherFogs.length > 0)) {
+              addToExistingBtn =
+                '<button type="button" class="ctx-action js-cv" data-v="fogPickAdd">' + SVG.rect +
+                '<div><div style="font-size:12px;font-weight:700">' + (primaryFog ? 'Add Rectangle to Another Fog Item' : 'Add Rectangle to Existing Fog Item') + '</div>' +
+                '<div class="muted-note">Choose a fog item and draw on the map</div></div></button>';
+            }
+            body =
+              fogToggleButtons +
+              (primaryFog
+                ? '<button type="button" id="ctx-fog-add-rect" class="ctx-action">' + SVG.rect + '<div><div style="font-size:12px;font-weight:700">Add Rectangle to ' + C.escapeHtml(primaryFog.name) + '</div><div class="muted-note">Draw another area on the map</div></div></button>' +
+                  addToExistingBtn +
+                  '<button type="button" class="ctx-action js-cv" data-v="fogEdit">' + SVG.sliders + '<div><div style="font-size:12px;font-weight:700">Edit Fog Item</div><div class="muted-note">' + (primaryFog.rects || []).length + ' rect(s) · ' + C.escapeHtml(M.formatFogRects(primaryFog.rects)) + '</div></div></button>' +
+                  '<button type="button" id="ctx-fog-del" class="ctx-action danger">' + SVG.trash + '<span style="font-size:12px;font-weight:700">Delete ' + C.escapeHtml(primaryFog.name) + '</span></button>'
+                : '<button type="button" id="ctx-fog-new-cell" class="ctx-action">' + SVG.fog + '<div><div style="font-size:12px;font-weight:700">New Fog Item at ' + coord + '</div><div class="muted-note">Or drag in Fog Mode to cover a room</div></div></button>' +
+                  addToExistingBtn);
+          } else {
+            body =
+              fogToggleButtons +
+              (ctx.token
+                ? '<button type="button" class="ctx-action js-cv" data-v="conditions">' + SVG.shield + '<div><div style="font-size:12px;font-weight:700">Conditions (' + C.normalizeConditions(ctx.token.conditions).length + ')</div><div class="muted-note">Toggle status icons on ' + C.escapeHtml(ctx.token.name) + '</div></div></button>' +
+                  '<button type="button" id="ctx-clone-tok" class="ctx-action">' + SVG.copy + '<div><div style="font-size:12px;font-weight:700">Clone ' + C.escapeHtml(ctx.token.name) + '</div><div class="muted-note">Place copy on closest clear square</div></div></button>'
+                : '') +
+              (ctx.item
+                ? '<button type="button" id="ctx-move-item" class="ctx-action">' + SVG.move + '<div><div style="font-size:12px;font-weight:700">Move ' + C.escapeHtml(ctx.item.name) + '</div><div class="muted-note">Click a new square on the map to place</div></div></button>' +
+                  '<button type="button" id="ctx-clone-item" class="ctx-action">' + SVG.copy + '<div><div style="font-size:12px;font-weight:700">Clone ' + C.escapeHtml(ctx.item.name) + '</div><div class="muted-note">Place copy on closest clear square</div></div></button>' +
+                  '<button type="button" class="ctx-action js-cv" data-v="itemEdit">' + SVG.sliders + '<div><div style="font-size:12px;font-weight:700">Item Edit</div><div class="muted-note">' + C.escapeHtml(ctx.item.name) + ' · ' + (ctx.item.layer === 'sky' ? 'SKY' : 'FLOOR') + ' · ' + (ctx.item.widthCells || 1) + '×' + (ctx.item.heightCells || 1) + '</div></div></button>'
+                : '') +
+              (!hasTarget
+                ? '<button type="button" class="ctx-action js-cv" data-v="import">' + SVG.plus + '<div><div style="font-size:12px;font-weight:700">Import Token at ' + coord + '</div><div class="muted-note">Scaled to map DPI (' + state.room.cellSize + ' px/sq)</div></div></button>' +
+                  '<button type="button" class="ctx-action js-cv" data-v="itemImport">' + SVG.plus + '<div><div style="font-size:12px;font-weight:700">Add Map Item at ' + coord + '</div><div class="muted-note">Floor (behind) or Sky (over tokens)</div></div></button>'
+                : '') +
+              '<button type="button" class="ctx-action js-cv" data-v="assign">' + SVG.users + '<div><div style="font-size:12px;font-weight:700">Assign Token Control to Player</div><div class="muted-note">' + (ctx.token ? 'Target: ' + C.escapeHtml(ctx.token.name) : state.tokens.length + ' tokens on board') + '</div></div></button>' +
+              (ctx.token ? '<button type="button" id="ctx-del" class="ctx-action danger">' + SVG.trash + '<span style="font-size:12px;font-weight:700">Remove ' + C.escapeHtml(ctx.token.name) + '</span></button>' : '');
+          }
+        } else if (view === 'fogPickAdd') {
+          var pickList = state.fogItems || [];
+          body = pickList.length
+            ? '<div class="stack-sm">' +
+                '<div class="muted-note">Select a FOGITEM, then drag on the map to add another rectangle to it.</div>' +
+                pickList.map(function (fi) {
+                  var rList = fi.rects || [];
+                  return (
+                    '<button type="button" class="ctx-action js-fog-pick-add" data-fog-id="' + C.escapeHtml(fi.id) + '">' +
+                    SVG.rect +
+                    '<div><div style="font-size:12px;font-weight:700">' + C.escapeHtml(fi.name) + '</div>' +
+                    '<div class="muted-note">' + (fi.active ? 'Hidden' : 'Open') + ' · ' + rList.length + ' rect(s) · ' + C.escapeHtml(M.formatFogRects(rList)) + '</div></div></button>'
+                  );
+                }).join('') +
+              '</div>'
+            : '<div class="muted-note">No fog items exist on this map yet.</div>';
+        } else if (view === 'fogEdit' && editFog) {
+          var fRects = editFog.rects || [];
           body =
-            (ctx.item
-              ? '<button type="button" class="ctx-action js-cv" data-v="itemEdit">' + SVG.sliders + '<div><div style="font-size:12px;font-weight:700">Item Edit</div><div class="muted-note">' + C.escapeHtml(ctx.item.name) + ' · ' + (ctx.item.layer === 'sky' ? 'SKY' : 'FLOOR') + ' · ' + (ctx.item.widthCells || 1) + '×' + (ctx.item.heightCells || 1) + '</div></div></button>'
-              : '') +
-            '<button type="button" class="ctx-action js-cv" data-v="import">' + SVG.plus + '<div><div style="font-size:12px;font-weight:700">Import Token at ' + coord + '</div><div class="muted-note">Scaled to map DPI (' + state.room.cellSize + ' px/sq)</div></div></button>' +
-            '<button type="button" class="ctx-action js-cv" data-v="itemImport">' + SVG.plus + '<div><div style="font-size:12px;font-weight:700">Add Map Item at ' + coord + '</div><div class="muted-note">Floor (behind) or Sky (over tokens)</div></div></button>' +
-            '<button type="button" class="ctx-action js-cv" data-v="assign">' + SVG.users + '<div><div style="font-size:12px;font-weight:700">Assign Token Control to Player</div><div class="muted-note">' + (ctx.token ? 'Target: ' + C.escapeHtml(ctx.token.name) : state.tokens.length + ' tokens on board') + '</div></div></button>' +
-            (ctx.token ? '<button type="button" id="ctx-del" class="ctx-action danger">' + SVG.trash + '<span style="font-size:12px;font-weight:700">Remove ' + C.escapeHtml(ctx.token.name) + '</span></button>' : '');
+            '<form id="ctx-fog-edit-form" class="stack-sm">' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted">Fog Name</label><input id="fe-name" class="input sm" maxlength="48" required value="' + C.escapeHtml(editFog.name) + '"></div>' +
+            '    <div><label class="field-label muted">Status</label><select id="fe-active" class="select sm"><option value="1"' + (editFog.active ? ' selected' : '') + '>Active (Hidden)</option><option value="0"' + (!editFog.active ? ' selected' : '') + '>Inactive (Revealed)</option></select></div>' +
+            '  </div>' +
+            '  <div>' +
+            '    <div class="row-between"><label class="field-label muted">Rectangles (' + fRects.length + ')</label><button type="button" id="fe-draw-more" class="link-accent" style="font-size:11px">+ Draw on map</button></div>' +
+            '    <div class="fog-rect-list">' +
+                  fRects.map(function (r, idx) {
+                    return '<div class="fog-rect-row"><span class="font-mono">' + C.escapeHtml(M.formatFogRect(r)) + '</span>' +
+                      (fRects.length > 1 ? '<button type="button" class="btn ghost icon js-fe-rm-rect" data-idx="' + idx + '" title="Remove rectangle" style="padding:2px">' + SVG.trash + '</button>' : '<span class="muted-note">min 1</span>') +
+                      '</div>';
+                  }).join('') +
+            '    </div>' +
+            '  </div>' +
+            '  <div>' +
+            '    <label class="field-label muted">Add Rectangles by Coords (e.g. A1:D4, E2:G5)</label>' +
+            '    <div class="row"><input id="fe-add-coords" class="input sm mono upper flex-1" placeholder="e.g. B2:E5">' +
+            '    <button type="button" id="fe-add-coords-btn" class="btn sm surface">Add</button></div>' +
+            '  </div>' +
+            '  <div class="row-between">' +
+            '    <button type="button" id="fe-del" class="btn danger sm">' + SVG.trash + '<span>Delete Fog</span></button>' +
+            '    <button type="submit" class="btn primary sm">Save Changes</button>' +
+            '  </div>' +
+            '</form>';
         } else if (view === 'itemEdit' && editIt) {
           body =
             '<form id="ctx-item-edit-form" class="stack-sm">' +
@@ -1429,13 +1860,22 @@
             '  <div><label class="field-label muted">Assign Control</label><select id="ci-owner" class="select sm"><option value="">DM Controlled</option>' +
                  state.players.map(function (p) { return '<option value="' + C.escapeHtml(p.id) + '">' + C.escapeHtml(p.name) + '</option>'; }).join('') + '</select></div>' +
             '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label>' + uploadLinkHtml('ci-url-upload', 'Upload') + '</div><input id="ci-url" class="input sm mono" required placeholder="https://example.com/token.png or Upload"></div>' +
-            '  <div class="grid-2">' +
-            '    <div><label class="field-label muted">Size (@ ' + state.room.cellSize + ' DPI)</label><select id="ci-size" class="select sm mono"><option value="1">1×1</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option></select></div>' +
-            '    <div><label class="field-label muted">Number (optional)</label><input id="ci-num" class="input sm mono" type="number" step="any" placeholder="—"></div>' +
-            '  </div>' +
+            '  <div><label class="field-label muted">Size (@ ' + state.room.cellSize + ' DPI)</label><select id="ci-size" class="select sm mono"><option value="1">1×1</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option></select></div>' +
+            '  <div id="ci-cond-wrap"><label class="field-label muted">Conditions (optional)</label>' + condPickerHtml([]) + '</div>' +
             '  <div class="row-between"><input id="ci-color" type="color" value="#f59e0b" style="width:40px;height:28px;border:none;background:none">' +
             '  <button type="submit" class="btn primary sm">Place at ' + coord + '</button></div>' +
             '</form>';
+        } else if (view === 'conditions' && ctx.token) {
+          var liveTok = state.tokens.find(function (t) { return t.id === ctx.token.id; }) || ctx.token;
+          var curLiveConds = C.normalizeConditions(liveTok.conditions);
+          body =
+            '<div id="ctx-cond-wrap" class="stack-sm">' +
+              condPickerHtml(curLiveConds) +
+            '  <div class="row-between" style="padding-top:4px">' +
+            '    <button type="button" id="ctx-cond-clear" class="btn sm surface"' + (curLiveConds.length ? '' : ' disabled') + '>Clear All</button>' +
+            '    <button type="button" id="ctx-cond-done" class="btn sm primary">Done</button>' +
+            '  </div>' +
+            '</div>';
         } else if (view === 'assign') {
           var target = state.tokens.find(function (t) { return t.id === assignTokenId; });
           body = !state.tokens.length
@@ -1477,8 +1917,189 @@
               draw();
             });
           });
+          ctxRoot.querySelectorAll('.js-fog-quick-toggle').forEach(function (fb) {
+            fb.addEventListener('click', function () {
+              var fid = fb.getAttribute('data-fog-id');
+              var target = (state.fogItems || []).find(function (f) { return f.id === fid; });
+              if (target) {
+                var nextAct = !target.active;
+                sendMsg({ type: 'fog:toggle', fogId: fid, active: nextAct });
+                showToast('Fog "' + target.name + '" ' + (nextAct ? 'hidden from players.' : 'revealed.'));
+              }
+              close();
+            });
+          });
+          var fogAddRectBtn = document.getElementById('ctx-fog-add-rect');
+          if (fogAddRectBtn && editFog) {
+            fogAddRectBtn.addEventListener('click', function () {
+              var fid = editFog.id;
+              var fname = editFog.name;
+              close();
+              if (board.startAppendFogRect(fid)) {
+                showToast('Drag a rectangle to add to "' + fname + '" — right-click or Esc to cancel.');
+              }
+            });
+          }
+          ctxRoot.querySelectorAll('.js-fog-pick-add').forEach(function (pb) {
+            pb.addEventListener('click', function () {
+              var fid = pb.getAttribute('data-fog-id');
+              var target = (state.fogItems || []).find(function (f) { return f.id === fid; });
+              close();
+              if (target && board.startAppendFogRect(fid)) {
+                showToast('Drag a rectangle to add to "' + target.name + '" — right-click or Esc to cancel.');
+              }
+            });
+          });
+          var fogDelBtn = document.getElementById('ctx-fog-del');
+          if (fogDelBtn && editFog) {
+            fogDelBtn.addEventListener('click', function () {
+              sendMsg({ type: 'fog:delete', fogId: editFog.id });
+              showToast('Deleted fog "' + editFog.name + '".');
+              close();
+            });
+          }
+          var fogNewCellBtn = document.getElementById('ctx-fog-new-cell');
+          if (fogNewCellBtn) {
+            fogNewCellBtn.addEventListener('click', function () {
+              var newRect = { x1: ctx.gridX, y1: ctx.gridY, x2: ctx.gridX, y2: ctx.gridY };
+              var cx = ctx.clientX, cy = ctx.clientY;
+              close();
+              openFogCreateModal(newRect, cx, cy);
+            });
+          }
+          var cloneTokBtn = document.getElementById('ctx-clone-tok');
+          if (cloneTokBtn && ctx.token) {
+            cloneTokBtn.addEventListener('click', function () {
+              var src = state.tokens.find(function (t) { return t.id === ctx.token.id; }) || ctx.token;
+              var sz = Math.max(1, Number(src.sizeCells) || 1);
+              var spot = findClosestClearSquare(src.gridX, src.gridY, sz, sz, 'token', null);
+              sendMsg({
+                type: 'token:create',
+                token: {
+                  name: src.name,
+                  tokenType: src.tokenType === 'monster' ? 'monster' : 'player',
+                  imageUrl: src.imageUrl,
+                  gridX: spot.gridX,
+                  gridY: spot.gridY,
+                  sizeCells: sz,
+                  ownerPlayerId: src.ownerPlayerId || null,
+                  ringColor: src.ringColor || '#d97706',
+                  conditions: C.normalizeConditions ? C.normalizeConditions(src.conditions) : [],
+                  notes: src.notes || '',
+                },
+              });
+              showToast('Cloned "' + src.name + '" to ' + M.gridToChessCoord(spot.gridX, spot.gridY) + '.');
+              close();
+            });
+          }
+          var moveItemBtn = document.getElementById('ctx-move-item');
+          if (moveItemBtn && ctx.item) {
+            moveItemBtn.addEventListener('click', function () {
+              var src = (state.items || []).find(function (it) { return it.id === ctx.item.id; }) || ctx.item;
+              close();
+              if (board.startMovingItem(src.id)) {
+                showToast('Moving "' + src.name + '" — click a square to place, right-click or Esc to cancel.');
+              }
+            });
+          }
+          var cloneItemBtn = document.getElementById('ctx-clone-item');
+          if (cloneItemBtn && ctx.item) {
+            cloneItemBtn.addEventListener('click', function () {
+              var src = (state.items || []).find(function (it) { return it.id === ctx.item.id; }) || ctx.item;
+              var iw = Math.max(1, Math.min(12, Number(src.widthCells) || 1));
+              var ih = Math.max(1, Math.min(12, Number(src.heightCells) || 1));
+              var layer = src.layer === 'sky' ? 'sky' : 'floor';
+              var spot = findClosestClearSquare(src.gridX, src.gridY, iw, ih, 'item', layer);
+              sendMsg({
+                type: 'item:create',
+                item: {
+                  name: src.name,
+                  layer: layer,
+                  imageUrl: src.imageUrl,
+                  gridX: spot.gridX,
+                  gridY: spot.gridY,
+                  widthCells: iw,
+                  heightCells: ih,
+                  notes: src.notes || '',
+                },
+              });
+              showToast('Cloned "' + src.name + '" to ' + M.gridToChessCoord(spot.gridX, spot.gridY) + '.');
+              close();
+            });
+          }
           var del = document.getElementById('ctx-del');
           if (del) del.addEventListener('click', function () { sendMsg({ type: 'token:delete', tokenId: ctx.token.id }); close(); });
+        } else if (view === 'fogPickAdd') {
+          ctxRoot.querySelectorAll('.js-fog-pick-add').forEach(function (pb) {
+            pb.addEventListener('click', function () {
+              var fid = pb.getAttribute('data-fog-id');
+              var target = (state.fogItems || []).find(function (f) { return f.id === fid; });
+              close();
+              if (target && board.startAppendFogRect(fid)) {
+                showToast('Drag a rectangle to add to "' + target.name + '" — right-click or Esc to cancel.');
+              }
+            });
+          });
+        } else if (view === 'fogEdit' && editFog) {
+          document.getElementById('fe-draw-more').addEventListener('click', function () {
+            var fid = editFog.id;
+            var fname = editFog.name;
+            close();
+            if (board.startAppendFogRect(fid)) {
+              showToast('Drag a rectangle to add to "' + fname + '" — right-click or Esc to cancel.');
+            }
+          });
+          ctxRoot.querySelectorAll('.js-fe-rm-rect').forEach(function (rb) {
+            rb.addEventListener('click', function () {
+              var idx = Number(rb.getAttribute('data-idx'));
+              var cur = getEditingFog();
+              if (!cur || !Array.isArray(cur.rects) || cur.rects.length <= 1) return;
+              var next = cur.rects.slice();
+              next.splice(idx, 1);
+              sendMsg({ type: 'fog:update', fogId: cur.id, patch: { rects: next } });
+              ctx.fogItems = (ctx.fogItems || []).map(function (f) { return f.id === cur.id ? Object.assign({}, f, { rects: next }) : f; });
+              draw();
+            });
+          });
+          document.getElementById('fe-add-coords-btn').addEventListener('click', function () {
+            var inp = document.getElementById('fe-add-coords');
+            var parsed = M.parseFogRects(inp.value, state.room.gridCols, state.room.gridRows);
+            if (!parsed.length) {
+              showToast('Enter valid grid bounds like A1:D4 or E2:G5.', true);
+              return;
+            }
+            var cur = getEditingFog();
+            if (!cur) return;
+            var next = (cur.rects || []).concat(parsed);
+            sendMsg({ type: 'fog:update', fogId: cur.id, patch: { rects: next } });
+            ctx.fogItems = (ctx.fogItems || []).map(function (f) { return f.id === cur.id ? Object.assign({}, f, { rects: next }) : f; });
+            inp.value = '';
+            draw();
+          });
+          document.getElementById('fe-del').addEventListener('click', function () {
+            sendMsg({ type: 'fog:delete', fogId: editFog.id });
+            showToast('Deleted fog "' + editFog.name + '".');
+            close();
+          });
+          document.getElementById('ctx-fog-edit-form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var nextName = document.getElementById('fe-name').value.trim() || editFog.name;
+            var nextActive = document.getElementById('fe-active').value === '1';
+            var extraRaw = document.getElementById('fe-add-coords').value.trim();
+            var cur = getEditingFog() || editFog;
+            var nextRects = (cur.rects || []).slice();
+            if (extraRaw) {
+              var extraParsed = M.parseFogRects(extraRaw, state.room.gridCols, state.room.gridRows);
+              if (extraParsed.length) nextRects = nextRects.concat(extraParsed);
+            }
+            sendMsg({
+              type: 'fog:update',
+              fogId: cur.id,
+              patch: { name: nextName, active: nextActive, rects: nextRects },
+            });
+            showToast('Saved fog "' + nextName + '".');
+            close();
+          });
         } else if (view === 'itemEdit' && editIt) {
           bindImageUploadInput('ie-url-upload', 'ie-url', 'item', showToast);
           ctxRoot.querySelectorAll('.js-ie-nudge').forEach(function (nb) {
@@ -1544,6 +2165,8 @@
           });
         } else if (view === 'import') {
           bindImageUploadInput('ci-url-upload', 'ci-url', 'token', showToast);
+          var ciCondWrap = document.getElementById('ci-cond-wrap');
+          bindCondPicker(ciCondWrap, null);
           ctxRoot.querySelectorAll('.js-ctx-preset').forEach(function (b) {
             b.addEventListener('click', function () {
               var p = C.TOKEN_PRESETS[Number(b.getAttribute('data-idx'))];
@@ -1555,7 +2178,6 @@
           document.getElementById('ctx-import-form').addEventListener('submit', function (e) {
             e.preventDefault();
             var sz = Number(document.getElementById('ci-size').value) || 1;
-            var rawNum = document.getElementById('ci-num').value.trim();
             sendMsg({
               type: 'token:create',
               token: {
@@ -1567,12 +2189,26 @@
                 sizeCells: sz,
                 ownerPlayerId: document.getElementById('ci-owner').value || null,
                 ringColor: document.getElementById('ci-color').value,
-                number: rawNum === '' ? null : Number(rawNum),
+                conditions: readCondPicker(ciCondWrap),
                 notes: '',
               },
             });
             close();
           });
+        } else if (view === 'conditions' && ctx.token) {
+          var ccWrap = document.getElementById('ctx-cond-wrap');
+          bindCondPicker(ccWrap, function (next) {
+            ctx.token = Object.assign({}, ctx.token, { conditions: next });
+            sendMsg({ type: 'token:setConditions', tokenId: ctx.token.id, conditions: next });
+            var clr = document.getElementById('ctx-cond-clear');
+            if (clr) clr.disabled = next.length === 0;
+          });
+          document.getElementById('ctx-cond-clear').addEventListener('click', function () {
+            ctx.token = Object.assign({}, ctx.token, { conditions: [] });
+            sendMsg({ type: 'token:setConditions', tokenId: ctx.token.id, conditions: [] });
+            draw();
+          });
+          document.getElementById('ctx-cond-done').addEventListener('click', close);
         } else if (view === 'assign') {
           var selTok = document.getElementById('ca-tok');
           if (selTok) selTok.addEventListener('change', function (e) { assignTokenId = e.target.value; draw(); });
@@ -1696,7 +2332,7 @@
       var mapCols = estCols;
       var mapRows = estRows;
       var ownerId = '';
-      var tokNum = '';
+      var tokConds = [];
       var itemNotes = '';
       var tokColor = '#f59e0b';
 
@@ -1766,14 +2402,12 @@
             '  <div><label class="field-label muted">Size (Squares)</label><select id="di-tok-size" class="select sm mono">' +
                  [1, 2, 3, 4].map(function (n) { return '<option value="' + n + '"' + (tokSize === n ? ' selected' : '') + '>' + n + '×' + n + '</option>'; }).join('') +
             '  </select></div>' +
-            '  <div><label class="field-label muted">Number (optional)</label><input id="di-tok-num" class="input sm mono" type="number" step="any" placeholder="—" value="' + C.escapeHtml(tokNum) + '"></div>' +
-            '</div>' +
-            '<div class="grid-2">' +
-            '  <div><label class="field-label muted">Assign Control</label><select id="di-owner" class="select sm"><option value="">DM Controlled</option>' +
-                 state.players.map(function (p) { return '<option value="' + C.escapeHtml(p.id) + '"' + (ownerId === p.id ? ' selected' : '') + '>' + C.escapeHtml(p.name) + '</option>'; }).join('') +
-            '  </select></div>' +
             '  <div><label class="field-label muted">Ring Color</label><input id="di-color" type="color" value="' + C.escapeHtml(tokColor) + '" style="width:100%;height:34px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input);cursor:pointer"></div>' +
-            '</div>';
+            '</div>' +
+            '<div><label class="field-label muted">Assign Control</label><select id="di-owner" class="select sm"><option value="">DM Controlled</option>' +
+                 state.players.map(function (p) { return '<option value="' + C.escapeHtml(p.id) + '"' + (ownerId === p.id ? ' selected' : '') + '>' + C.escapeHtml(p.name) + '</option>'; }).join('') +
+            '</select></div>' +
+            '<div id="di-cond-wrap"><label class="field-label muted">Conditions (optional)</label>' + condPickerHtml(tokConds) + '</div>';
         }
 
         var remaining = dropQueue.length;
@@ -1852,7 +2486,7 @@
             tokSize = Math.max(1, Math.min(4, Number(ev.target.value) || 1));
             updateResReadout();
           });
-          document.getElementById('di-tok-num').addEventListener('input', function (ev) { tokNum = ev.target.value; });
+          bindCondPicker(document.getElementById('di-cond-wrap'), function (next) { tokConds = next; });
           document.getElementById('di-owner').addEventListener('change', function (ev) { ownerId = ev.target.value; });
           document.getElementById('di-color').addEventListener('input', function (ev) { tokColor = ev.target.value; });
         }
@@ -1899,7 +2533,6 @@
             } else {
               var gxT = Math.min(entry.gridX, Math.max(0, state.room.gridCols - tokSize));
               var gyT = Math.min(entry.gridY, Math.max(0, state.room.gridRows - tokSize));
-              var rawN = String(tokNum || '').trim();
               sendMsg({
                 type: 'token:create',
                 token: {
@@ -1911,7 +2544,7 @@
                   sizeCells: tokSize,
                   ownerPlayerId: ownerId || null,
                   ringColor: tokColor,
-                  number: rawN === '' ? null : Number(rawN),
+                  conditions: tokConds,
                   notes: '',
                 },
               });
@@ -1989,8 +2622,13 @@
     });
 
     function setActiveTool(mode) {
+      currentToolMode = mode;
+      if (mode !== 'fog') {
+        board.cancelAppendFogRect();
+        board.update({ selectedFogId: null });
+      }
       board.setToolMode(mode);
-      ['move', 'pan', 'ping', 'line', 'circle', 'rect'].forEach(function (t) {
+      ['move', 'pan', 'ping', 'line', 'circle', 'rect', 'fog'].forEach(function (t) {
         var el = document.getElementById('tool-' + t);
         if (el) el.className = 'btn sm ' + (mode === t ? 'active-chip' : 'ghost');
       });
@@ -2001,6 +2639,38 @@
     document.getElementById('tool-line').addEventListener('click', function () { setActiveTool('line'); });
     document.getElementById('tool-circle').addEventListener('click', function () { setActiveTool('circle'); });
     document.getElementById('tool-rect').addEventListener('click', function () { setActiveTool('rect'); });
+    if (isDm) {
+      var fogToolBtn = document.getElementById('tool-fog');
+      if (fogToolBtn) {
+        fogToolBtn.addEventListener('click', function () {
+          setActiveTool(currentToolMode === 'fog' ? 'move' : 'fog');
+        });
+      }
+      var fogOpSlider = document.getElementById('fog-opacity-slider');
+      var fogOpVal = document.getElementById('fog-opacity-val');
+      if (fogOpSlider) {
+        fogOpSlider.addEventListener('input', function () {
+          dmFogOpacityPct = Math.max(0, Math.min(100, Math.round(Number(fogOpSlider.value) || 0)));
+          if (fogOpVal) fogOpVal.textContent = dmFogOpacityPct + '%';
+          board.update({ dmFogOpacity: dmFogOpacityPct / 100 });
+          try { localStorage.setItem('vtt_dm_fog_opacity', String(dmFogOpacityPct)); } catch (e) {}
+        });
+      }
+      var fogHideAllBtn = document.getElementById('fog-hide-all');
+      if (fogHideAllBtn) {
+        fogHideAllBtn.addEventListener('click', function () {
+          sendMsg({ type: 'fog:setAll', active: true });
+          showToast('All fog items hidden from players.');
+        });
+      }
+      var fogRevealAllBtn = document.getElementById('fog-reveal-all');
+      if (fogRevealAllBtn) {
+        fogRevealAllBtn.addEventListener('click', function () {
+          sendMsg({ type: 'fog:setAll', active: false });
+          showToast('All fog items revealed.');
+        });
+      }
+    }
     document.getElementById('tool-clear-shapes').addEventListener('click', function () {
       sendMsg({ type: 'shape:clear' });
     });
@@ -2057,10 +2727,6 @@
             state.tokens = state.tokens.concat([msg.token]).sort(function (a, b) {
               var nc = String(a.name || '').localeCompare(String(b.name || ''));
               if (nc !== 0) return nc;
-              var ha = a.number !== null && a.number !== undefined;
-              var hb = b.number !== null && b.number !== undefined;
-              if (ha && hb && a.number !== b.number) return a.number - b.number;
-              if (ha !== hb) return ha ? -1 : 1;
               return String(a.id || '').localeCompare(String(b.id || ''));
             });
           }
@@ -2069,10 +2735,6 @@
           state.tokens = state.tokens.map(function (t) { return t.id === msg.token.id ? msg.token : t; }).sort(function (a, b) {
             var nc = String(a.name || '').localeCompare(String(b.name || ''));
             if (nc !== 0) return nc;
-            var ha = a.number !== null && a.number !== undefined;
-            var hb = b.number !== null && b.number !== undefined;
-            if (ha && hb && a.number !== b.number) return a.number - b.number;
-            if (ha !== hb) return ha ? -1 : 1;
             return String(a.id || '').localeCompare(String(b.id || ''));
           });
           break;
@@ -2101,6 +2763,29 @@
           break;
         case 'item:deleted':
           state.items = (state.items || []).filter(function (it) { return it.id !== msg.itemId; });
+          break;
+        case 'fog:created':
+          state.fogItems = state.fogItems || [];
+          if (!state.fogItems.some(function (f) { return f.id === msg.fogItem.id; })) {
+            state.fogItems = state.fogItems.concat([msg.fogItem]).sort(function (a, b) {
+              var nc = String(a.name || '').localeCompare(String(b.name || ''));
+              if (nc !== 0) return nc;
+              return String(a.id || '').localeCompare(String(b.id || ''));
+            });
+          }
+          break;
+        case 'fog:updated':
+          state.fogItems = (state.fogItems || []).map(function (f) { return f.id === msg.fogItem.id ? msg.fogItem : f; }).sort(function (a, b) {
+            var nc = String(a.name || '').localeCompare(String(b.name || ''));
+            if (nc !== 0) return nc;
+            return String(a.id || '').localeCompare(String(b.id || ''));
+          });
+          break;
+        case 'fog:deleted':
+          state.fogItems = (state.fogItems || []).filter(function (f) { return f.id !== msg.fogId; });
+          break;
+        case 'fog:replaced':
+          state.fogItems = Array.isArray(msg.fogItems) ? msg.fogItems : [];
           break;
         case 'board:updated':
           if ((state.room.activeTurnIndex !== msg.room.activeTurnIndex || state.room.roundNumber !== msg.room.roundNumber) && !muted) {
@@ -2137,8 +2822,9 @@
           return;
       }
       var act = getActiveToken();
-      board.update({ room: state.room, tokens: state.tokens, items: state.items || [], players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act ? act.id : null, selectedTokenId: selectedTokenId });
+      board.update({ room: state.room, tokens: state.tokens, items: state.items || [], fogItems: state.fogItems || [], dmFogOpacity: dmFogOpacityPct / 100, players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act ? act.id : null, selectedTokenId: selectedTokenId });
       syncHeader();
+      syncFogToolbar();
       syncSelectedCard();
       renderMessages();
       if (rosterOpen) renderRoster();
@@ -2147,8 +2833,9 @@
 
     // Initial paint
     var act0 = getActiveToken();
-    board.update({ room: state.room, tokens: state.tokens, items: state.items || [], players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act0 ? act0.id : null, selectedTokenId: null });
+    board.update({ room: state.room, tokens: state.tokens, items: state.items || [], fogItems: state.fogItems || [], dmFogOpacity: dmFogOpacityPct / 100, players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act0 ? act0.id : null, selectedTokenId: null });
     syncHeader();
+    syncFogToolbar();
     syncSelectedCard();
     renderDiceTray();
     renderMessages();

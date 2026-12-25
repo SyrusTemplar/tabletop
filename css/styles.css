@@ -355,6 +355,18 @@ label.field-label, .field-label {
 }
 .tool-sep { width: 1px; height: 20px; background: var(--color-border); margin: 0 4px; }
 .zoom-readout { min-width: 48px; text-align: center; font-size: 12px; }
+.fog-tool-group { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.fog-opacity-wrap { display: inline-flex; align-items: center; gap: 5px; padding: 0 4px; }
+.fog-opacity-slider { width: 68px; accent-color: var(--color-accent); cursor: pointer; margin: 0; }
+.fog-opacity-val { min-width: 34px; text-align: right; font-size: 11px; color: var(--color-font-muted); }
+.fog-rect-list { display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow-y: auto; }
+.fog-rect-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 5px 8px; border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  font-size: 12px;
+}
 
 .selected-card {
   position: absolute; top: 12px; right: 12px; z-index: 10;
@@ -616,6 +628,53 @@ label.field-label, .field-label {
   color: var(--color-accent);
   font-weight: 600;
 }
+
+/* Condition Icons & Picker */
+.cond-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+}
+.cond-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-font-muted);
+  white-space: nowrap;
+}
+.cond-mini img { width: 14px; height: 14px; display: block; }
+.cond-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.cond-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-input);
+  color: var(--color-font-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.cond-btn:hover { border-color: var(--color-accent); color: var(--color-font); }
+.cond-btn.active {
+  background: var(--color-secret-bg);
+  border-color: var(--color-accent);
+  color: var(--color-font);
+}
+.cond-btn img { width: 17px; height: 17px; flex-shrink: 0; display: block; pointer-events: none; }
+.cond-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 
 /* Mobile Responsive */
 .mobile-only { display: none; }

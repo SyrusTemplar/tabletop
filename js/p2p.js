@@ -52,25 +52,9 @@
     return Math.max(min, Math.min(max, num));
   }
 
-  function normalizeOptionalNumber(value) {
-    if (value === null || value === undefined) return null;
-    if (typeof value === 'string') {
-      var trimmed = value.trim();
-      if (!trimmed) return null;
-      value = trimmed;
-    }
-    var num = Number(value);
-    if (!Number.isFinite(num)) return null;
-    return Math.max(-999999, Math.min(999999, num));
-  }
-
   function compareTokens(a, b) {
     var nc = String(a.name || '').localeCompare(String(b.name || ''));
     if (nc !== 0) return nc;
-    var ha = a.number !== null && a.number !== undefined;
-    var hb = b.number !== null && b.number !== undefined;
-    if (ha && hb && a.number !== b.number) return a.number - b.number;
-    if (ha !== hb) return ha ? -1 : 1;
     return String(a.id || '').localeCompare(String(b.id || ''));
   }
 
@@ -378,7 +362,7 @@
           sizeCells: pt.sizeCells,
           ownerPlayerId: null,
           ringColor: pt.ringColor,
-          number: normalizeOptionalNumber(pt.number),
+          conditions: C.normalizeConditions(pt.conditions),
           notes: pt.notes,
           updatedAt: now,
         });
@@ -403,6 +387,45 @@
           widthCells: w,
           heightCells: h,
           notes: sanitizeText(pi.notes, 200, ''),
+          updatedAt: now,
+        });
+      });
+    }
+
+    function normalizeFogRects(rawRects) {
+      var out = [];
+      var maxC = Math.max(0, roomConfig.gridCols - 1);
+      var maxR = Math.max(0, roomConfig.gridRows - 1);
+      var list = Array.isArray(rawRects) ? rawRects : [];
+      for (var ri = 0; ri < list.length && out.length < 64; ri++) {
+        var r = list[ri];
+        if (!r || typeof r !== 'object') continue;
+        var a = clampInt(r.x1, 0, maxC, 0);
+        var b = clampInt(r.x2, 0, maxC, a);
+        var c = clampInt(r.y1, 0, maxR, 0);
+        var d = clampInt(r.y2, 0, maxR, c);
+        out.push({
+          x1: Math.min(a, b),
+          y1: Math.min(c, d),
+          x2: Math.max(a, b),
+          y2: Math.max(c, d),
+        });
+      }
+      return out;
+    }
+
+    var fogItemsMap = new Map();
+    if (parsedText && parsedText.fogItems) {
+      parsedText.fogItems.forEach(function (pf, idx) {
+        var normRects = normalizeFogRects(pf.rects);
+        if (!normRects.length) return;
+        var fid = randomId();
+        fogItemsMap.set(fid, {
+          id: fid,
+          roomId: roomCode,
+          name: sanitizeText(pf.name, 48, 'Fog ' + (idx + 1)),
+          active: pf.active !== false,
+          rects: normRects,
           updatedAt: now,
         });
       });
@@ -454,6 +477,20 @@
         });
     }
 
+    function getSortedFogItems() {
+      return Array.from(fogItemsMap.values())
+        .map(function (fi) {
+          return Object.assign({}, fi, {
+            rects: fi.rects.map(function (r) { return Object.assign({}, r); }),
+          });
+        })
+        .sort(function (a, b) {
+          var nc = String(a.name || '').localeCompare(String(b.name || ''));
+          if (nc !== 0) return nc;
+          return String(a.id || '').localeCompare(String(b.id || ''));
+        });
+    }
+
     function getMessagesForPlayer(requester) {
       if (requester.role === 'dm') return messages.slice(-200);
       return messages
@@ -469,6 +506,7 @@
         players: getPublicPlayers(),
         tokens: getSortedTokens(),
         items: getSortedItems(),
+        fogItems: getSortedFogItems(),
         shapes: shapes.slice(),
         messages: getMessagesForPlayer(requester),
       };
@@ -528,6 +566,7 @@
       if (patch.clearTokens) {
         tokensMap.clear();
         itemsMap.clear();
+        fogItemsMap.clear();
         shapes = [];
         roomConfig.activeTurnIndex = 0;
         roomConfig.roundNumber = 1;
@@ -539,6 +578,9 @@
         itemsMap.forEach(function (it) {
           it.gridX = Math.min(it.gridX, Math.max(0, roomConfig.gridCols - it.widthCells));
           it.gridY = Math.min(it.gridY, Math.max(0, roomConfig.gridRows - it.heightCells));
+        });
+        fogItemsMap.forEach(function (fi) {
+          fi.rects = normalizeFogRects(fi.rects);
         });
       }
     }
@@ -565,6 +607,7 @@
       var skipped = [];
       tokensMap.clear();
       itemsMap.clear();
+      fogItemsMap.clear();
       shapes = [];
       parsed.tokens.forEach(function (pt) {
         if (!C.isValidImageUrl(pt.imageUrl)) { skipped.push(pt.name + ' (' + pt.imageUrl + ')'); return; }
@@ -580,7 +623,7 @@
           sizeCells: pt.sizeCells,
           ownerPlayerId: null,
           ringColor: pt.ringColor,
-          number: normalizeOptionalNumber(pt.number),
+          conditions: C.normalizeConditions(pt.conditions),
           notes: pt.notes,
           updatedAt: ts,
         });
@@ -601,6 +644,19 @@
           widthCells: w,
           heightCells: h,
           notes: sanitizeText(pi.notes, 200, ''),
+          updatedAt: ts,
+        });
+      });
+      (parsed.fogItems || []).forEach(function (pf, idx) {
+        var normRects = normalizeFogRects(pf.rects);
+        if (!normRects.length) return;
+        var fid = randomId();
+        fogItemsMap.set(fid, {
+          id: fid,
+          roomId: roomCode,
+          name: sanitizeText(pf.name, 48, 'Fog ' + (idx + 1)),
+          active: pf.active !== false,
+          rects: normRects,
           updatedAt: ts,
         });
       });
@@ -653,13 +709,25 @@
               sizeCells: sizeCells,
               ownerPlayerId: validOwner,
               ringColor: validHex(msg.token.ringColor, '#d97706'),
-              number: normalizeOptionalNumber(msg.token.number),
+              conditions: C.normalizeConditions(msg.token.conditions),
               notes: sanitizeText(msg.token.notes, 200, ''),
               updatedAt: ts,
             };
             tokensMap.set(created.id, created);
             roomConfig.updatedAt = ts;
             broadcastAll({ type: 'token:created', token: Object.assign({}, created) });
+            break;
+          }
+          case 'token:setConditions': {
+            var condTok = tokensMap.get(msg.tokenId);
+            if (!condTok) { replyError('Token not found.'); return; }
+            if (!isDm && condTok.ownerPlayerId !== actor.id) {
+              replyError('You can only edit conditions on tokens assigned to you.');
+              return;
+            }
+            condTok.conditions = C.normalizeConditions(msg.conditions);
+            condTok.updatedAt = roomConfig.updatedAt = new Date().toISOString();
+            broadcastAll({ type: 'token:updated', token: Object.assign({}, condTok) });
             break;
           }
           case 'token:update': {
@@ -685,7 +753,7 @@
             if (p.name !== undefined) existing.name = sanitizeText(p.name, 48, existing.name);
             if (p.tokenType === 'player' || p.tokenType === 'monster') existing.tokenType = p.tokenType;
             if (p.ringColor !== undefined) existing.ringColor = validHex(p.ringColor, existing.ringColor);
-            if (p.number !== undefined) existing.number = normalizeOptionalNumber(p.number);
+            if (p.conditions !== undefined) existing.conditions = C.normalizeConditions(p.conditions);
             if (p.notes !== undefined) existing.notes = sanitizeText(p.notes, 200, '');
             existing.updatedAt = roomConfig.updatedAt = new Date().toISOString();
             broadcastAll({ type: 'token:updated', token: Object.assign({}, existing) });
@@ -754,6 +822,70 @@
             if (itemsMap.delete(msg.itemId)) {
               broadcastAll({ type: 'item:deleted', itemId: msg.itemId });
             }
+            break;
+          }
+          case 'fog:create': {
+            if (!isDm) { replyError('Only the DM can add fog of war overlays.'); return; }
+            var rawFog = msg.fogItem || {};
+            var fRects = normalizeFogRects(rawFog.rects);
+            if (!fRects.length) { replyError('Fog item requires at least one valid rectangle.'); return; }
+            var fts = new Date().toISOString();
+            var createdFog = {
+              id: randomId(),
+              roomId: roomCode,
+              name: sanitizeText(rawFog.name, 48, 'Fog ' + (fogItemsMap.size + 1)),
+              active: rawFog.active !== false,
+              rects: fRects,
+              updatedAt: fts,
+            };
+            fogItemsMap.set(createdFog.id, createdFog);
+            roomConfig.updatedAt = fts;
+            broadcastAll({ type: 'fog:created', fogItem: Object.assign({}, createdFog, { rects: createdFog.rects.map(function (r) { return Object.assign({}, r); }) }) });
+            break;
+          }
+          case 'fog:update': {
+            if (!isDm) { replyError('Only the DM can edit fog of war overlays.'); return; }
+            var exFog = fogItemsMap.get(msg.fogId);
+            if (!exFog) return;
+            var fp = msg.patch || {};
+            if (fp.name !== undefined) exFog.name = sanitizeText(fp.name, 48, exFog.name);
+            if (fp.active !== undefined) exFog.active = Boolean(fp.active);
+            if (fp.rects !== undefined) {
+              var nextRects = normalizeFogRects(fp.rects);
+              if (!nextRects.length) { replyError('Fog item must keep at least one rectangle.'); return; }
+              exFog.rects = nextRects;
+            }
+            exFog.updatedAt = roomConfig.updatedAt = new Date().toISOString();
+            broadcastAll({ type: 'fog:updated', fogItem: Object.assign({}, exFog, { rects: exFog.rects.map(function (r) { return Object.assign({}, r); }) }) });
+            break;
+          }
+          case 'fog:toggle': {
+            if (!isDm) { replyError('Only the DM can toggle fog of war.'); return; }
+            var tgFog = fogItemsMap.get(msg.fogId);
+            if (!tgFog) return;
+            tgFog.active = msg.active !== undefined ? Boolean(msg.active) : !tgFog.active;
+            tgFog.updatedAt = roomConfig.updatedAt = new Date().toISOString();
+            broadcastAll({ type: 'fog:updated', fogItem: Object.assign({}, tgFog, { rects: tgFog.rects.map(function (r) { return Object.assign({}, r); }) }) });
+            break;
+          }
+          case 'fog:delete': {
+            if (!isDm) { replyError('Only the DM can delete fog of war overlays.'); return; }
+            if (fogItemsMap.delete(msg.fogId)) {
+              roomConfig.updatedAt = new Date().toISOString();
+              broadcastAll({ type: 'fog:deleted', fogId: msg.fogId });
+            }
+            break;
+          }
+          case 'fog:setAll': {
+            if (!isDm) { replyError('Only the DM can hide or reveal all fog.'); return; }
+            var nextActive = Boolean(msg.active);
+            var ats = new Date().toISOString();
+            fogItemsMap.forEach(function (fi) {
+              fi.active = nextActive;
+              fi.updatedAt = ats;
+            });
+            roomConfig.updatedAt = ats;
+            broadcastAll({ type: 'fog:replaced', fogItems: getSortedFogItems() });
             break;
           }
           case 'board:update': {

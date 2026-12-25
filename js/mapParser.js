@@ -105,12 +105,14 @@
       battlemapUrl: C.MAP_PRESETS[0].url,
       tokens: [],
       items: [],
+      fogItems: [],
     };
     var hasBgUrl = false;
     var hasBgColor = false;
 
     var pendingTokens = [];
     var pendingItems = [];
+    var pendingFog = [];
     var lines = stripBom(rawText).split(/\r?\n/);
 
     for (var i = 0; i < lines.length; i++) {
@@ -178,6 +180,10 @@
         case 'SKYITEMS':
           pendingItems.push({ raw: val, layer: 'sky' });
           break;
+        case 'FOGITEM':
+        case 'FOGITEMS':
+          pendingFog.push({ raw: val });
+          break;
       }
     }
     if (!hasBgUrl && hasBgColor) {
@@ -198,9 +204,7 @@
         Math.max(1, config.gridRows - sizeCells + 1)
       );
       var ringColor = parts[4] && /^#[0-9a-fA-F]{6}$/.test(parts[4]) ? parts[4] : '#d97706';
-      var rawNumber = parts[5] !== undefined ? parts[5].trim() : '';
-      var parsedNumber = rawNumber !== '' ? Number(rawNumber) : NaN;
-      var number = Number.isFinite(parsedNumber) ? clamp(parsedNumber, -999999, 999999, null) : null;
+      var conditions = C.normalizeConditions ? C.normalizeConditions(parts[5] || '') : [];
       var notes = sanitizeSingleLine(parts[6] || '', false).slice(0, 200);
 
       config.tokens.push({
@@ -211,7 +215,7 @@
         gridX: pos.gridX,
         gridY: pos.gridY,
         ringColor: ringColor,
-        number: number,
+        conditions: conditions,
         notes: notes,
       });
     }
@@ -245,10 +249,72 @@
       });
     }
 
+    for (var f = 0; f < pendingFog.length; f++) {
+      var fparts = pendingFog[f].raw.split('|').map(function (p) { return p.trim(); });
+      var fname = sanitizeSingleLine(fparts[0] || ('Fog ' + (f + 1)), false).slice(0, 48);
+      var fStatusRaw = String(fparts[1] || '1').trim().toLowerCase();
+      var fActive = !(fStatusRaw === '0' || fStatusRaw === 'false' || fStatusRaw === 'off' || fStatusRaw === 'revealed');
+      var fRects = parseFogRects(fparts.slice(2).join(', '), config.gridCols, config.gridRows);
+      if (!fRects.length) continue;
+      config.fogItems.push({
+        name: fname,
+        active: fActive,
+        rects: fRects,
+      });
+    }
+
     return config;
   }
 
-  function serializeMapConfigText(room, tokens, items) {
+  function isValidCoordToken(raw) {
+    var trimmed = String(raw || '').trim().toUpperCase();
+    return /^[A-Z]+\d+$/.test(trimmed) || /^\d+\s*,\s*\d+$/.test(trimmed);
+  }
+
+  function parseFogRect(raw, maxCols, maxRows) {
+    var s = String(raw || '').trim();
+    if (!s) return null;
+    var pair = s.split(/[:\-]/);
+    var p1Raw = pair[0] ? pair[0].trim() : '';
+    var p2Raw = pair.length > 1 ? pair[1].trim() : p1Raw;
+    if (!isValidCoordToken(p1Raw) || !isValidCoordToken(p2Raw)) return null;
+    var p1 = chessCoordToGrid(p1Raw, maxCols, maxRows);
+    var p2 = chessCoordToGrid(p2Raw, maxCols, maxRows);
+    return {
+      x1: Math.min(p1.gridX, p2.gridX),
+      y1: Math.min(p1.gridY, p2.gridY),
+      x2: Math.max(p1.gridX, p2.gridX),
+      y2: Math.max(p1.gridY, p2.gridY),
+    };
+  }
+
+  function parseFogRects(raw, maxCols, maxRows) {
+    var str = String(raw || '').trim();
+    if (!str) return [];
+    var hasMultiSep = str.indexOf(':') !== -1 || str.indexOf('-') !== -1 || str.indexOf(';') !== -1 || str.indexOf('+') !== -1;
+    var isChessList = /^[A-Z]+\d+(\s*,\s*[A-Z]+\d+)+$/i.test(str);
+    var tokens = (hasMultiSep || isChessList) ? str.split(/[,;\+]+/) : [str];
+    var out = [];
+    for (var i = 0; i < tokens.length; i++) {
+      var r = parseFogRect(tokens[i], maxCols, maxRows);
+      if (r) out.push(r);
+    }
+    return out;
+  }
+
+  function formatFogRect(r) {
+    if (!r) return '';
+    var a = gridToChessCoord(r.x1, r.y1);
+    var b = gridToChessCoord(r.x2, r.y2);
+    return a === b ? a : (a + ':' + b);
+  }
+
+  function formatFogRects(rects) {
+    if (!Array.isArray(rects)) return '';
+    return rects.map(formatFogRect).filter(Boolean).join(', ');
+  }
+
+  function serializeMapConfigText(room, tokens, items, fogItems) {
     var safeRoomName = sanitizeSingleLine(room.name || 'Tabletop Encounter', false).slice(0, 60);
     var header = [
       '# Ironbound Table - Map Initialization File',
@@ -262,7 +328,7 @@
       'BG_COLOR=' + (room.bgColor || '#18181b'),
       'BATTLEMAP_URL=' + serializeImageRef(room.bgImageUrl || ''),
       '',
-      '# TOKENS: PLAYERTOKEN or MONSTERTOKEN = Name | ImageURL | Size | ChessLocation | RingColor | Number | Notes',
+      '# TOKENS: PLAYERTOKEN or MONSTERTOKEN = Name | ImageURL | Size | ChessLocation | RingColor | Conditions | Notes',
     ];
     var tokenLines = (tokens || []).map(function (t) {
       var tag = t.tokenType === 'monster' ? 'MONSTERTOKEN=' : 'PLAYERTOKEN=';
@@ -271,9 +337,8 @@
       var safeNotes = sanitizeSingleLine(t.notes || '', true).slice(0, 200);
       var safeImg = serializeImageRef(t.imageUrl || '');
       var safeColor = /^#[0-9a-fA-F]{6}$/.test(t.ringColor || '') ? t.ringColor : '#d97706';
-      var numStr = t.number !== null && t.number !== undefined && Number.isFinite(Number(t.number))
-        ? String(t.number)
-        : '';
+      var condList = C.normalizeConditions ? C.normalizeConditions(t.conditions || []) : [];
+      var condStr = condList.join(',');
       return (
         tag +
         safeName + ' | ' +
@@ -281,7 +346,7 @@
         t.sizeCells + ' | ' +
         coord + ' | ' +
         safeColor +
-        (numStr || safeNotes ? ' | ' + numStr : '') +
+        (condStr || safeNotes ? ' | ' + condStr : '') +
         (safeNotes ? ' | ' + safeNotes : '')
       );
     });
@@ -304,7 +369,17 @@
         (safeINotes ? ' | ' + safeINotes : '')
       );
     });
-    return header.concat(tokenLines, itemHeader, itemLines, ['']).join('\n');
+    var fogHeader = (fogItems && fogItems.length)
+      ? ['', '# FOG OF WAR: FOGITEM = Name | Status(0=revealed,1=active) | Rectangles(e.g. A1:D4, E2:G5)']
+      : [];
+    var fogLines = (fogItems || []).map(function (fi) {
+      var safeFName = sanitizeSingleLine(fi.name || 'Fog Area', true).slice(0, 48) || 'Fog Area';
+      var fStatus = fi.active ? '1' : '0';
+      var rectStr = formatFogRects(fi.rects);
+      if (!rectStr) return '';
+      return 'FOGITEM=' + safeFName + ' | ' + fStatus + ' | ' + rectStr;
+    }).filter(Boolean);
+    return header.concat(tokenLines, itemHeader, itemLines, fogHeader, fogLines, ['']).join('\n');
   }
 
   async function listStaticPremadeMaps() {
@@ -572,6 +647,10 @@
     colIndexToLetters: colIndexToLetters,
     gridToChessCoord: gridToChessCoord,
     chessCoordToGrid: chessCoordToGrid,
+    parseFogRect: parseFogRect,
+    parseFogRects: parseFogRects,
+    formatFogRect: formatFogRect,
+    formatFogRects: formatFogRects,
     parseMapConfigText: parseMapConfigText,
     serializeMapConfigText: serializeMapConfigText,
     bundleTxtWithLocalFiles: bundleTxtWithLocalFiles,
