@@ -5,6 +5,7 @@
   var S = global.VTT_SOUND;
   var P2P = global.VTT_P2P;
   var BOARD = global.VTT_BOARD;
+  var DICE_3D = global.VTT_DICE_3D;
 
   var SVG = {
     shield: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
@@ -574,6 +575,18 @@
     var diceMod = 0;
     var diceLabel = '';
     var diceVisibility = 'public';
+    var whisperTarget = null; // DM: { id, name }
+    var replyToDm = false;    // Player: one-shot private reply without changing DM Only toggle
+    var diceAnimMode = '3d';
+    try {
+      var savedAnimMode = localStorage.getItem('vtt_dice_anim_mode');
+      if (savedAnimMode === 'off' || savedAnimMode === '3d') {
+        diceAnimMode = savedAnimMode;
+      } else {
+        var legacyAnim = localStorage.getItem('vtt_dice_anim');
+        if (legacyAnim === '0') diceAnimMode = 'off';
+      }
+    } catch (e) {}
     var premadeMaps = [];
     var toastTimer = null;
     var dmFogOpacityPct = 65;
@@ -610,12 +623,14 @@
       '      <span id="hdr-live" class="live-badge hide-md"><span class="live-dot"></span><span id="hdr-live-text">P2P Live</span></span>' +
       '    </div>' +
       '    <div class="turn-pill hide-md">' +
-      '      <span id="hdr-round" class="font-mono muted-note">Round 1</span>' +
+      '      <span id="hdr-round" class="font-mono muted-note">Turn 1</span>' +
       '      <span class="muted-note">·</span>' +
       '      <span id="hdr-turn-name" class="turn-name">No Tokens</span>' +
       (isDm ? '<button id="btn-prev-turn" type="button" class="btn ghost icon" title="Previous turn">' + SVG.left + '</button>' : '') +
       '      <button id="btn-next-turn" type="button" class="btn surface sm hidden"><span>' + (isDm ? 'Next' : 'End Turn') + '</span>' + SVG.right + '</button>' +
-      (isDm ? '<button id="btn-turn-lock" type="button" class="btn ghost icon turn-lock-btn" title="Toggle turn lock">' + SVG.lock + '</button>' : '') +
+      (isDm
+        ? '<button id="btn-turn-lock" type="button" class="btn ghost icon turn-lock-btn" title="Toggle turn lock">' + SVG.lock + '</button>'
+        : '<span id="hdr-turn-lock-status" class="turn-lock-btn" style="display:inline-flex;align-items:center;padding:4px;border-radius:6px;border:1px solid transparent;opacity:0.85" title="Turn lock ON">' + SVG.lock + '</span>') +
       '    </div>' +
       '    <div class="row" style="flex-shrink:0">' +
       '      <div class="roster-wrap">' +
@@ -635,9 +650,10 @@
       '  <div class="room-body">' +
       '    <main id="board-stage" class="board-stage">' +
       '      <canvas id="board-canvas" class="board-canvas"></canvas>' +
+      '      <canvas id="dice-overlay-canvas" class="dice-overlay-canvas" aria-hidden="true"></canvas>' +
       '      <div id="bg-warning" class="bg-warning hidden">Background URL unreachable — displaying tactical fallback grid.</div>' +
       '      <div class="mobile-turn">' +
-      '        <span id="mob-round" class="font-mono muted-note">R1</span>' +
+      '        <span id="mob-round" class="font-mono muted-note">T1</span>' +
       '        <span id="mob-turn" class="turn-name" style="max-width:110px">Ready</span>' +
       '        <button id="mob-next" type="button" class="btn surface sm hidden">Next</button>' +
       '      </div>' +
@@ -673,11 +689,17 @@
       '    </main>' +
       '    <aside id="sidebar" class="sidebar">' +
       '      <div class="dice-tray">' +
-      '        <div class="row-between">' +
+      '        <div class="row-between" style="gap:6px;flex-wrap:wrap">' +
       '          <span style="font-size:13px;font-weight:700;color:var(--color-accent)">Dice Tray</span>' +
-      '          <div class="seg-toggle">' +
-      '            <button id="vis-public" type="button" class="active">Public</button>' +
-      '            <button id="vis-secret" type="button">' + (isDm ? 'DM Only' : 'Player + DM') + '</button>' +
+      '          <div class="row" style="gap:6px">' +
+      '            <div class="seg-toggle" role="group" aria-label="Dice animation mode">' +
+      '              <button id="anim-3d" type="button" class="' + (diceAnimMode === '3d' ? 'active' : '') + '">Anim:3D</button>' +
+      '              <button id="anim-off" type="button" class="' + (diceAnimMode === 'off' ? 'active' : '') + '">Anim:off</button>' +
+      '            </div>' +
+      '            <div class="seg-toggle">' +
+      '              <button id="vis-public" type="button" class="active">Public</button>' +
+      '              <button id="vis-secret" type="button">' + (isDm ? 'DM Only' : 'Player + DM') + '</button>' +
+      '            </div>' +
       '          </div>' +
       '        </div>' +
       '        <div id="dice-grid" class="dice-grid"></div>' +
@@ -689,6 +711,7 @@
       '        <div id="dice-preview" class="muted-note font-mono" style="margin-top:8px">Queue: 1d20</div>' +
       '      </div>' +
       '      <div id="chat-feed" class="chat-feed"></div>' +
+      '      <div id="chat-private-bar" class="chat-private-bar hidden"></div>' +
       '      <form id="chat-form" class="chat-composer">' +
       '        <input id="chat-input" class="input flex-1" type="text" maxlength="500" placeholder="Message the table...">' +
       '        <button type="submit" class="btn primary icon" aria-label="Send message">' + SVG.send + '</button>' +
@@ -747,6 +770,18 @@
       var me = (state.players || []).find(function (p) { return p.id === auth.playerId; });
       return (me && me.color) || (isDm ? '#f59e0b' : '#3b82f6');
     }
+
+    var diceOverlay3D = DICE_3D && DICE_3D.createDiceOverlay3D
+      ? DICE_3D.createDiceOverlay3D({
+          canvas: document.getElementById('dice-overlay-canvas'),
+          container: document.getElementById('board-stage'),
+          onImpact: function (evt) {
+            if (!muted && S && typeof S.playDiceImpact === 'function') {
+              S.playDiceImpact(evt);
+            }
+          },
+        })
+      : null;
 
     var board = BOARD.createBoardCanvas({
       canvas: document.getElementById('board-canvas'),
@@ -845,9 +880,9 @@
       var liveEl = document.getElementById('hdr-live');
       liveEl.className = 'live-badge hide-md' + (peerConnected ? '' : ' off');
       document.getElementById('hdr-live-text').textContent = peerConnected ? 'P2P Live' : 'Reconnecting';
-      document.getElementById('hdr-round').textContent = 'Round ' + state.room.roundNumber;
-      document.getElementById('hdr-turn-name').textContent = active ? 'Turn: ' + active.name : 'No Tokens';
-      document.getElementById('mob-round').textContent = 'R' + state.room.roundNumber;
+      document.getElementById('hdr-round').textContent = 'Turn ' + state.room.roundNumber;
+      document.getElementById('hdr-turn-name').textContent = active ? active.name : 'No Tokens';
+      document.getElementById('mob-round').textContent = 'T' + state.room.roundNumber;
       document.getElementById('mob-turn').textContent = active ? active.name : 'Ready';
       document.getElementById('btn-next-turn').classList.toggle('hidden', !(canNext && state.tokens.length));
       document.getElementById('mob-next').classList.toggle('hidden', !(canNext && state.tokens.length));
@@ -855,7 +890,17 @@
       if (lockBtn) {
         lockBtn.innerHTML = state.room.turnLock ? SVG.lock : SVG.unlock;
         lockBtn.classList.toggle('locked', state.room.turnLock);
-        lockBtn.title = state.room.turnLock ? 'Turn lock ON' : 'Turn lock OFF';
+        lockBtn.title = state.room.turnLock
+          ? 'Turn lock ON — only the active player can move'
+          : 'Turn lock OFF — players can move their tokens anytime';
+      }
+      var lockStatus = document.getElementById('hdr-turn-lock-status');
+      if (lockStatus) {
+        lockStatus.innerHTML = state.room.turnLock ? SVG.lock : SVG.unlock;
+        lockStatus.classList.toggle('locked', state.room.turnLock);
+        lockStatus.title = state.room.turnLock
+          ? 'Turn lock ON — wait for your turn to move'
+          : 'Turn lock OFF — you can move your tokens anytime';
       }
       var online = state.players.filter(function (p) { return p.isOnline; }).length;
       document.getElementById('hdr-online-count').textContent = String(online);
@@ -949,29 +994,96 @@
       }
     }
 
+    function syncChatComposer() {
+      var bar = document.getElementById('chat-private-bar');
+      var inp = document.getElementById('chat-input');
+      if (!bar || !inp) return;
+      if (isDm && whisperTarget) {
+        bar.classList.remove('hidden');
+        bar.innerHTML =
+          '<span>Private to <strong>' + C.escapeHtml(whisperTarget.name) + '</strong></span>' +
+          '<button type="button" id="chat-private-clear" class="chat-private-clear" title="Cancel private message" aria-label="Cancel private message">&times;</button>';
+        inp.placeholder = 'Private message to ' + whisperTarget.name + '...';
+      } else if (!isDm && replyToDm) {
+        bar.classList.remove('hidden');
+        bar.innerHTML =
+          '<span>Private reply to <strong>DM</strong></span>' +
+          '<button type="button" id="chat-private-clear" class="chat-private-clear" title="Cancel private reply" aria-label="Cancel private reply">&times;</button>';
+        inp.placeholder = 'Private reply to DM...';
+      } else {
+        bar.classList.add('hidden');
+        bar.innerHTML = '';
+        if (diceVisibility === 'dm_only') {
+          inp.placeholder = isDm ? 'Private note (DM only)...' : 'Private message to DM...';
+        } else {
+          inp.placeholder = 'Message the table...';
+        }
+      }
+      var clr = document.getElementById('chat-private-clear');
+      if (clr) {
+        clr.addEventListener('click', function () {
+          whisperTarget = null;
+          replyToDm = false;
+          syncChatComposer();
+          inp.focus();
+        });
+      }
+    }
+
+    function startWhisperToPlayer(playerId, playerName) {
+      if (!isDm || !playerId) return;
+      var entry = state.players.find(function (p) { return p.id === playerId; });
+      if (entry && entry.role === 'dm') return;
+      whisperTarget = {
+        id: playerId,
+        name: entry ? entry.name : (playerName || 'Player'),
+      };
+      replyToDm = false;
+      if (rosterOpen) {
+        rosterOpen = false;
+        var pop = document.getElementById('roster-popover');
+        if (pop) pop.classList.add('hidden');
+      }
+      if (!sidebarOpen) {
+        sidebarOpen = true;
+        syncSidebar();
+      }
+      syncChatComposer();
+      var inp = document.getElementById('chat-input');
+      if (inp) inp.focus();
+    }
+
     function renderRoster() {
       var pop = document.getElementById('roster-popover');
       var rows = state.players.map(function (p) {
         var colorControl = isDm
           ? '<input type="color" class="roster-color-input js-player-color" data-player-id="' + C.escapeHtml(p.id) + '" value="' + C.escapeHtml(p.color) + '" title="Change color for ' + C.escapeHtml(p.name) + '" aria-label="Change color for ' + C.escapeHtml(p.name) + '">'
           : '<span class="roster-dot" style="background:' + C.escapeHtml(p.color) + '"></span>';
+        var canWhisper = isDm && p.role !== 'dm';
+        var nameHtml = canWhisper
+          ? '<button type="button" class="roster-name-btn js-whisper-player" data-player-id="' + C.escapeHtml(p.id) + '" data-player-name="' + C.escapeHtml(p.name) + '" title="Private message ' + C.escapeHtml(p.name) + '">' + C.escapeHtml(p.name) + '</button>'
+          : '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + C.escapeHtml(p.name) + (p.role === 'dm' ? ' (DM)' : '') + '</span>';
         return (
           '<div class="roster-item">' +
-          '  <span class="row" style="min-width:0">' + colorControl +
-          '  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + C.escapeHtml(p.name) + (p.role === 'dm' ? ' (DM)' : '') + '</span></span>' +
+          '  <span class="row" style="min-width:0;flex:1">' + colorControl + nameHtml + '</span>' +
           '  <span class="' + (p.isOnline ? 'online-text' : 'away-text') + '">' + (p.isOnline ? 'Online' : 'Away') + '</span>' +
           '</div>'
         );
       }).join('');
       pop.innerHTML =
         '<div style="font-size:12px;font-weight:700;color:var(--color-accent)">Table Roster (' + state.players.length + ')</div>' +
-        (isDm ? '<div class="muted-note" style="margin-top:2px;font-size:11px">Click a color dot to change a player\'s color</div>' : '') +
+        (isDm ? '<div class="muted-note" style="margin-top:2px;font-size:11px">Click a color dot to change color, or a name to whisper</div>' : '') +
         '<div class="roster-list">' + rows + '</div>';
       if (isDm) {
         pop.querySelectorAll('.js-player-color').forEach(function (inp) {
           inp.addEventListener('change', function () {
             var pid = inp.getAttribute('data-player-id');
             sendMsg({ type: 'player:setColor', playerId: pid, color: inp.value });
+          });
+        });
+        pop.querySelectorAll('.js-whisper-player').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            startWhisperToPlayer(btn.getAttribute('data-player-id'), btn.getAttribute('data-player-name'));
           });
         });
       }
@@ -981,11 +1093,12 @@
       var grid = document.getElementById('dice-grid');
       var html = C.DIE_TYPES.map(function (sides) {
         var cnt = diceCounts[sides] || 0;
+        var maxCnt = sides === 100 ? 1 : 30;
         return (
           '<div class="die-box' + (cnt > 0 ? ' active' : '') + '">' +
           '  <button type="button" class="die-step js-die-dec" data-sides="' + sides + '"' + (cnt === 0 ? ' disabled' : '') + '>-</button>' +
-          '  <button type="button" class="die-mid js-die-inc" data-sides="' + sides + '"><span class="die-name">d' + sides + '</span><span class="die-count">' + (cnt > 0 ? '×' + cnt : '0') + '</span></button>' +
-          '  <button type="button" class="die-step js-die-inc" data-sides="' + sides + '">+</button>' +
+          '  <button type="button" class="die-mid js-die-inc" data-sides="' + sides + '"' + (sides === 100 && cnt >= 1 ? ' title="Max 1 d100 (rolls 2× d10 percentile dice)"' : '') + '><span class="die-name">d' + sides + '</span><span class="die-count">' + (cnt > 0 ? '×' + cnt : '0') + '</span></button>' +
+          '  <button type="button" class="die-step js-die-inc" data-sides="' + sides + '"' + (cnt >= maxCnt ? ' disabled' : '') + '>+</button>' +
           '</div>'
         );
       }).join('');
@@ -1009,7 +1122,8 @@
       grid.querySelectorAll('.js-die-inc').forEach(function (b) {
         b.addEventListener('click', function () {
           var s = Number(b.getAttribute('data-sides'));
-          diceCounts[s] = Math.min(30, (diceCounts[s] || 0) + 1);
+          var maxCnt = s === 100 ? 1 : 30;
+          diceCounts[s] = Math.min(maxCnt, (diceCounts[s] || 0) + 1);
           renderDiceTray();
         });
       });
@@ -1033,7 +1147,8 @@
         if (m.messageType === 'system') {
           return '<div class="msg-sys"><span class="font-mono">' + ts + '</span><span>' + C.escapeHtml(m.content) + '</span></div>';
         }
-        var sec = m.visibility === 'dm_only';
+        var isWhisper = m.visibility === 'whisper';
+        var sec = m.visibility === 'dm_only' || isWhisper;
         var inner = '';
         if (m.messageType === 'chat') {
           inner = '<p class="msg-body">' + C.escapeHtml(m.content) + '</p>';
@@ -1049,12 +1164,27 @@
             '<div class="row-between" style="align-items:flex-end"><div class="muted-note font-mono">' + grpHtml + '</div>' +
             '<div style="text-align:right"><div class="muted-note">Total</div><div class="dice-total">' + m.dicePayload.total + '</div></div></div>';
         }
+        var canWhisperAuthor = isDm && m.senderRole !== 'dm' && m.senderPlayerId;
+        var authorHtml = canWhisperAuthor
+          ? '<button type="button" class="msg-author-btn js-whisper-player" data-player-id="' + C.escapeHtml(m.senderPlayerId) + '" data-player-name="' + C.escapeHtml(m.senderName) + '" title="Private message ' + C.escapeHtml(m.senderName) + '">' + C.escapeHtml(m.senderName) + '</button>'
+          : '<span class="msg-author' + (m.senderRole === 'dm' ? ' dm' : '') + '">' + C.escapeHtml(m.senderName) + '</span>';
+        var visTag = '';
+        if (isWhisper) {
+          visTag = isDm
+            ? ' <span class="msg-secret-tag">· Private to ' + C.escapeHtml(m.recipientName || 'Player') + '</span>'
+            : ' <span class="msg-secret-tag">· Private from DM</span>';
+        } else if (m.visibility === 'dm_only') {
+          visTag = ' <span class="msg-secret-tag">· Secret (DM)</span>';
+        }
+        var showReplyBtn = !isDm && m.senderRole === 'dm' && sec && m.messageType === 'chat';
         return (
           '<div class="msg-card' + (sec ? ' secret' : '') + '">' +
-          '  <div class="msg-head"><div><span class="msg-author' + (m.senderRole === 'dm' ? ' dm' : '') + '">' + C.escapeHtml(m.senderName) + '</span>' +
+          '  <div class="msg-head"><div>' + authorHtml +
           '  <span class="muted-note"> · ' + (m.senderRole === 'dm' ? 'DM' : 'Player') + '</span>' +
-          (sec ? ' <span class="msg-secret-tag">· Secret (DM)</span>' : '') + '</div>' +
-          '  <span class="muted-note font-mono">' + ts + '</span></div>' + inner + '</div>'
+          visTag + '</div>' +
+          '  <span class="muted-note font-mono">' + ts + '</span></div>' + inner +
+          (showReplyBtn ? '<div class="msg-actions"><button type="button" class="msg-reply-btn js-reply-dm">Reply</button></div>' : '') +
+          '</div>'
         );
       }).join('');
       feed.scrollTop = feed.scrollHeight;
@@ -2604,6 +2734,7 @@
     window.addEventListener('resize', onResizeSidebar);
     document.getElementById('btn-mute').addEventListener('click', function () {
       muted = !muted;
+      if (!muted && S && typeof S.unlock === 'function') S.unlock();
       document.getElementById('btn-mute').innerHTML = muted ? SVG.mute : SVG.vol;
     });
     document.getElementById('btn-leave').addEventListener('click', function () {
@@ -2612,6 +2743,7 @@
       unsubConn();
       unsubMsgs();
       board.destroy();
+      if (diceOverlay3D) diceOverlay3D.destroy();
       transport.close();
       try {
         var u = new URL(window.location.href);
@@ -2678,15 +2810,38 @@
     document.getElementById('zoom-in').addEventListener('click', function () { board.zoomBy(0.15); });
     document.getElementById('zoom-fit').addEventListener('click', function () { board.fitToViewport(); });
 
+    var anim3dBtn = document.getElementById('anim-3d');
+    var animOffBtn = document.getElementById('anim-off');
+    function syncAnimToggle() {
+      if (anim3dBtn) anim3dBtn.className = diceAnimMode === '3d' ? 'active' : '';
+      if (animOffBtn) animOffBtn.className = diceAnimMode === 'off' ? 'active' : '';
+    }
+    if (anim3dBtn) {
+      anim3dBtn.addEventListener('click', function () {
+        diceAnimMode = '3d';
+        try { localStorage.setItem('vtt_dice_anim_mode', diceAnimMode); } catch (e) {}
+        syncAnimToggle();
+      });
+    }
+    if (animOffBtn) {
+      animOffBtn.addEventListener('click', function () {
+        diceAnimMode = 'off';
+        try { localStorage.setItem('vtt_dice_anim_mode', diceAnimMode); } catch (e) {}
+        syncAnimToggle();
+        if (diceOverlay3D) diceOverlay3D.clear();
+      });
+    }
     document.getElementById('vis-public').addEventListener('click', function () {
       diceVisibility = 'public';
       document.getElementById('vis-public').className = 'active';
       document.getElementById('vis-secret').className = '';
+      syncChatComposer();
     });
     document.getElementById('vis-secret').addEventListener('click', function () {
       diceVisibility = 'dm_only';
       document.getElementById('vis-public').className = '';
       document.getElementById('vis-secret').className = 'active-secret';
+      syncChatComposer();
     });
     document.getElementById('dice-label').addEventListener('input', function (e) { diceLabel = e.target.value; });
     document.getElementById('dice-reset').addEventListener('click', function () {
@@ -2695,16 +2850,49 @@
       diceLabel = '';
       document.getElementById('dice-label').value = '';
       renderDiceTray();
+      if (diceOverlay3D) diceOverlay3D.clear();
     });
     document.getElementById('dice-roll').addEventListener('click', function () {
-      sendMsg({ type: 'dice:roll', counts: Object.assign({}, diceCounts), modifier: diceMod, visibility: diceVisibility, label: diceLabel });
+      if (!muted && S && typeof S.unlock === 'function') S.unlock();
+      sendMsg({ type: 'dice:roll', counts: Object.assign({}, diceCounts), modifier: diceMod, visibility: diceVisibility, label: diceLabel, animMode: diceAnimMode });
+    });
+    document.getElementById('chat-feed').addEventListener('click', function (e) {
+      var whisperBtn = e.target.closest('.js-whisper-player');
+      if (whisperBtn && isDm) {
+        startWhisperToPlayer(whisperBtn.getAttribute('data-player-id'), whisperBtn.getAttribute('data-player-name'));
+        return;
+      }
+      var replyBtn = e.target.closest('.js-reply-dm');
+      if (replyBtn && !isDm) {
+        replyToDm = true;
+        syncChatComposer();
+        var chatInp = document.getElementById('chat-input');
+        if (chatInp) chatInp.focus();
+      }
+    });
+    document.getElementById('chat-input').addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && (whisperTarget || replyToDm)) {
+        whisperTarget = null;
+        replyToDm = false;
+        syncChatComposer();
+      }
     });
     document.getElementById('chat-form').addEventListener('submit', function (e) {
       e.preventDefault();
       var inp = document.getElementById('chat-input');
       var txt = inp.value.trim();
       if (!txt) return;
-      sendMsg({ type: 'chat:send', content: txt });
+      if (isDm && whisperTarget) {
+        sendMsg({ type: 'chat:send', content: txt, visibility: 'whisper', recipientPlayerId: whisperTarget.id });
+      } else if (!isDm && replyToDm) {
+        sendMsg({ type: 'chat:send', content: txt, visibility: 'dm_only' });
+        replyToDm = false;
+        syncChatComposer();
+      } else if (diceVisibility === 'dm_only') {
+        sendMsg({ type: 'chat:send', content: txt, visibility: 'dm_only' });
+      } else {
+        sendMsg({ type: 'chat:send', content: txt, visibility: 'public' });
+      }
       inp.value = '';
     });
 
@@ -2793,9 +2981,36 @@
           }
           state.room = msg.room;
           break;
+        case 'dice:roll3d': {
+          if (diceOverlay3D && msg.spec) {
+            var r3dRoller = state.players.find(function (p) { return p.id === msg.senderPlayerId; });
+            var r3dColor = msg.spec.senderColor ||
+              (r3dRoller && r3dRoller.color) ||
+              (msg.senderRole === 'dm' ? '#f59e0b' : '#3b82f6');
+            diceOverlay3D.spawnSeededRoll(msg.spec, r3dColor);
+          }
+          return;
+        }
+        case 'dice:rollSound': {
+          if (!muted && S && typeof S.playDiceRoll === 'function') {
+            S.playDiceRoll(msg.diceCount);
+          }
+          return;
+        }
         case 'chat:message':
           if (!state.messages.some(function (m) { return m.id === msg.message.id; })) {
-            if (msg.message.messageType === 'dice' && !muted) S.playDiceRoll();
+            if (msg.message.messageType === 'dice' && !msg.skipDiceAnim) {
+              var willSpawn3d = diceAnimMode === '3d' && diceOverlay3D && msg.message.dicePayload;
+              if (willSpawn3d) {
+                var roller = state.players.find(function (p) { return p.id === msg.message.senderPlayerId; });
+                var rollColor = msg.message.dicePayload.senderColor ||
+                  (roller && roller.color) ||
+                  (msg.message.senderRole === 'dm' ? '#f59e0b' : '#3b82f6');
+                diceOverlay3D.spawnRoll(msg.message.dicePayload, rollColor);
+              } else if (!muted) {
+                S.playDiceRoll(msg.message.dicePayload);
+              }
+            }
             state.messages = state.messages.concat([msg.message]);
           }
           break;

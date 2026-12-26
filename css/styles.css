@@ -333,6 +333,14 @@ label.field-label, .field-label {
   height: 100%;
   touch-action: none;
 }
+.dice-overlay-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 8;
+}
 .bg-warning {
   position: absolute; top: 12px; left: 12px;
   padding: 6px 12px; border-radius: 6px;
@@ -442,6 +450,13 @@ label.field-label, .field-label {
 .roster-color-input::-moz-color-swatch { border: none; border-radius: 50%; }
 .online-text { color: var(--color-link); font-weight: 600; font-size: 11px; }
 .away-text { color: var(--color-font-muted); font-size: 11px; }
+.roster-name-btn {
+  padding: 0; border: none; background: transparent;
+  color: var(--color-font); font-size: 12px; font-weight: 600;
+  text-align: left; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.roster-name-btn:hover { color: var(--color-accent); text-decoration: underline; }
 
 /* Sidebar (Dice & Chat) */
 .sidebar {
@@ -523,9 +538,40 @@ label.field-label, .field-label {
 .msg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 4px; }
 .msg-author { font-weight: 700; }
 .msg-author.dm { color: var(--color-accent); }
+.msg-author-btn {
+  padding: 0; border: none; background: transparent;
+  color: var(--color-font); font-size: 12px; font-weight: 700;
+  cursor: pointer;
+}
+.msg-author-btn:hover { color: var(--color-accent); text-decoration: underline; }
 .msg-secret-tag { color: var(--color-accent); font-size: 11px; font-weight: 600; }
 .msg-body { margin: 0; font-size: 13px; line-height: 1.5; word-break: break-word; }
+.msg-actions { display: flex; justify-content: flex-end; margin-top: 6px; }
+.msg-reply-btn {
+  padding: 3px 9px; border-radius: 5px;
+  border: 1px solid var(--color-secret-border);
+  background: var(--color-input);
+  color: var(--color-accent);
+  font-size: 11px; font-weight: 600; cursor: pointer;
+}
+.msg-reply-btn:hover { background: var(--color-accent); color: var(--color-accent-contrast); border-color: var(--color-accent); }
 .dice-total { font-size: 22px; font-weight: 800; color: var(--color-accent); font-family: var(--font-mono); line-height: 1.1; }
+.chat-private-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--color-secret-border);
+  background: var(--color-secret-bg);
+  color: var(--color-accent);
+  font-size: 12px; font-weight: 600;
+  flex-shrink: 0;
+}
+.chat-private-clear {
+  width: 22px; height: 22px; padding: 0; border: none; border-radius: 4px;
+  background: transparent; color: var(--color-font-muted);
+  font-size: 16px; line-height: 1; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.chat-private-clear:hover { color: var(--color-font); background: var(--color-background-subnav); }
 .chat-composer {
   padding: 12px;
   border-top: 1px solid var(--color-border);

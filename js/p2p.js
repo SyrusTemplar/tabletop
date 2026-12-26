@@ -80,7 +80,8 @@
     var sum = 0;
     for (var i = 0; i < C.DIE_TYPES.length; i++) {
       var sides = C.DIE_TYPES[i];
-      var count = clampInt(counts && counts[sides], 0, 30, 0);
+      var maxForSide = sides === 100 ? 1 : 30;
+      var count = clampInt(counts && counts[sides], 0, maxForSide, 0);
       if (count <= 0) continue;
       if (totalDice + count > 100) throw new Error('Maximum 100 dice per roll.');
       totalDice += count;
@@ -453,6 +454,57 @@
     var connListeners = new Set();
     var signalingConnected = !peer.disconnected;
     var closed = false;
+    var pendingRoll3d = null;
+    var pendingSoundRolls = {};
+
+    function commitDiceResult(actorSnap, payload, visibility, alreadyAnimated) {
+      var summary = payload.groups.map(function (g) { return g.count + 'd' + g.sides; }).join(' + ');
+      var modText = payload.modifier === 0 ? '' : (payload.modifier > 0 ? ' + ' + payload.modifier : ' - ' + Math.abs(payload.modifier));
+      var diceMsg = pushMessage({
+        roomId: roomCode,
+        senderPlayerId: actorSnap.id,
+        senderName: actorSnap.name,
+        senderRole: actorSnap.role,
+        messageType: 'dice',
+        visibility: visibility,
+        content: summary + modText + ' = ' + payload.total,
+        dicePayload: payload,
+      });
+      var wireMsg = { type: 'chat:message', message: diceMsg, skipDiceAnim: Boolean(alreadyAnimated) };
+      if (visibility === 'dm_only') {
+        broadcastAll(wireMsg, function (target) {
+          return target.role === 'dm' || target.id === actorSnap.id;
+        });
+      } else {
+        broadcastAll(wireMsg);
+      }
+    }
+
+    function flushPendingRoll3d() {
+      if (!pendingRoll3d) return;
+      var entry = pendingRoll3d;
+      pendingRoll3d = null;
+      if (entry.timer) clearTimeout(entry.timer);
+      if (!closed) {
+        commitDiceResult(entry.actorSnap, entry.payload, entry.visibility, true);
+      }
+    }
+
+    function sanitizeDiceCounts(counts) {
+      var clean = {};
+      var totalDice = 0;
+      for (var i = 0; i < C.DIE_TYPES.length; i++) {
+        var sides = C.DIE_TYPES[i];
+        var maxForSide = sides === 100 ? 1 : 30;
+        var count = clampInt(counts && counts[sides], 0, maxForSide, 0);
+        if (count <= 0) continue;
+        if (totalDice + count > 100) throw new Error('Maximum 100 dice per roll.');
+        totalDice += count;
+        clean[sides] = count;
+      }
+      if (totalDice === 0) throw new Error('Select at least one die to roll.');
+      return clean;
+    }
 
     function getPublicPlayers() {
       return Array.from(playersMap.values())
@@ -495,7 +547,11 @@
       if (requester.role === 'dm') return messages.slice(-200);
       return messages
         .filter(function (m) {
-          return m.visibility === 'public' || (m.visibility === 'dm_only' && m.senderPlayerId === requester.id);
+          return (
+            m.visibility === 'public' ||
+            (m.visibility === 'dm_only' && m.senderPlayerId === requester.id) ||
+            (m.visibility === 'whisper' && (m.senderPlayerId === requester.id || m.recipientPlayerId === requester.id))
+          );
         })
         .slice(-200);
     }
@@ -971,40 +1027,140 @@
           case 'chat:send': {
             var content = sanitizeText(msg.content, 500, '');
             if (!content) return;
+            var reqVis = msg.visibility;
+            var chatVis = 'public';
+            var recId = null;
+            var recName = null;
+            if (reqVis === 'whisper' && msg.recipientPlayerId) {
+              if (!isDm) {
+                replyError('Only the DM can send private messages to a player.');
+                return;
+              }
+              var recEntry = playersMap.get(String(msg.recipientPlayerId));
+              if (!recEntry || recEntry.info.role === 'dm') {
+                replyError('Player not found for private message.');
+                return;
+              }
+              chatVis = 'whisper';
+              recId = recEntry.info.id;
+              recName = recEntry.info.name;
+            } else if (reqVis === 'dm_only') {
+              chatVis = 'dm_only';
+            }
             var chatMsg = pushMessage({
               roomId: roomCode,
               senderPlayerId: actor.id,
               senderName: actor.name,
               senderRole: actor.role,
               messageType: 'chat',
-              visibility: 'public',
+              visibility: chatVis,
+              recipientPlayerId: recId,
+              recipientName: recName,
               content: content,
               dicePayload: null,
             });
-            broadcastAll({ type: 'chat:message', message: chatMsg });
-            break;
-          }
-          case 'dice:roll': {
-            var payload = rollDiceCrypto(msg.counts, msg.modifier, msg.label);
-            var visibility = msg.visibility === 'dm_only' ? 'dm_only' : 'public';
-            var summary = payload.groups.map(function (g) { return g.count + 'd' + g.sides; }).join(' + ');
-            var modText = payload.modifier === 0 ? '' : (payload.modifier > 0 ? ' + ' + payload.modifier : ' - ' + Math.abs(payload.modifier));
-            var diceMsg = pushMessage({
-              roomId: roomCode,
-              senderPlayerId: actor.id,
-              senderName: actor.name,
-              senderRole: actor.role,
-              messageType: 'dice',
-              visibility: visibility,
-              content: summary + modText + ' = ' + payload.total,
-              dicePayload: payload,
-            });
-            if (visibility === 'dm_only') {
-              broadcastAll({ type: 'chat:message', message: diceMsg }, function (target) {
+            if (chatVis === 'whisper') {
+              broadcastAll({ type: 'chat:message', message: chatMsg }, function (target) {
+                return target.role === 'dm' || target.id === recId || target.id === actor.id;
+              });
+            } else if (chatVis === 'dm_only') {
+              broadcastAll({ type: 'chat:message', message: chatMsg }, function (target) {
                 return target.role === 'dm' || target.id === actor.id;
               });
             } else {
-              broadcastAll({ type: 'chat:message', message: diceMsg });
+              broadcastAll({ type: 'chat:message', message: chatMsg });
+            }
+            break;
+          }
+          case 'dice:roll': {
+            var visibility = msg.visibility === 'dm_only' ? 'dm_only' : 'public';
+            var senderColor = validHex(actor.color, actor.role === 'dm' ? '#f59e0b' : '#3b82f6');
+            var actorSnap = { id: actor.id, name: actor.name, role: actor.role };
+            if (msg.animMode === '3d' && global.VTT_DICE_3D && typeof global.VTT_DICE_3D.simulateRoll3D === 'function') {
+              var cleanCounts = sanitizeDiceCounts(msg.counts);
+              var cleanMod = clampInt(msg.modifier, -999, 999, 0);
+              var cleanLabel = sanitizeText(msg.label, 48, '');
+              var seedArr = new Uint32Array(1);
+              if (global.crypto && typeof global.crypto.getRandomValues === 'function') {
+                global.crypto.getRandomValues(seedArr);
+              } else {
+                seedArr[0] = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+              }
+              var seed = seedArr[0] || 1;
+              var spec = {
+                seed: seed,
+                counts: cleanCounts,
+                modifier: cleanMod,
+                label: cleanLabel,
+                senderColor: senderColor,
+              };
+              flushPendingRoll3d();
+              var sim = global.VTT_DICE_3D.simulateRoll3D(spec);
+              sim.payload.senderColor = senderColor;
+              var rollId = randomId();
+              var roll3dMsg = {
+                type: 'dice:roll3d',
+                rollId: rollId,
+                spec: spec,
+                visibility: visibility,
+                senderPlayerId: actorSnap.id,
+                senderName: actorSnap.name,
+                senderRole: actorSnap.role,
+              };
+              if (visibility === 'dm_only') {
+                broadcastAll(roll3dMsg, function (target) {
+                  return target.role === 'dm' || target.id === actorSnap.id;
+                });
+              } else {
+                broadcastAll(roll3dMsg);
+              }
+              var revealDelay = Math.max(400, Math.min(7200, sim.settleMs + 160));
+              var pending = {
+                rollId: rollId,
+                actorSnap: actorSnap,
+                payload: sim.payload,
+                visibility: visibility,
+                timer: null,
+              };
+              pending.timer = setTimeout(function () {
+                if (pendingRoll3d && pendingRoll3d.rollId === rollId) {
+                  flushPendingRoll3d();
+                }
+              }, revealDelay);
+              pendingRoll3d = pending;
+            } else {
+              var payload = rollDiceCrypto(msg.counts, msg.modifier, msg.label);
+              payload.senderColor = senderColor;
+              var soundRollId = randomId();
+              var physicalDiceCount = payload.groups.reduce(function (sum, g) {
+                var c = Number(g.count) || (Array.isArray(g.rolls) ? g.rolls.length : 0);
+                return sum + (Number(g.sides) === 100 ? c * 2 : c);
+              }, 0) || 1;
+              var soundDelayMs = (global.VTT_SOUND && typeof global.VTT_SOUND.estimateDiceRollMs === 'function')
+                ? global.VTT_SOUND.estimateDiceRollMs(physicalDiceCount)
+                : 460;
+              var rollSoundMsg = {
+                type: 'dice:rollSound',
+                rollId: soundRollId,
+                diceCount: physicalDiceCount,
+                visibility: visibility,
+                senderPlayerId: actorSnap.id,
+                senderName: actorSnap.name,
+                senderRole: actorSnap.role,
+              };
+              if (visibility === 'dm_only') {
+                broadcastAll(rollSoundMsg, function (target) {
+                  return target.role === 'dm' || target.id === actorSnap.id;
+                });
+              } else {
+                broadcastAll(rollSoundMsg);
+              }
+              pendingSoundRolls[soundRollId] = setTimeout(function () {
+                delete pendingSoundRolls[soundRollId];
+                if (!closed) {
+                  commitDiceResult(actorSnap, payload, visibility, true);
+                }
+              }, soundDelayMs);
             }
             break;
           }
@@ -1246,6 +1402,14 @@
       isConnected: function () { return signalingConnected; },
       close: function () {
         closed = true;
+        if (pendingRoll3d) {
+          if (pendingRoll3d.timer) clearTimeout(pendingRoll3d.timer);
+          pendingRoll3d = null;
+        }
+        Object.keys(pendingSoundRolls).forEach(function (rid) {
+          clearTimeout(pendingSoundRolls[rid]);
+          delete pendingSoundRolls[rid];
+        });
         if (hostReconnectTimer) { clearTimeout(hostReconnectTimer); hostReconnectTimer = null; }
         remoteClients.forEach(function (c) { try { c.conn.close(); } catch (e) {} });
         remoteClients.clear();
