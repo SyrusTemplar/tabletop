@@ -614,7 +614,7 @@
       if (!raw || typeof raw !== 'object') return createEmptyAmbienceDeck(slot);
       var srcType = raw.sourceType === 'youtube'
         ? 'youtube'
-        : (raw.sourceType === 'stream' ? 'stream' : 'none');
+        : (raw.sourceType === 'remote' ? 'remote' : (raw.sourceType === 'stream' ? 'stream' : 'none'));
       var ytId = '';
       if (srcType === 'youtube') {
         ytId = extractYtIdHost(raw.youtubeId || raw.sourceUrl);
@@ -623,12 +623,19 @@
       var safeUrl = '';
       if (srcType === 'youtube') {
         safeUrl = 'https://www.youtube.com/watch?v=' + ytId;
+      } else if (srcType === 'remote') {
+        var remUrl = String(raw.sourceUrl || '').trim();
+        if (/^https?:\/\//i.test(remUrl)) {
+          safeUrl = remUrl.slice(0, 1200);
+        } else {
+          srcType = 'none';
+        }
       } else if (srcType === 'stream') {
         var rawUrl = String(raw.sourceUrl || '').trim();
         if (rawUrl.indexOf('local:') === 0) {
           safeUrl = sanitizeText(rawUrl, 160, 'local:Audio');
         } else if (/^https?:\/\//i.test(rawUrl)) {
-          safeUrl = rawUrl.slice(0, 600);
+          safeUrl = rawUrl.slice(0, 1200);
         } else {
           srcType = 'none';
         }
@@ -654,6 +661,19 @@
       };
     }
 
+    function resolveRemoteMapAudioUrl(rawUrl) {
+      var s = String(rawUrl || '').trim();
+      if (!s) return '';
+      if (/^https?:\/\//i.test(s)) return s.slice(0, 1200);
+      if (typeof window !== 'undefined' && window.location && /^https?:$/i.test(window.location.protocol)) {
+        try {
+          var resolved = new URL(s, window.location.href).toString();
+          if (/^https?:\/\//i.test(resolved)) return resolved.slice(0, 1200);
+        } catch (e) {}
+      }
+      return '';
+    }
+
     function buildAmbienceDecksFromMapEntries(entries) {
       var decks = [createEmptyAmbienceDeck(0), createEmptyAmbienceDeck(1), createEmptyAmbienceDeck(2)];
       if (!Array.isArray(entries) || !entries.length) return decks;
@@ -676,26 +696,29 @@
             updatedAt: Date.now(),
             volume: clampInt(entry.volume, 0, 100, 65),
           };
-        } else if (/^https?:\/\//i.test(rawUrl)) {
-          var fallbackTitle = '';
-          try {
-            var pu = new URL(rawUrl);
-            var segs = (pu.pathname || '').split('/').filter(Boolean);
-            fallbackTitle = segs.length ? decodeURIComponent(segs[segs.length - 1]).replace(/\.[^./\\]+$/, '').replace(/[_-]+/g, ' ').trim() : pu.hostname;
-          } catch (e) { fallbackTitle = 'Audio Stream'; }
-          decks[slot] = {
-            slot: slot,
-            sourceType: 'stream',
-            sourceUrl: rawUrl.slice(0, 600),
-            youtubeId: '',
-            title: sanitizeText(entry.title || fallbackTitle || 'Audio Stream', 120, 'Audio Stream'),
-            playing: Boolean(entry.autoPlay),
-            loop: entry.loop === false ? false : true,
-            positionSec: 0,
-            durationSec: 0,
-            updatedAt: Date.now(),
-            volume: clampInt(entry.volume, 0, 100, 65),
-          };
+        } else {
+          var resolvedUrl = resolveRemoteMapAudioUrl(rawUrl);
+          if (resolvedUrl) {
+            var fallbackTitle = '';
+            try {
+              var pu = new URL(resolvedUrl);
+              var segs = (pu.pathname || '').split('/').filter(Boolean);
+              fallbackTitle = segs.length ? decodeURIComponent(segs[segs.length - 1]).replace(/\.[^./\\]+$/, '').replace(/[_-]+/g, ' ').trim() : pu.hostname;
+            } catch (e) { fallbackTitle = 'Audio Stream'; }
+            decks[slot] = {
+              slot: slot,
+              sourceType: 'stream',
+              sourceUrl: resolvedUrl,
+              youtubeId: '',
+              title: sanitizeText(entry.title || fallbackTitle || 'Audio Stream', 120, 'Audio Stream'),
+              playing: Boolean(entry.autoPlay),
+              loop: entry.loop === false ? false : true,
+              positionSec: 0,
+              durationSec: 0,
+              updatedAt: Date.now(),
+              volume: clampInt(entry.volume, 0, 100, 65),
+            };
+          }
         }
       });
       return decks;
@@ -1643,6 +1666,7 @@
               senderPlayerId: actor.id,
               senderName: actor.name,
               senderRole: actor.role,
+              focusPlayers: Boolean(isDm && msg.focusPlayers === true),
               createdAt: Date.now(),
             };
             broadcastAll({ type: 'map:ping', ping: pingPayload });

@@ -557,7 +557,7 @@
     for (var ad = 0; ad < Math.min(3, ambDecks.length); ad++) {
       var dk = ambDecks[ad];
       if (!dk || !dk.sourceUrl) continue;
-      var safeSrc = sanitizeSingleLine(dk.sourceUrl, true).slice(0, 600);
+      var safeSrc = sanitizeSingleLine(dk.sourceUrl, true).slice(0, 1200);
       if (!safeSrc) continue;
       var dkVol = clamp(Math.round(Number(dk.volume != null ? dk.volume : (dk.masterVolume != null ? dk.masterVolume : 65))), 0, 100, 65);
       var dkLoop = dk.loop === false ? '0' : '1';

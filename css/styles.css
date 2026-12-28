@@ -952,6 +952,51 @@ label.field-label, .field-label {
   display: block;
   height: 8px;
 }
+.edge-tab-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  padding-right: 2px;
+  pointer-events: none;
+}
+.edge-tab-content .edge-tab-label {
+  width: auto;
+  padding-right: 0;
+}
+.edge-tab-amb-syms {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+  user-select: none;
+}
+.edge-tab-amb-sym {
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-emoji: text;
+  color: var(--color-font-muted);
+  opacity: 0.45;
+  transition: color 0.15s ease, opacity 0.15s ease;
+}
+.edge-tab-amb-sym.is-playing {
+  color: var(--color-accent);
+  opacity: 1;
+}
+.dm-edge-tab.is-active .edge-tab-amb-sym {
+  color: var(--color-accent-contrast);
+  opacity: 0.35;
+}
+.dm-edge-tab.is-active .edge-tab-amb-sym.is-playing {
+  color: var(--color-accent-contrast);
+  opacity: 1;
+}
 
 /* Ambience Left-Side Drawer (3rd DM drawer & compact Player volume/mute drawer) */
 .ambience-drawer {

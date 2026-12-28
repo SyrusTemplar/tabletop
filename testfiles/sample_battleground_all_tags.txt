@@ -83,7 +83,7 @@ SKYITEMS=Gatehouse Arch | https://example.com/assets/items/arch_roof.png | 5x2 |
 ' BG_URL=https://example.com/assets/maps/alias_example_bg.jpg
 ' TOKEN=Legacy Alias Token | https://example.com/assets/tokens/legacy.png | 1 | A1 | #94a3b8 |  | 1 | Backward-compatible TOKEN alias
 
-# --- Fog of War (DM-controlled dark gray overlays; 0=revealed, 1=active) ---
+# --- Fog of War (DM-controlled dark overlays; 0=revealed, 1=active) ---
 # FOGEXTEND: extend all FOGITEM edges on all sides in square units (0 to 4, clamped at map borders; default 0)
 FOGEXTEND=0
 # Format:

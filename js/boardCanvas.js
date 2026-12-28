@@ -21,7 +21,7 @@
       selectedItemId: null,
       selectedFogId: null,
       fogItems: options.fogItems || [],
-      dmFogOpacity: typeof options.dmFogOpacity === 'number' ? options.dmFogOpacity : 0.65,
+      dmFogOpacity: typeof options.dmFogOpacity === 'number' ? options.dmFogOpacity : 0.4,
       playerId: options.playerId,
       role: options.role,
       toolMode: 'move',
@@ -40,6 +40,9 @@
     var dropPreview = null;
     var pings = [];
     var PING_DURATION = 2600;
+    var PING_FOCUS_HOLD_MS = 450;
+    var pendingPing = null;
+    var panAnim = null;
     var longPressTimer = null;
     var longPressHold = null;
     var lastLongPressAt = 0;
@@ -172,10 +175,65 @@
       var pad = 56;
       var availW = Math.max(200, rect.width - pad * 2);
       var availH = Math.max(200, rect.height - pad * 2);
+      panAnim = null;
       state.zoom = Math.max(0.35, Math.min(1.6, Math.min(availW / bw, availH / bh)));
       state.panX = (rect.width - bw * state.zoom) / 2;
       state.panY = (rect.height - bh * state.zoom) / 2;
       updateZoomLabel();
+    }
+
+    function centerOnWorldCoords(worldCX, worldCY, obstacles, animateMs) {
+      var rect = container.getBoundingClientRect();
+      if (!rect || rect.width <= 0 || rect.height <= 0) return false;
+      var clearLeft = rect.left;
+      var clearRight = rect.right;
+      var clearTop = rect.top;
+      var clearBottom = rect.bottom;
+      if (obstacles && obstacles.length) {
+        for (var oi = 0; oi < obstacles.length; oi++) {
+          var ob = obstacles[oi];
+          if (!ob || ob.right <= clearLeft || ob.left >= clearRight || ob.bottom <= clearTop || ob.top >= clearBottom) {
+            continue;
+          }
+          var obH = ob.bottom - ob.top;
+          var overlapX = Math.min(clearRight, ob.right) - Math.max(clearLeft, ob.left);
+          var overlapY = Math.min(clearBottom, ob.bottom) - Math.max(clearTop, ob.top);
+          if (overlapY >= overlapX || obH >= (rect.height * 0.5)) {
+            var obMidX = (ob.left + ob.right) / 2;
+            if (obMidX <= (clearLeft + clearRight) / 2) {
+              clearLeft = Math.max(clearLeft, ob.right);
+            } else {
+              clearRight = Math.min(clearRight, ob.left);
+            }
+          } else {
+            var obMidY = (ob.top + ob.bottom) / 2;
+            if (obMidY <= (clearTop + clearBottom) / 2) {
+              clearTop = Math.max(clearTop, ob.bottom);
+            } else {
+              clearBottom = Math.min(clearBottom, ob.top);
+            }
+          }
+        }
+      }
+      var targetX = clearRight > clearLeft ? ((clearLeft + clearRight) / 2 - rect.left) : (rect.width / 2);
+      var targetY = clearBottom > clearTop ? ((clearTop + clearBottom) / 2 - rect.top) : (rect.height / 2);
+      var nextPanX = targetX - worldCX * state.zoom;
+      var nextPanY = targetY - worldCY * state.zoom;
+      if (animateMs && animateMs > 0) {
+        panAnim = {
+          fromX: state.panX,
+          fromY: state.panY,
+          toX: nextPanX,
+          toY: nextPanY,
+          startedAt: performance.now(),
+          duration: animateMs,
+        };
+      } else {
+        panAnim = null;
+        state.panX = nextPanX;
+        state.panY = nextPanY;
+      }
+      return true;
     }
 
     function canMoveToken(tok) {
@@ -423,6 +481,13 @@
       longPressHold = null;
     }
 
+    function clearPendingPing() {
+      if (pendingPing && pendingPing.timer) {
+        clearTimeout(pendingPing.timer);
+      }
+      pendingPing = null;
+    }
+
     function computeCellAtClient(cx, cy) {
       var w = clientToWorld(cx, cy);
       return {
@@ -557,6 +622,15 @@
 
         ctx.fillStyle = isLight ? '#f7fbfc' : '#000000';
         ctx.fillRect(0, 0, rect.width, rect.height);
+
+        if (panAnim) {
+          var pNow = performance.now();
+          var pt = panAnim.duration > 0 ? Math.min(1, Math.max(0, (pNow - panAnim.startedAt) / panAnim.duration)) : 1;
+          var pEased = 1 - Math.pow(1 - pt, 3);
+          state.panX = panAnim.fromX + (panAnim.toX - panAnim.fromX) * pEased;
+          state.panY = panAnim.fromY + (panAnim.toY - panAnim.fromY) * pEased;
+          if (pt >= 1) panAnim = null;
+        }
 
         ctx.translate(state.panX, state.panY);
         ctx.scale(state.zoom, state.zoom);
@@ -1012,12 +1086,12 @@
                 var bRects = bucket.items[bi];
                 for (var fr = 0; fr < bRects.length; fr++) {
                   var fb = getFogRectBounds(bRects[fr], room);
+                  if (fb.w <= 0 || fb.h <= 0) continue;
                   ctx.rect(fb.x, fb.y, fb.w, fb.h);
                 }
               }
-              ctx.fillStyle = (isDmView || bucket.alpha < 0.999)
-                ? ('rgba(17,24,39,' + bucket.alpha.toFixed(3) + ')')
-                : '#111827';
+              ctx.globalAlpha = bucket.alpha >= 0.999 ? 1 : bucket.alpha;
+              ctx.fillStyle = boardFill;
               ctx.fill('nonzero');
               ctx.restore();
             }
@@ -1161,6 +1235,26 @@
           ctx.beginPath();
           ctx.arc(hx, hy, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
           ctx.strokeStyle = isLight ? '#d23c27' : '#ffa500';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // DM left-click long-press ping progress ring (focus all players)
+        if (pendingPing && pendingPing.timer && !pendingPing.fired) {
+          var pRect = canvas.getBoundingClientRect();
+          var phx = pendingPing.clientX - pRect.left;
+          var phy = pendingPing.clientY - pRect.top;
+          var pProg = Math.min(1, Math.max(0, (performance.now() - pendingPing.startedAt) / PING_FOCUS_HOLD_MS));
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(phx, phy, 22, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(phx, phy, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pProg);
+          ctx.strokeStyle = state.localColor || (isLight ? '#d23c27' : '#f59e0b');
           ctx.lineWidth = 3;
           ctx.stroke();
           ctx.restore();
@@ -1312,6 +1406,7 @@
       if (e.button === 2 && state.role === 'dm' && options.onDmContextMenu) return;
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
 
+      panAnim = null;
       var info = computeCellAtClient(e.clientX, e.clientY);
       var hit = findTokenAtWorld(info.world.x, info.world.y);
 
@@ -1320,7 +1415,29 @@
         if (e.button === 1) e.preventDefault();
         var col = Math.max(0, Math.min(state.room.gridCols, info.world.x / state.room.cellSize));
         var row = Math.max(0, Math.min(state.room.gridRows, info.world.y / state.room.cellSize));
-        options.onPingMap(col, row);
+        if (e.button === 0 && state.role === 'dm') {
+          clearPendingPing();
+          var pHold = {
+            pointerId: e.pointerId,
+            clientX: e.clientX,
+            clientY: e.clientY,
+            col: col,
+            row: row,
+            startedAt: performance.now(),
+            fired: false,
+            timer: null,
+          };
+          pHold.timer = setTimeout(function () {
+            if (!pendingPing || pendingPing !== pHold || pHold.fired) return;
+            pHold.timer = null;
+            pHold.fired = true;
+            try { if (navigator.vibrate) navigator.vibrate(18); } catch (err) {}
+            options.onPingMap(pHold.col, pHold.row, { focusPlayers: true });
+          }, PING_FOCUS_HOLD_MS);
+          pendingPing = pHold;
+        } else {
+          options.onPingMap(col, row, { focusPlayers: false });
+        }
         return;
       }
 
@@ -1412,6 +1529,12 @@
     }
 
     function onPointerMove(e) {
+      if (pendingPing && e.pointerId === pendingPing.pointerId) {
+        if (!pendingPing.fired && Math.hypot(e.clientX - pendingPing.clientX, e.clientY - pendingPing.clientY) > 12) {
+          clearPendingPing();
+        }
+        return;
+      }
       if (longPressHold && e.pointerId === longPressHold.pointerId) {
         if (Math.hypot(e.clientX - longPressHold.clientX, e.clientY - longPressHold.clientY) > 10) {
           clearLongPress();
@@ -1471,6 +1594,14 @@
     function onPointerUp(e) {
       clearLongPress();
       try { if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      if (pendingPing && e.pointerId === pendingPing.pointerId) {
+        var pp = pendingPing;
+        clearPendingPing();
+        if (!pp.fired && e.type !== 'pointercancel' && options.onPingMap) {
+          options.onPingMap(pp.col, pp.row, { focusPlayers: false });
+        }
+        return;
+      }
       if (draftFog) {
         var df = draftFog;
         draftFog = null;
@@ -1554,6 +1685,7 @@
 
     function onWheel(e) {
       e.preventDefault();
+      panAnim = null;
       var rect = canvas.getBoundingClientRect();
       var mx = e.clientX - rect.left;
       var my = e.clientY - rect.top;
@@ -1764,49 +1896,19 @@
         updateZoomLabel();
       },
       fitToViewport: fitToViewport,
-      centerOnToken: function (token, obstacles) {
+      centerOnWorldCoords: centerOnWorldCoords,
+      centerOnCell: function (col, row, obstacles, animateMs) {
+        var c = Number(col);
+        var r = Number(row);
+        if (!isFinite(c) || !isFinite(r)) return false;
+        return centerOnWorldCoords(c * state.room.cellSize, r * state.room.cellSize, obstacles, animateMs);
+      },
+      centerOnToken: function (token, obstacles, animateMs) {
         if (!token) return false;
-        var rect = container.getBoundingClientRect();
-        if (!rect || rect.width <= 0 || rect.height <= 0) return false;
         var span = Math.max(1, token.sizeCells || 1) * state.room.cellSize;
         var worldCX = token.gridX * state.room.cellSize + span / 2;
         var worldCY = token.gridY * state.room.cellSize + span / 2;
-        var clearLeft = rect.left;
-        var clearRight = rect.right;
-        var clearTop = rect.top;
-        var clearBottom = rect.bottom;
-        if (obstacles && obstacles.length) {
-          for (var oi = 0; oi < obstacles.length; oi++) {
-            var ob = obstacles[oi];
-            if (!ob || ob.right <= clearLeft || ob.left >= clearRight || ob.bottom <= clearTop || ob.top >= clearBottom) {
-              continue;
-            }
-            var obW = ob.right - ob.left;
-            var obH = ob.bottom - ob.top;
-            var overlapX = Math.min(clearRight, ob.right) - Math.max(clearLeft, ob.left);
-            var overlapY = Math.min(clearBottom, ob.bottom) - Math.max(clearTop, ob.top);
-            if (overlapY >= overlapX || obH >= (rect.height * 0.5)) {
-              var obMidX = (ob.left + ob.right) / 2;
-              if (obMidX <= (clearLeft + clearRight) / 2) {
-                clearLeft = Math.max(clearLeft, ob.right);
-              } else {
-                clearRight = Math.min(clearRight, ob.left);
-              }
-            } else {
-              var obMidY = (ob.top + ob.bottom) / 2;
-              if (obMidY <= (clearTop + clearBottom) / 2) {
-                clearTop = Math.max(clearTop, ob.bottom);
-              } else {
-                clearBottom = Math.min(clearBottom, ob.top);
-              }
-            }
-          }
-        }
-        var targetX = clearRight > clearLeft ? ((clearLeft + clearRight) / 2 - rect.left) : (rect.width / 2);
-        var targetY = clearBottom > clearTop ? ((clearTop + clearBottom) / 2 - rect.top) : (rect.height / 2);
-        state.panX = targetX - worldCX * state.zoom;
-        state.panY = targetY - worldCY * state.zoom;
-        return true;
+        return centerOnWorldCoords(worldCX, worldCY, obstacles, animateMs);
       },
       setActiveDragToken: function (payload) { activeDragNewToken = payload; },
       startMovingItem: function (itemId) {
@@ -1842,6 +1944,8 @@
       destroy: function () {
         destroyed = true;
         clearLongPress();
+        clearPendingPing();
+        panAnim = null;
         cancelAnimationFrame(rafId);
         window.removeEventListener('keydown', onKeyDown);
         canvas.removeEventListener('pointerdown', onPointerDown);

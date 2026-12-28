@@ -687,15 +687,7 @@
     } catch (e) {}
     var premadeMaps = [];
     var toastTimer = null;
-    var dmFogOpacityPct = 65;
-    if (isDm) {
-      try {
-        var savedFogOp = Number(localStorage.getItem('vtt_dm_fog_opacity'));
-        if (Number.isFinite(savedFogOp) && savedFogOp >= 0 && savedFogOp <= 100) {
-          dmFogOpacityPct = Math.round(savedFogOp);
-        }
-      } catch (e) {}
-    }
+    var dmFogOpacityPct = 40;
     var currentToolMode = 'move';
     var orderDrawerOpen = false;
     var orderRows = [];
@@ -724,7 +716,7 @@
       window.history.replaceState({}, '', u.toString());
     } catch (e) {}
 
-    function buildVerticalTrapezoidTab(id, label, titleText, heightPx) {
+    function buildVerticalTrapezoidTab(id, label, titleText, heightPx, extraRightHtml) {
       var w = 34;
       var h = heightPx;
       var slant = 14;
@@ -734,13 +726,16 @@
       }).join('');
       var polyPts = '0,0 ' + (w - 1) + ',' + slant + ' ' + (w - 1) + ',' + (h - slant) + ' 0,' + h;
       var strokePts = '0,0.6 ' + (w - 1) + ',' + slant + ' ' + (w - 1) + ',' + (h - slant) + ' 0,' + (h - 0.6);
+      var innerHtml = extraRightHtml
+        ? ('  <span class="edge-tab-content"><span class="edge-tab-label">' + charsHtml + '</span>' + extraRightHtml + '</span>')
+        : ('  <span class="edge-tab-label">' + charsHtml + '</span>');
       return (
         '<button id="' + C.escapeHtml(id) + '" type="button" class="dm-edge-tab" role="tab" aria-selected="false" aria-expanded="false" aria-label="' + C.escapeHtml(label) + '" title="' + C.escapeHtml(titleText) + '" style="height:' + h + 'px">' +
         '  <svg class="edge-tab-bg" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">' +
         '    <polygon class="edge-tab-fill" points="' + polyPts + '"></polygon>' +
         '    <polyline class="edge-tab-stroke" points="' + strokePts + '"></polyline>' +
         '  </svg>' +
-        '  <span class="edge-tab-label">' + charsHtml + '</span>' +
+        innerHtml +
         '</button>'
       );
     }
@@ -797,7 +792,7 @@
       '      <div class="canvas-tools">' +
       '        <button id="tool-move" type="button" class="btn sm active-chip">Move</button>' +
       '        <button id="tool-pan" type="button" class="btn sm ghost">Pan</button>' +
-      '        <button id="tool-ping" type="button" class="btn sm ghost" title="Ping map (Middle-click or Alt+Click)">Ping</button>' +
+      '        <button id="tool-ping" type="button" class="btn sm ghost" title="' + (isDm ? 'Ping map (Middle-click or Alt+Click; hold Left-click to center all players)' : 'Ping map (Middle-click or Alt+Click)') + '">Ping</button>' +
       '        <span class="tool-sep"></span>' +
       '        <div id="draw-menu-wrap" class="draw-menu-wrap">' +
       '          <button id="tool-draw-menu" type="button" class="btn sm ghost" aria-haspopup="menu" aria-expanded="false" title="Drawing tools">' +
@@ -885,7 +880,17 @@
         '    <div id="dm-left-tab-rail" class="dm-left-tab-rail" role="tablist" aria-label="Left side drawers">' +
         buildVerticalTrapezoidTab('dm-tab-tools', 'Map Tools', 'Toggle Map Tools drawer', 156) +
         buildVerticalTrapezoidTab('dm-tab-init', 'Initiative', 'Toggle Initiative drawer', 176) +
-        buildVerticalTrapezoidTab('dm-tab-ambience', 'Ambience', 'Toggle Ambience audio drawer', 152) +
+        buildVerticalTrapezoidTab(
+          'dm-tab-ambience',
+          'Ambience',
+          'Toggle Ambience audio drawer',
+          152,
+          '<span class="edge-tab-amb-syms" aria-hidden="true">' +
+          '  <span id="dm-tab-amb-sym-0" class="edge-tab-amb-sym">&#9834;</span>' +
+          '  <span id="dm-tab-amb-sym-1" class="edge-tab-amb-sym">&#9834;</span>' +
+          '  <span id="dm-tab-amb-sym-2" class="edge-tab-amb-sym">&#9834;</span>' +
+          '</span>'
+        ) +
         '    </div>'
       : '') +
       '    <div id="ctx-root"></div>' +
@@ -1181,8 +1186,12 @@
             showToast('Added ' + M.formatFogRect(rect) + ' to "' + target.name + '".');
           }
         : null,
-      onPingMap: function (col, row) {
-        sendMsg({ type: 'map:ping', col: col, row: row });
+      onPingMap: function (col, row, opts) {
+        var focusPlayers = Boolean(isDm && opts && opts.focusPlayers);
+        sendMsg({ type: 'map:ping', col: col, row: row, focusPlayers: focusPlayers });
+        if (focusPlayers) {
+          showToast('Centered all players on ping.');
+        }
       },
       onAddShape: function (s) {
         sendMsg({ type: 'shape:add', kind: s.kind, x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2 });
@@ -1687,6 +1696,9 @@
         rail.style.transform = 'translateX(0px)';
         rail.classList.remove('is-docked-clamped');
       }
+      if (typeof syncAmbienceRailIndicators === 'function') {
+        syncAmbienceRailIndicators();
+      }
     }
 
     function syncOrderButtons() {
@@ -1916,6 +1928,7 @@
       var activeCount = 0;
       var playingCount = 0;
       var streamCount = 0;
+      var remoteCount = 0;
       var ytCount = 0;
       for (var i = 0; i < decks.length; i++) {
         var st = decks[i] && decks[i].state;
@@ -1923,6 +1936,7 @@
         activeCount += 1;
         if (st.playing) playingCount += 1;
         if (st.sourceType === 'stream') streamCount += 1;
+        if (st.sourceType === 'remote') remoteCount += 1;
         if (st.sourceType === 'youtube') ytCount += 1;
       }
       if (!isDm) {
@@ -1930,14 +1944,17 @@
         return 'Status: ' + (playingCount ? ('Playing (' + playingCount + ')') : 'Paused');
       }
       if (!activeCount) return 'Mode: Idle';
-      if (streamCount && ytCount) return 'Mode: Mixed (' + activeCount + ')';
+      var activeModes = (streamCount ? 1 : 0) + (remoteCount ? 1 : 0) + (ytCount ? 1 : 0);
+      if (activeModes > 1) return 'Mode: Mixed (' + activeCount + ')';
       if (ytCount) return 'Mode: YouTube Sync';
+      if (remoteCount) return 'Mode: Remote Sync';
       return 'Mode: WebRTC Mix';
     }
 
     function getAmbienceModeBadge(st) {
       if (!st || st.sourceType === 'none') return 'Idle';
       if (st.sourceType === 'youtube') return 'YouTube Audio';
+      if (st.sourceType === 'remote') return 'Remote Audio';
       return 'Audio Stream';
     }
 
@@ -1949,6 +1966,9 @@
       if (st.sourceType === 'stream' && isDm) {
         var peers = peerCount || 0;
         return (st.playing ? 'Streaming' : 'Paused') + ' · ' + peers + ' linked';
+      }
+      if (st.sourceType === 'remote' && isDm) {
+        return st.playing ? 'Playing (Synced)' : 'Paused';
       }
       return st.playing ? 'Playing' : 'Paused';
     }
@@ -2020,11 +2040,28 @@
       }
     }
 
+    function syncAmbienceRailIndicators(optSnap) {
+      if (!isDm) return;
+      var snap = optSnap || (ambienceCtrl ? ambienceCtrl.getSnapshot() : null);
+      var decks = snap && Array.isArray(snap.decks)
+        ? snap.decks
+        : (state && state.ambience && Array.isArray(state.ambience.decks) ? state.ambience.decks : []);
+      for (var t = 0; t < 3; t++) {
+        var entry = decks[t];
+        var dObj = entry && entry.state ? entry.state : entry;
+        var sym = document.getElementById('dm-tab-amb-sym-' + t);
+        if (sym) {
+          sym.classList.toggle('is-playing', Boolean(dObj && dObj.sourceType !== 'none' && dObj.playing));
+        }
+      }
+    }
+
     function updateAmbienceLiveElements(snap) {
       if (!isDm) {
         syncPlayerAmbienceToolbar(snap);
         return;
       }
+      syncAmbienceRailIndicators(snap);
       if (!ambienceDrawerOpen) return;
       var el = document.getElementById('ambience-drawer');
       if (!el || !snap || !snap.state) return;
@@ -2133,9 +2170,13 @@
 
         var brNoteEl = document.getElementById('amb-bitrate-note');
         if (brNoteEl) {
-          brNoteEl.textContent = st.sourceType === 'youtube'
-            ? 'YouTube manages bitrate adaptively. The header bitrate slider caps streamed audio files and direct URLs.'
-            : 'All 3 players mix into one DM audio stream capped by the header bitrate slider (default 32 kbps).';
+          if (st.sourceType === 'youtube') {
+            brNoteEl.textContent = 'YouTube manages bitrate adaptively. The header bitrate slider caps streamed audio files.';
+          } else if (st.sourceType === 'remote') {
+            brNoteEl.textContent = 'Players load this remote audio file directly in sync with your playback and fades.';
+          } else {
+            brNoteEl.textContent = 'All 3 players mix into one DM audio stream capped by the header bitrate slider (default 32 kbps).';
+          }
         }
       } else {
         var anyBuf = decks.some(function (d) { return d && d.isBuffering; });
@@ -2264,13 +2305,13 @@
           '  <div class="ambience-card">' +
           '    <div class="label" style="margin:0">Player ' + (idx + 1) + ' Track Source</div>' +
           '    <div class="row" style="gap:6px">' +
-          '      <input id="amb-url-input" class="input sm flex-1" type="text" placeholder="YouTube or direct audio URL..." value="' + C.escapeHtml(initialDraft) + '" aria-label="YouTube or direct audio URL">' +
+          '      <input id="amb-url-input" class="input sm flex-1" type="text" placeholder="YouTube or remote audio file URL..." value="' + C.escapeHtml(initialDraft) + '" aria-label="YouTube or remote audio file URL">' +
           '      <button id="amb-load-btn" type="button" class="btn primary sm">Load</button>' +
           '    </div>' +
           '    <div class="row-between" style="gap:8px;flex-wrap:wrap">' +
           '      <label class="btn surface sm ambience-file-btn" for="amb-file-input">' + SVG.upload + '<span>Pick Audio File</span></label>' +
           '      <input id="amb-file-input" type="file" accept="audio/*" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">' +
-          '      <span class="muted-note">MP3, OGG, WAV, WebM</span>' +
+          '      <span class="muted-note">MP3, OGG, WAV, M4A, WebM</span>' +
           '    </div>' +
           '  </div>' +
           '  <div class="ambience-card">' +
@@ -2307,8 +2348,10 @@
           '    </div>' +
           '    <div id="amb-bitrate-note" class="ambience-note">' +
           (st.sourceType === 'youtube'
-            ? 'YouTube manages bitrate adaptively. The header bitrate slider caps streamed audio files and direct URLs.'
-            : 'All 3 players mix into one DM audio stream capped by the header bitrate slider (default 32 kbps).') +
+            ? 'YouTube manages bitrate adaptively. The header bitrate slider caps streamed audio files.'
+            : (st.sourceType === 'remote'
+                ? 'Players load this remote audio file directly in sync with your playback and fades.'
+                : 'All 3 players mix into one DM audio stream capped by the header bitrate slider (default 32 kbps).')) +
           '    </div>' +
           '  </div>' +
           '  <div id="amb-alert-box" class="ambience-alert hidden"></div>' +
@@ -2491,6 +2534,7 @@
             syncPlayerAmbienceToolbar(snap);
             return;
           }
+          syncAmbienceRailIndicators(snap);
           if (!ambienceDrawerOpen) return;
           if (snap && snap.metaOnly) updateAmbienceLiveElements(snap);
           else renderAmbienceDrawer();
@@ -4874,7 +4918,9 @@
       window.removeEventListener('resize', onResizeSidebar);
       document.removeEventListener('click', onDocClickCloseDrawMenu);
       document.removeEventListener('keydown', onDocKeyCloseDrawMenu);
-      if (!isDm) {
+      if (isDm) {
+        document.removeEventListener('pointerdown', onDocPointerDownCloseLeftDrawers, true);
+      } else {
         document.removeEventListener('pointerdown', onPlayerUnlockAudioGesture, true);
         document.removeEventListener('keydown', onPlayerUnlockAudioGesture, true);
       }
@@ -4925,6 +4971,22 @@
     };
     document.addEventListener('click', onDocClickCloseDrawMenu);
     document.addEventListener('keydown', onDocKeyCloseDrawMenu);
+    var onDocPointerDownCloseLeftDrawers = function (e) {
+      if (!isDm || (!dmPanelOpen && !orderDrawerOpen && !ambienceDrawerOpen)) return;
+      var targetEl = (e.target && e.target.nodeType === 1)
+        ? e.target
+        : (e.target && e.target.parentElement ? e.target.parentElement : null);
+      if (targetEl && typeof targetEl.closest === 'function' &&
+          targetEl.closest('#dm-drawer, #order-drawer, #ambience-drawer, #dm-left-tab-rail')) {
+        return;
+      }
+      if (dmPanelOpen) setDmPanelOpen(false);
+      if (orderDrawerOpen) setOrderDrawerOpen(false);
+      if (ambienceDrawerOpen) setAmbienceDrawerOpen(false);
+    };
+    if (isDm) {
+      document.addEventListener('pointerdown', onDocPointerDownCloseLeftDrawers, true);
+    }
 
     function setActiveTool(mode) {
       currentToolMode = mode;
@@ -5154,6 +5216,13 @@
         case 'room:state':
           state = msg.state;
           state.tokens = P2P.sortTokensByTurnOrder(state.tokens || [], state.room && state.room.turnOrder);
+          if (isDm) {
+            dmFogOpacityPct = 40;
+            var resetFogSlider = document.getElementById('fog-opacity-slider');
+            var resetFogVal = document.getElementById('fog-opacity-val');
+            if (resetFogSlider) resetFogSlider.value = '40';
+            if (resetFogVal) resetFogVal.textContent = '40%';
+          }
           if (isDm && orderDrawerOpen) syncOrderRowsWithTokens(false);
           if (ambienceCtrl && msg.state && msg.state.ambience) ambienceCtrl.applyRemoteState(msg.state.ambience);
           break;
@@ -5363,6 +5432,9 @@
           break;
         case 'map:ping':
           board.addPing(msg.ping);
+          if (!isDm && msg.ping && msg.ping.focusPlayers && msg.ping.senderRole === 'dm') {
+            board.centerOnCell(msg.ping.col, msg.ping.row, getOpenTrayRects(), 320);
+          }
           return;
         case 'shape:added':
           state.shapes = state.shapes || [];

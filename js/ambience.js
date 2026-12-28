@@ -51,7 +51,25 @@
       if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
         return parsed.toString();
       }
+      return null;
     } catch (e) {}
+    if (global && global.location && (global.location.protocol === 'https:' || global.location.protocol === 'http:')) {
+      var looksRelativePath = !/\s/.test(s) && (
+        s.indexOf('/') === 0 ||
+        s.indexOf('./') === 0 ||
+        s.indexOf('../') === 0 ||
+        s.indexOf('/') !== -1 ||
+        /\.(?:mp3|ogg|oga|opus|wav|m4a|aac|flac|webm|weba)(?:[?#].*)?$/i.test(s)
+      );
+      if (looksRelativePath) {
+        try {
+          var rel = new URL(s, global.location.href);
+          if (rel.protocol === 'https:' || rel.protocol === 'http:') {
+            return rel.toString();
+          }
+        } catch (e2) {}
+      }
+    }
     return null;
   }
 
@@ -211,7 +229,7 @@
     if (!raw || typeof raw !== 'object') return createEmptyDeck(slot);
     var srcType = raw.sourceType === 'youtube'
       ? 'youtube'
-      : (raw.sourceType === 'stream' ? 'stream' : 'none');
+      : (raw.sourceType === 'remote' ? 'remote' : (raw.sourceType === 'stream' ? 'stream' : 'none'));
     var ytId = '';
     if (srcType === 'youtube') {
       var cand = String(raw.youtubeId || '').trim();
@@ -221,9 +239,13 @@
     var srcUrl = String(raw.sourceUrl || '').trim();
     if (srcType === 'youtube') {
       srcUrl = 'https://www.youtube.com/watch?v=' + ytId;
+    } else if (srcType === 'remote') {
+      srcUrl = sanitizeAudioUrl(srcUrl) || '';
+      if (!srcUrl) srcType = 'none';
     } else if (srcType === 'stream') {
       if (srcUrl.indexOf('local:') !== 0) {
         srcUrl = sanitizeAudioUrl(srcUrl) || '';
+        if (!srcUrl) srcType = 'none';
       }
     } else {
       srcUrl = '';
@@ -401,8 +423,14 @@
         fadeGain: null,
         fadeScheduledForEnd: false,
         isPendingUrl: false,
+        streamAutoPlayPending: false,
         fadeOutTimer: null,
         ytFadeTimer: null,
+        /* Synced direct remote HTML5 <audio> branch (works without CORS headers) */
+        remoteDirectAudioEl: null,
+        remoteDirectLoadedUrl: '',
+        remoteDirectLastVol: -1,
+        remoteFadeTimer: null,
       });
     }
     var activeBgFadeOuts = 0;
@@ -1022,6 +1050,17 @@
               scheduleStreamFadeOut(idx, rem);
             }
           }
+        } else if (deck.sourceType === 'remote' && rt.remoteDirectAudioEl && deck.playing) {
+          anyPlaying = true;
+          if (isDm) {
+            var rPos = Number(rt.remoteDirectAudioEl.currentTime) || 0;
+            deck.positionSec = rPos;
+            deck.updatedAt = Date.now();
+            if (Number.isFinite(rt.remoteDirectAudioEl.duration) && rt.remoteDirectAudioEl.duration > 0) {
+              deck.durationSec = rt.remoteDirectAudioEl.duration;
+            }
+          }
+          applyRemoteDirectVolume(idx);
         } else if (deck.playing) {
           anyPlaying = true;
         }
@@ -1031,16 +1070,287 @@
       }
     }, 200);
 
+    /* ---- Direct Remote Audio Helpers (Synced HTML5 <audio>, no CORS required) ---- */
+    function getEffectiveRemoteDirectVolume(idx) {
+      var deck = state.decks[idx];
+      var rt = runtimes[idx];
+      if (!deck || !rt || localMuted) return 0;
+      var pos = getCurrentPosition(idx);
+      var fade = computeFadeMultiplier(pos, deck.durationSec, deck.playing, rt.fadeInAt, Date.now());
+      var base = (clampVolume(deck.volume) / 100) * (clampVolume(localVolume) / 100);
+      return Math.max(0, Math.min(1, base * fade));
+    }
+
+    function applyRemoteDirectVolume(idx) {
+      var rt = runtimes[idx];
+      if (!rt || !rt.remoteDirectAudioEl) return;
+      var vol = getEffectiveRemoteDirectVolume(idx);
+      rt.remoteDirectLastVol = vol;
+      rt.remoteDirectAudioEl.muted = Boolean(localMuted);
+      rt.remoteDirectAudioEl.volume = vol;
+    }
+
+    function destroyRemoteDirectAudio(idx) {
+      var rt = runtimes[idx];
+      if (!rt) return;
+      if (rt.remoteFadeTimer) {
+        clearInterval(rt.remoteFadeTimer);
+        rt.remoteFadeTimer = null;
+      }
+      if (rt.remoteDirectAudioEl) {
+        try { rt.remoteDirectAudioEl.pause(); } catch (e) {}
+        try { rt.remoteDirectAudioEl.src = ''; } catch (e) {}
+        rt.remoteDirectAudioEl = null;
+      }
+      rt.remoteDirectLoadedUrl = '';
+      rt.remoteDirectLastVol = -1;
+    }
+
+    function fadeOutRemoteDirectAndThen(idx, durationMs, onDone) {
+      var rt = runtimes[idx];
+      if (!rt || !rt.remoteDirectAudioEl) {
+        if (onDone) onDone();
+        return;
+      }
+      if (rt.remoteFadeTimer) {
+        clearInterval(rt.remoteFadeTimer);
+        rt.remoteFadeTimer = null;
+      }
+      var audioEl = rt.remoteDirectAudioEl;
+      var startVol = Math.max(0, Math.min(1, Number(audioEl.volume) || 0));
+      if (startVol <= 0.005 || audioEl.paused) {
+        if (onDone) onDone();
+        return;
+      }
+      var steps = Math.max(2, Math.round(durationMs / 40));
+      var step = 0;
+      rt.remoteFadeTimer = setInterval(function () {
+        step += 1;
+        var ratio = Math.max(0, 1 - step / steps);
+        var v = Math.max(0, Math.min(1, startVol * ratio));
+        try { audioEl.volume = v; } catch (e) {}
+        if (rt.remoteDirectAudioEl === audioEl) rt.remoteDirectLastVol = v;
+        if (step >= steps || destroyed || rt.remoteDirectAudioEl !== audioEl) {
+          clearInterval(rt.remoteFadeTimer);
+          if (rt.remoteFadeTimer) rt.remoteFadeTimer = null;
+          if (onDone) onDone();
+        }
+      }, 40);
+    }
+
+    function fadeOutAndDestroyRemoteDirect(audioEl, durationMs) {
+      if (!audioEl) return;
+      var startVol = Math.max(0, Math.min(1, Number(audioEl.volume) || 0));
+      if (startVol <= 0.005 || audioEl.paused) {
+        try { audioEl.pause(); } catch (e) {}
+        try { audioEl.src = ''; } catch (e) {}
+        return;
+      }
+      var steps = Math.max(2, Math.round(durationMs / 40));
+      var step = 0;
+      var timer = setInterval(function () {
+        step += 1;
+        var v = Math.max(0, Math.min(1, startVol * Math.max(0, 1 - step / steps)));
+        try { audioEl.volume = v; } catch (e) {}
+        if (step >= steps || destroyed) {
+          clearInterval(timer);
+          try { audioEl.pause(); } catch (e) {}
+          try { audioEl.src = ''; } catch (e) {}
+        }
+      }, 40);
+    }
+
+    function syncRemoteDirectPlayback(idx) {
+      var deck = state.decks[idx];
+      var rt = runtimes[idx];
+      if (!deck || !rt || !rt.remoteDirectAudioEl || deck.sourceType !== 'remote') return;
+      var el = rt.remoteDirectAudioEl;
+      var targetPos = computeEffectivePosition(deck);
+      try {
+        var cur = Number(el.currentTime) || 0;
+        if (el.readyState >= 1 && Math.abs(cur - targetPos) > 2.2) {
+          el.currentTime = targetPos;
+        }
+      } catch (e) {}
+      if (deck.playing) {
+        cancelPendingFade(idx);
+        if (!rt.fadeInAt) rt.fadeInAt = Date.now();
+        applyRemoteDirectVolume(idx);
+        var p = el.play();
+        if (p && typeof p.then === 'function') {
+          p.then(function () {
+            if (destroyed || rt.remoteDirectAudioEl !== el) return;
+            rt.autoplayBlocked = false;
+            rt.isBuffering = false;
+            rt.statusText = '';
+            rt.errorText = '';
+            notify(true, idx);
+          }).catch(function () {
+            if (destroyed || rt.remoteDirectAudioEl !== el) return;
+            if (!el.error) {
+              rt.autoplayBlocked = true;
+              rt.isBuffering = false;
+              rt.statusText = isDm ? 'Paused' : '';
+              if (isDm) {
+                state.decks[idx].playing = false;
+                emitState();
+              }
+              notify(true, idx);
+            }
+          });
+        }
+      } else {
+        rt.autoplayBlocked = false;
+        rt.isBuffering = false;
+        rt.statusText = '';
+        if (!el.paused) {
+          fadeOutRemoteDirectAndThen(idx, ACTION_FADE_MS, function () {
+            if (!state.decks[idx].playing && rt.remoteDirectAudioEl === el) {
+              try { el.pause(); } catch (e) {}
+            }
+          });
+        } else {
+          try { el.pause(); } catch (e) {}
+        }
+      }
+    }
+
+    function ensureRemoteDirectAudio(idx, srcUrl, autoPlay) {
+      var rt = runtimes[idx];
+      var deck = state.decks[idx];
+      if (!rt || !deck || !srcUrl) return;
+      if (rt.remoteDirectAudioEl && rt.remoteDirectLoadedUrl === srcUrl) {
+        syncRemoteDirectPlayback(idx);
+        return;
+      }
+      destroyYtPlayer(idx);
+      teardownDeckStream(idx);
+      destroyRemoteDirectAudio(idx);
+
+      rt.errorText = '';
+      rt.isBuffering = Boolean(autoPlay);
+      rt.statusText = autoPlay ? 'Buffering...' : '';
+      rt.autoplayBlocked = false;
+
+      var audio = new Audio();
+      audio.preload = 'auto';
+      audio.playsInline = true;
+      audio.loop = false;
+      audio.src = srcUrl;
+      rt.remoteDirectAudioEl = audio;
+      rt.remoteDirectLoadedUrl = srcUrl;
+
+      audio.addEventListener('waiting', function () {
+        if (destroyed || rt.remoteDirectAudioEl !== audio) return;
+        rt.isBuffering = true;
+        rt.statusText = 'Buffering...';
+        notify(true, idx);
+      });
+      audio.addEventListener('playing', function () {
+        if (destroyed || rt.remoteDirectAudioEl !== audio) return;
+        rt.isBuffering = false;
+        rt.statusText = '';
+        rt.errorText = '';
+        rt.autoplayBlocked = false;
+        notify(true, idx);
+      });
+      audio.addEventListener('canplay', function () {
+        if (destroyed || rt.remoteDirectAudioEl !== audio) return;
+        if (!state.decks[idx].playing) {
+          rt.isBuffering = false;
+          rt.statusText = '';
+          notify(true, idx);
+        }
+      });
+      audio.addEventListener('loadedmetadata', function () {
+        if (destroyed || rt.remoteDirectAudioEl !== audio) return;
+        var dur = Number.isFinite(audio.duration) ? audio.duration : 0;
+        if (isDm && dur > 0) {
+          state.decks[idx].durationSec = dur;
+          emitState();
+        }
+        var targetPos = computeEffectivePosition(state.decks[idx]);
+        if (targetPos > 0.5) {
+          try { audio.currentTime = dur > 0 ? Math.min(dur, targetPos) : targetPos; } catch (e) {}
+        }
+        rt.isBuffering = false;
+        rt.statusText = '';
+        notify(true, idx);
+      });
+      audio.addEventListener('ended', function () {
+        if (destroyed || rt.remoteDirectAudioEl !== audio) return;
+        var d = state.decks[idx];
+        if (d.loop) {
+          rt.fadeInAt = Date.now();
+          try { audio.currentTime = 0; } catch (e) {}
+          applyRemoteDirectVolume(idx);
+          if (isDm) {
+            d.positionSec = 0;
+            d.updatedAt = Date.now();
+            d.playing = true;
+            emitState();
+          }
+          audio.play().catch(function () {});
+        } else {
+          if (isDm) {
+            d.playing = false;
+            d.positionSec = d.durationSec || 0;
+            d.updatedAt = Date.now();
+            emitState();
+          }
+          rt.isBuffering = false;
+          rt.statusText = '';
+        }
+        notify(true, idx);
+      });
+      audio.addEventListener('error', function () {
+        if (destroyed || rt.remoteDirectAudioEl !== audio) return;
+        rt.isBuffering = false;
+        rt.statusText = '';
+        rt.errorText = 'Could not play this remote audio file. Verify the direct URL (MP3, OGG, WAV, M4A, WebM) is reachable.';
+        if (isDm) {
+          state.decks[idx].playing = false;
+          emitState();
+        }
+        notify(true, idx);
+      });
+
+      syncRemoteDirectPlayback(idx);
+      notify(false, idx);
+    }
+
+    function startRemoteDirectDeck(idx, srcUrl, title, autoPlay) {
+      var deck = state.decks[idx];
+      var rt = runtimes[idx];
+      if (!deck || !rt) return;
+      var shouldPlay = Boolean(autoPlay);
+      rt.fadeInAt = shouldPlay ? Date.now() : 0;
+      rt.remoteDirectLastVol = -1;
+      deck.sourceType = 'remote';
+      deck.sourceUrl = srcUrl;
+      deck.youtubeId = '';
+      deck.title = title || getUrlTitle(srcUrl);
+      deck.loop = true;
+      deck.playing = shouldPlay;
+      deck.positionSec = 0;
+      deck.durationSec = 0;
+      deck.updatedAt = Date.now();
+      emitState();
+      ensureRemoteDirectAudio(idx, srcUrl, shouldPlay);
+    }
+
     /* ---- Local Stream Deck Loader ---- */
     function startLocalStreamSource(idx, src, title, sourceLabel, isObjectUrl, autoPlay) {
       var rt = runtimes[idx];
       var deck = state.decks[idx];
       destroyYtPlayer(idx);
+      destroyRemoteDirectAudio(idx);
       teardownDeckStream(idx);
       rt.errorText = '';
       rt.isBuffering = Boolean(autoPlay);
       rt.statusText = autoPlay ? 'Buffering...' : '';
       rt.isPendingUrl = !autoPlay;
+      rt.streamAutoPlayPending = Boolean(autoPlay);
       if (isObjectUrl) rt.localObjectUrl = src;
 
       try {
@@ -1096,6 +1406,7 @@
       });
       audio.addEventListener('playing', function () {
         if (destroyed || rt.localAudioEl !== audio) return;
+        rt.streamAutoPlayPending = false;
         rt.isBuffering = false;
         rt.statusText = '';
         rt.errorText = '';
@@ -1103,6 +1414,7 @@
       });
       audio.addEventListener('canplay', function () {
         if (destroyed || rt.localAudioEl !== audio) return;
+        rt.streamAutoPlayPending = false;
         if (!state.decks[idx].playing) {
           rt.isBuffering = false;
           rt.statusText = '';
@@ -1139,11 +1451,17 @@
       });
       audio.addEventListener('error', function () {
         if (destroyed || rt.localAudioEl !== audio) return;
+        if (!isObjectUrl && /^https?:\/\//i.test(src)) {
+          var resumePlay = Boolean(state.decks[idx].playing || rt.streamAutoPlayPending);
+          rt.streamAutoPlayPending = false;
+          teardownDeckStream(idx);
+          startRemoteDirectDeck(idx, src, title, resumePlay);
+          return;
+        }
+        rt.streamAutoPlayPending = false;
         rt.isBuffering = false;
         rt.statusText = '';
-        rt.errorText = isObjectUrl
-          ? 'Could not decode this audio file. Try MP3, OGG, or WAV.'
-          : 'Could not stream this URL (may block CORS). Download it and use Pick Audio File.';
+        rt.errorText = 'Could not decode this audio file. Try MP3, OGG, or WAV.';
         state.decks[idx].playing = false;
         emitState();
         notify(true, idx);
@@ -1154,6 +1472,7 @@
         scheduleStreamFadeIn(idx);
         audio.play().then(function () {
           if (destroyed || rt.localAudioEl !== audio) return;
+          rt.streamAutoPlayPending = false;
           rt.isBuffering = false;
           rt.statusText = '';
           rt.autoplayBlocked = false;
@@ -1161,6 +1480,8 @@
           notify(false, idx);
         }).catch(function () {
           if (destroyed || rt.localAudioEl !== audio) return;
+          if (audio.error) return;
+          rt.streamAutoPlayPending = false;
           rt.autoplayBlocked = true;
           rt.isBuffering = false;
           rt.statusText = 'Paused';
@@ -1235,6 +1556,10 @@
       if (rt.ytFadeTimer) {
         clearInterval(rt.ytFadeTimer);
         rt.ytFadeTimer = null;
+      }
+      if (rt.remoteFadeTimer) {
+        clearInterval(rt.remoteFadeTimer);
+        rt.remoteFadeTimer = null;
       }
     }
 
@@ -1354,12 +1679,17 @@
       rt.autoplayBlocked = false;
       rt.fadeInAt = Date.now();
       rt.ytLastVol = -1;
+      rt.remoteDirectLastVol = -1;
       rt.fadeScheduledForEnd = false;
       if (deck.sourceType === 'youtube') {
         if (rt.ytReady && rt.ytPlayer && rt.ytLoadedId === deck.youtubeId) {
           try { rt.ytPlayer.setVolume(0); } catch (e) {}
         }
         ensureYouTubeVideo(idx, deck.youtubeId, true);
+      } else if (deck.sourceType === 'remote') {
+        if (deck.sourceUrl) {
+          ensureRemoteDirectAudio(idx, deck.sourceUrl, true);
+        }
       } else if (deck.sourceType === 'stream') {
         if (!rt.localAudioEl && deck.sourceUrl && deck.sourceUrl.indexOf('http') === 0) {
           startLocalStreamSource(idx, deck.sourceUrl, deck.title || getUrlTitle(deck.sourceUrl), deck.sourceUrl, false, true);
@@ -1370,6 +1700,7 @@
           if (deck.positionSec === 0) {
             try { rt.localAudioEl.currentTime = 0; } catch (e) {}
           }
+          rt.streamAutoPlayPending = true;
           scheduleStreamFadeIn(idx);
           rt.localAudioEl.play().catch(function () {});
           syncCallsToAllRemotePeers();
@@ -1385,6 +1716,7 @@
       var rt = runtimes[idx];
       if (!isDm || deck.sourceType === 'none') return;
       cancelPendingFade(idx);
+      rt.streamAutoPlayPending = false;
       var pos = getCurrentPosition(idx);
       var wasPlaying = Boolean(deck.playing);
       deck.playing = false;
@@ -1401,6 +1733,17 @@
           });
         } else {
           try { rt.ytPlayer.pauseVideo(); } catch (e) {}
+        }
+      } else if (deck.sourceType === 'remote' && rt.remoteDirectAudioEl) {
+        if (wasPlaying) {
+          var rAudioRef = rt.remoteDirectAudioEl;
+          fadeOutRemoteDirectAndThen(idx, ACTION_FADE_MS, function () {
+            if (!state.decks[idx].playing && rt.remoteDirectAudioEl === rAudioRef) {
+              try { rAudioRef.pause(); } catch (e) {}
+            }
+          });
+        } else {
+          try { rt.remoteDirectAudioEl.pause(); } catch (e) {}
         }
       } else if (deck.sourceType === 'stream' && rt.localAudioEl) {
         if (wasPlaying && rt.fadeGain && audioCtx) {
@@ -1436,6 +1779,9 @@
           d.positionSec = Math.max(0, Number(rt.ytPlayer.getCurrentTime()) || 0);
           d.updatedAt = now;
         } catch (e) {}
+      } else if (d.sourceType === 'remote' && rt.remoteDirectAudioEl) {
+        d.positionSec = Math.max(0, Number(rt.remoteDirectAudioEl.currentTime) || 0);
+        d.updatedAt = now;
       } else if (d.sourceType === 'stream' && rt.localAudioEl) {
         d.positionSec = Math.max(0, Number(rt.localAudioEl.currentTime) || 0);
         d.updatedAt = now;
@@ -1466,6 +1812,9 @@
       if (deck.sourceType === 'youtube' && rt.ytReady && rt.ytPlayer) {
         try { rt.ytPlayer.seekTo(target, true); } catch (e) {}
         applyYtVolume(idx, true);
+      } else if (deck.sourceType === 'remote' && rt.remoteDirectAudioEl) {
+        try { rt.remoteDirectAudioEl.currentTime = target; } catch (e) {}
+        applyRemoteDirectVolume(idx);
       } else if (deck.sourceType === 'stream' && rt.localAudioEl) {
         try { rt.localAudioEl.currentTime = target; } catch (e) {}
         if (deck.playing) scheduleStreamFadeIn(idx, 0.25);
@@ -1481,6 +1830,8 @@
       deck.volume = clampVolume(pct);
       if (deck.sourceType === 'youtube') {
         applyYtVolume(idx, true);
+      } else if (deck.sourceType === 'remote') {
+        applyRemoteDirectVolume(idx);
       } else if (deck.sourceType === 'stream') {
         applyDeckGain(idx);
       }
@@ -1526,6 +1877,16 @@
         destroyYtPlayer(idx);
       }
 
+      if (wasPlaying && prevDeck.sourceType === 'remote' && rt.remoteDirectAudioEl) {
+        var oldRemoteEl = rt.remoteDirectAudioEl;
+        rt.remoteDirectAudioEl = null;
+        rt.remoteDirectLoadedUrl = '';
+        rt.remoteDirectLastVol = -1;
+        fadeOutAndDestroyRemoteDirect(oldRemoteEl, ACTION_FADE_MS);
+      } else {
+        destroyRemoteDirectAudio(idx);
+      }
+
       if (wasPlaying && prevDeck.sourceType === 'stream' && rt.localAudioEl) {
         var oldAudio = rt.localAudioEl;
         var oldSrc = rt.sourceNode;
@@ -1539,6 +1900,7 @@
         rt.localObjectUrl = null;
         rt.fadeScheduledForEnd = false;
         rt.isPendingUrl = false;
+        rt.streamAutoPlayPending = false;
         fadeOutAndTearDownStreamBranch(oldAudio, oldSrc, oldDeckGain, oldFadeGain, oldObjUrl, ACTION_FADE_MS);
       } else {
         teardownDeckStream(idx);
@@ -1557,7 +1919,10 @@
     function setLocalVolume(pct) {
       localVolume = clampVolume(pct);
       saveLocalPrefs(localVolume, localMuted);
-      for (var i = 0; i < DECK_COUNT; i++) applyYtVolume(i, true);
+      for (var i = 0; i < DECK_COUNT; i++) {
+        applyYtVolume(i, true);
+        applyRemoteDirectVolume(i);
+      }
       applyMonitorGain();
       applyRemoteAudioVolume();
       notify(true);
@@ -1566,7 +1931,10 @@
     function setLocalMuted(next) {
       localMuted = Boolean(next);
       saveLocalPrefs(localVolume, localMuted);
-      for (var i = 0; i < DECK_COUNT; i++) applyYtVolume(i, true);
+      for (var i = 0; i < DECK_COUNT; i++) {
+        applyYtVolume(i, true);
+        applyRemoteDirectVolume(i);
+      }
       applyMonitorGain();
       applyRemoteAudioVolume();
       notify(true);
@@ -1592,6 +1960,20 @@
                 rt.ytPlayer.playVideo();
               } catch (e) {}
             }
+          }
+        } else if (d.sourceType === 'remote' && rt.remoteDirectAudioEl && d.playing) {
+          applyRemoteDirectVolume(i);
+          if (wasBlocked || rt.remoteDirectAudioEl.paused) {
+            anyUnlocked = true;
+            if (!rt.fadeInAt) rt.fadeInAt = Date.now();
+            try {
+              var durR = Number.isFinite(rt.remoteDirectAudioEl.duration) ? rt.remoteDirectAudioEl.duration : 0;
+              var tPos = computeEffectivePosition(d);
+              if (rt.remoteDirectAudioEl.readyState >= 1 && Math.abs((Number(rt.remoteDirectAudioEl.currentTime) || 0) - tPos) > 2.2) {
+                rt.remoteDirectAudioEl.currentTime = durR > 0 ? Math.min(durR, tPos) : tPos;
+              }
+            } catch (e) {}
+            rt.remoteDirectAudioEl.play().catch(function () {});
           }
         } else if (d.sourceType === 'stream' && isDm && rt.localAudioEl && d.playing) {
           if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
@@ -1633,15 +2015,22 @@
           // If a map .txt was loaded on the DM with a new remote track URL, prepare it cleanly without interrupting unchanged local streams.
           if (srcChanged) {
             if (next.sourceType === 'youtube' && next.youtubeId) {
+              destroyRemoteDirectAudio(i);
               teardownDeckStream(i);
               if (next.playing) ensureYouTubeVideo(i, next.youtubeId, true);
+            } else if (next.sourceType === 'remote' && next.sourceUrl) {
+              destroyYtPlayer(i);
+              teardownDeckStream(i);
+              ensureRemoteDirectAudio(i, next.sourceUrl, Boolean(next.playing));
             } else if (next.sourceType === 'stream' && next.sourceUrl && next.sourceUrl.indexOf('http') === 0) {
               if (!rt.localAudioEl) {
                 destroyYtPlayer(i);
+                destroyRemoteDirectAudio(i);
                 startLocalStreamSource(i, next.sourceUrl, next.title || getUrlTitle(next.sourceUrl), next.sourceUrl, false, Boolean(next.playing));
               }
             } else if (next.sourceType === 'none') {
               destroyYtPlayer(i);
+              destroyRemoteDirectAudio(i);
               teardownDeckStream(i);
             }
           }
@@ -1650,6 +2039,7 @@
 
         // Player side sync
         if (next.sourceType === 'youtube' && next.youtubeId) {
+          destroyRemoteDirectAudio(i);
           var livePos = computeEffectivePosition(prev);
           if (rt.ytReady && rt.ytPlayer && rt.ytLoadedId === next.youtubeId) {
             try { livePos = Math.max(0, Number(rt.ytPlayer.getCurrentTime()) || 0); } catch (e) {}
@@ -1660,30 +2050,53 @@
           } else {
             ensureYouTubeVideo(i, next.youtubeId, next.playing);
           }
-        } else if (prev.sourceType === 'youtube' && next.sourceType !== 'youtube') {
-          if (prev.playing && rt.ytReady && rt.ytPlayer) {
-            var oldPWrap = rt.ytWrap;
-            var oldPPlayer = rt.ytPlayer;
-            var oldPVol = rt.ytLastVol > 0 ? rt.ytLastVol : getEffectiveYtVolume(i);
-            rt.ytLoadSeq += 1;
-            rt.ytWrap = null;
-            rt.ytHost = null;
-            rt.ytPlayer = null;
-            rt.ytReady = false;
-            rt.ytLoadedId = '';
-            rt.ytLastVol = -1;
-            fadeOutAndDestroyYtPlayer(oldPWrap, oldPPlayer, oldPVol, ACTION_FADE_MS);
-          } else {
-            destroyYtPlayer(i);
+        } else if (next.sourceType === 'remote' && next.sourceUrl) {
+          if (prev.sourceType === 'youtube') destroyYtPlayer(i);
+          var rLivePos = computeEffectivePosition(prev);
+          if (rt.remoteDirectAudioEl && rt.remoteDirectLoadedUrl === next.sourceUrl) {
+            rLivePos = Math.max(0, Number(rt.remoteDirectAudioEl.currentTime) || 0);
           }
-          rt.isBuffering = false;
-          rt.statusText = '';
-          rt.errorText = '';
-        } else if (next.sourceType === 'none') {
-          rt.isBuffering = false;
-          rt.statusText = '';
-          rt.errorText = '';
-          rt.autoplayBlocked = false;
+          var rPosDelta = Math.abs(rLivePos - computeEffectivePosition(next));
+          if (!srcChanged && prev.playing === next.playing && rPosDelta <= 2.2 && rt.remoteDirectAudioEl && rt.remoteDirectLoadedUrl === next.sourceUrl) {
+            applyRemoteDirectVolume(i);
+          } else {
+            ensureRemoteDirectAudio(i, next.sourceUrl, next.playing);
+          }
+        } else {
+          if (prev.sourceType === 'youtube') {
+            if (prev.playing && rt.ytReady && rt.ytPlayer) {
+              var oldPWrap = rt.ytWrap;
+              var oldPPlayer = rt.ytPlayer;
+              var oldPVol = rt.ytLastVol > 0 ? rt.ytLastVol : getEffectiveYtVolume(i);
+              rt.ytLoadSeq += 1;
+              rt.ytWrap = null;
+              rt.ytHost = null;
+              rt.ytPlayer = null;
+              rt.ytReady = false;
+              rt.ytLoadedId = '';
+              rt.ytLastVol = -1;
+              fadeOutAndDestroyYtPlayer(oldPWrap, oldPPlayer, oldPVol, ACTION_FADE_MS);
+            } else {
+              destroyYtPlayer(i);
+            }
+          }
+          if (prev.sourceType === 'remote') {
+            if (prev.playing && rt.remoteDirectAudioEl) {
+              var oldRel = rt.remoteDirectAudioEl;
+              rt.remoteDirectAudioEl = null;
+              rt.remoteDirectLoadedUrl = '';
+              rt.remoteDirectLastVol = -1;
+              fadeOutAndDestroyRemoteDirect(oldRel, ACTION_FADE_MS);
+            } else {
+              destroyRemoteDirectAudio(i);
+            }
+          }
+          if (next.sourceType !== 'stream') {
+            rt.isBuffering = false;
+            rt.statusText = '';
+            rt.errorText = '';
+            if (next.sourceType === 'none') rt.autoplayBlocked = false;
+          }
         }
       }
 
@@ -1708,6 +2121,9 @@
           return Math.max(0, Number(rt.ytPlayer.getCurrentTime()) || 0);
         } catch (e) {}
       }
+      if (deck.sourceType === 'remote' && isDm && rt.remoteDirectAudioEl) {
+        return Math.max(0, Number(rt.remoteDirectAudioEl.currentTime) || 0);
+      }
       if (deck.sourceType === 'stream' && isDm && rt.localAudioEl) {
         return Math.max(0, Number(rt.localAudioEl.currentTime) || 0);
       }
@@ -1722,6 +2138,7 @@
       for (var i = 0; i < DECK_COUNT; i++) {
         cancelPendingFade(i);
         destroyYtPlayer(i);
+        destroyRemoteDirectAudio(i);
         teardownDeckStream(i);
       }
       closeAllMediaCalls();
