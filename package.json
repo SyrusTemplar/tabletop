@@ -1,0 +1,11 @@
+{
+  "name": "tabletop-static",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Pure static HTML/CSS/JS tabletop board game using vendored PeerJS v1.5.5 for DM-hosted WebRTC peer-to-peer rooms.",
+  "scripts": {
+    "dev": "python3 -m http.server 3000 --bind 0.0.0.0",
+    "build": "echo 'Pure static site — no build step required'",
+    "lint": "for f in js/*.js; do node --check \"$f\" || exit 1; done"
+  }
+}

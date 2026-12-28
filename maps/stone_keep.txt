@@ -1,0 +1,12 @@
+# Ironbound Table - Map Initialization File
+# Lines starting with # are comments.
+# Format for tokens:
+# TOKEN=Name | ImageURL | Size | ChessLocation | RingColor | Number | Notes
+
+ROOM_NAME=Stone Keep Encounter
+GRID_COLS=30
+GRID_ROWS=30
+SQUARE_DPI=70
+GRID_COLOR=#e2e8f0
+GRID_OPACITY=0.28
+BATTLEMAP_URL=images/battlemap_stone_keep_1796366930073.jpg

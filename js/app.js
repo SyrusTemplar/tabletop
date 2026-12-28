@@ -1,0 +1,5439 @@
+/* Pure static UI controller for Player Portal, DM Host Portal, and Live P2P Game Room */
+(function (global) {
+  var C = global.VTT_CONSTANTS;
+  var M = global.VTT_MAPS;
+  var S = global.VTT_SOUND;
+  var P2P = global.VTT_P2P;
+  var BOARD = global.VTT_BOARD;
+  var DICE_3D = global.VTT_DICE_3D;
+  var AMB = global.VTT_AMBIENCE;
+
+  var SVG = {
+    shield: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    crown: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>',
+    contrast: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12v12z"/></svg>',
+    arrow: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>',
+    plus: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',
+    file: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>',
+    upload: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>',
+    globe: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>',
+    copy: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    users: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+    download: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>',
+    sliders: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>',
+    lock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+    unlock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>',
+    chat: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    vol: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>',
+    mute: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>',
+    logout: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>',
+    x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+    left: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>',
+    right: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>',
+    trash: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
+    send: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>',
+    check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>',
+    line: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="19" x2="19" y2="5"/></svg>',
+    circle: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8"/></svg>',
+    rect: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="5" width="16" height="14" rx="1.5"/></svg>',
+    copy: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    move: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>',
+    rotate: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><polyline points="21 3 21 8 16 8"/></svg>',
+    fog: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M3 19h18M6 22h12"/></svg>',
+    eye: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.8"/></svg>',
+    eyeOff: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.9 17.9A10 10 0 0 1 12 18c-6.5 0-10-6-10-6a18.5 18.5 0 0 1 5.1-5.1M9.9 4.2A9.8 9.8 0 0 1 12 4c6.5 0 10 6 10 6a18.4 18.4 0 0 1-2.2 3.2M14.1 14.1a3 3 0 0 1-4.2-4.2M3 3l18 18"/></svg>',
+    pencil: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    chevronUp: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m18 15-6-6-6 6"/></svg>',
+  };
+
+  function getRoot() {
+    return document.getElementById('root');
+  }
+
+  function themeButtonHtml(showLabel) {
+    var isLight = C.getTheme() === 'theme-light';
+    return (
+      '<button type="button" class="btn surface theme-btn js-theme-toggle" id="switch" title="Dark/Light Theme">' +
+      SVG.contrast +
+      (showLabel ? '<span class="js-theme-label">' + (isLight ? 'Light' : 'Dark') + '</span>' : '') +
+      '</button>'
+    );
+  }
+
+  function bindThemeButtons(container) {
+    container.querySelectorAll('.js-theme-toggle').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var next = C.toggleTheme();
+        container.querySelectorAll('.js-theme-label').forEach(function (lbl) {
+          lbl.textContent = next === 'theme-light' ? 'Light' : 'Dark';
+        });
+      });
+    });
+  }
+
+  function isDmMode() {
+    var forced = global.VTT_ENTRY_MODE;
+    if (forced === 'dm') return true;
+    var p = window.location.pathname.toLowerCase();
+    var h = window.location.hash.toLowerCase();
+    var q = new URLSearchParams(window.location.search);
+    return (
+      p.endsWith('/dm') ||
+      p.endsWith('/dm/') ||
+      p.endsWith('/dm.html') ||
+      h.indexOf('#/dm') === 0 ||
+      q.has('dm') ||
+      q.get('role') === 'dm'
+    );
+  }
+
+  function initialRoomCode() {
+    try {
+      return (new URLSearchParams(window.location.search).get('room') || '').toUpperCase();
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function bindImageUploadInput(fileInputId, targetUrlId, kind, onNotify) {
+    var fi = document.getElementById(fileInputId);
+    if (!fi) return;
+    fi.addEventListener('change', async function (e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        var dataUrl = await C.compressImageFile(file, kind);
+        var target = document.getElementById(targetUrlId);
+        if (target) target.value = dataUrl;
+        if (onNotify) onNotify('Loaded ' + file.name, false);
+      } catch (err) {
+        if (onNotify) onNotify((err && err.message) || 'Could not load image.', true);
+      } finally {
+        e.target.value = '';
+      }
+    });
+  }
+
+  function uploadLinkHtml(inputId, labelText) {
+    return (
+      '<label class="link-accent" style="cursor:pointer" title="Upload image from PC">' +
+      C.escapeHtml(labelText || 'Upload Image') +
+      '<input id="' + inputId + '" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/*" class="hidden">' +
+      '</label>'
+    );
+  }
+
+  function pasteLinkBtnHtml(btnId) {
+    return '<button id="' + btnId + '" type="button" class="link-accent">Paste Link</button>';
+  }
+
+  function bindPasteLinkButton(btnId, targetInputId, onNotify) {
+    var btn = document.getElementById(btnId);
+    if (!btn) return;
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var inp = document.getElementById(targetInputId);
+      if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
+        if (inp) inp.focus();
+        if (onNotify) onNotify('Clipboard paste unavailable — press Ctrl+V in the field.', true);
+        return;
+      }
+      // Call readText() synchronously inside the click gesture so browsers paste directly
+      navigator.clipboard.readText().then(function (raw) {
+        var txt = String(raw || '').trim();
+        if (inp) {
+          inp.value = '';
+          inp.value = txt;
+          try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (evErr) {}
+        }
+        if (!txt) {
+          if (onNotify) onNotify('Clipboard is empty.', true);
+          return;
+        }
+        if (onNotify) onNotify('Pasted link from clipboard', false);
+      }).catch(function () {
+        if (inp) inp.focus();
+        if (onNotify) onNotify('Clipboard access denied — press Ctrl+V in the field.', true);
+      });
+    });
+  }
+
+  function condStripHtml(conditions) {
+    var list = C.normalizeConditions ? C.normalizeConditions(conditions) : [];
+    if (!list.length) return '';
+    return (
+      '<div class="cond-strip">' +
+      list.map(function (id) {
+        var def = C.getCondition(id);
+        if (!def) return '';
+        return '<span class="cond-mini" title="' + C.escapeHtml(def.label) + '"><img src="' + def.dataUrl + '" alt="' + C.escapeHtml(def.label) + '"><span>' + C.escapeHtml(def.label) + '</span></span>';
+      }).join('') +
+      '</div>'
+    );
+  }
+
+  function condPickerHtml(selectedIds) {
+    var activeSet = {};
+    var norm = C.normalizeConditions ? C.normalizeConditions(selectedIds) : [];
+    for (var i = 0; i < norm.length; i++) activeSet[norm[i]] = true;
+    return (
+      '<div class="cond-grid" data-cond-order="' + C.escapeHtml(norm.join(',')) + '">' +
+      (C.CONDITIONS || []).map(function (def) {
+        var isOn = Boolean(activeSet[def.id]);
+        return (
+          '<button type="button" class="cond-btn js-cond-btn' + (isOn ? ' active' : '') + '" data-cond="' + def.id + '" aria-pressed="' + (isOn ? 'true' : 'false') + '">' +
+          '  <img src="' + def.dataUrl + '" alt="">' +
+          '  <span>' + C.escapeHtml(def.label) + '</span>' +
+          '</button>'
+        );
+      }).join('') +
+      '</div>'
+    );
+  }
+
+  function bindCondPicker(containerEl, onChange) {
+    if (!containerEl) return;
+    var gridEl = containerEl.querySelector('.cond-grid');
+    containerEl.querySelectorAll('.js-cond-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-cond');
+        var nextActive = !btn.classList.contains('active');
+        btn.classList.toggle('active', nextActive);
+        btn.setAttribute('aria-pressed', nextActive ? 'true' : 'false');
+        if (gridEl) {
+          var current = readCondPicker(containerEl).filter(function (x) { return x !== id; });
+          if (nextActive && id) current.push(id);
+          gridEl.setAttribute('data-cond-order', current.join(','));
+        }
+        if (onChange) onChange(readCondPicker(containerEl));
+      });
+    });
+  }
+
+  function readCondPicker(containerEl) {
+    if (!containerEl) return [];
+    var gridEl = containerEl.querySelector('.cond-grid');
+    if (gridEl && gridEl.hasAttribute('data-cond-order')) {
+      var raw = gridEl.getAttribute('data-cond-order') || '';
+      var ordered = raw ? raw.split(',').filter(Boolean) : [];
+      return C.normalizeConditions ? C.normalizeConditions(ordered) : ordered;
+    }
+    var out = [];
+    containerEl.querySelectorAll('.js-cond-btn.active').forEach(function (btn) {
+      out.push(btn.getAttribute('data-cond'));
+    });
+    return C.normalizeConditions ? C.normalizeConditions(out) : out;
+  }
+
+  /* ===================== PLAYER ENTRY ===================== */
+  var playerAutoResumeDone = false;
+
+  function renderPlayerEntry(skipAutoResume) {
+    var root = getRoot();
+    var urlCode = initialRoomCode();
+    var saved = P2P.getSavedPlayerSession ? P2P.getSavedPlayerSession() : null;
+    var hasMatchingSaved = Boolean(saved && (!urlCode || urlCode === saved.roomId));
+    var prefillCode = urlCode || (hasMatchingSaved ? saved.roomId : '');
+    var prefillName = hasMatchingSaved ? saved.playerName : 'Adventurer';
+    var rolledColors = C.rollPlayerColors ? C.rollPlayerColors(C.PLAYER_COLORS.length) : C.PLAYER_COLORS.slice();
+    var selectedColor = rolledColors[0];
+
+    var swatches = rolledColors.map(function (hex) {
+      return (
+        '<button type="button" class="swatch js-color' +
+        (hex === selectedColor ? ' selected' : '') +
+        '" data-color="' + hex + '" style="background:' + hex + '" aria-label="Select color ' + hex + '"></button>'
+      );
+    }).join('');
+
+    var savedBannerHtml = hasMatchingSaved
+      ? '<div id="saved-session-box" class="surface-box stack-sm" style="margin-top:16px">' +
+        '  <div class="row-between" style="gap:8px;flex-wrap:wrap">' +
+        '    <div>' +
+        '      <div style="font-size:12px;font-weight:700;color:var(--color-accent)">Saved Seat Found</div>' +
+        '      <div class="muted-note font-mono">' + C.escapeHtml(saved.playerName) + ' · Room ' + C.escapeHtml(saved.roomId) + '</div>' +
+        '    </div>' +
+        '    <div class="row" style="gap:6px">' +
+        '      <button id="resume-session-btn" type="button" class="btn primary sm">Resume Seat</button>' +
+        '      <button id="forget-session-btn" type="button" class="btn surface sm">New Seat</button>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>'
+      : '';
+
+    root.innerHTML =
+      '<div class="entry-shell">' +
+      '  <div class="entry-topbar">' + themeButtonHtml(true) + '</div>' +
+      '  <main class="entry-main">' +
+      '    <section class="entry-card">' +
+      '      <div class="eyebrow">' + SVG.shield + '<span>Player Portal</span></div>' +
+      '      <h1 class="entry-title">Join a Game Room</h1>' +
+      '      <p class="entry-subtitle">Enter the room code from your Dungeon Master and your true name to join the game.</p>' +
+      '      <div id="entry-error" class="alert-error hidden"></div>' +
+             savedBannerHtml +
+      '      <form id="player-join-form" class="stack-lg" style="margin-top:22px">' +
+      '        <div>' +
+      '          <label class="field-label" for="room-code">Room Code</label>' +
+      '          <input id="room-code" class="input mono upper" type="text" maxlength="12" required placeholder="e.g. K9X4M2" value="' + C.escapeHtml(prefillCode) + '">' +
+      '        </div>' +
+      '        <div>' +
+      '          <label class="field-label" for="player-name">Player Name</label>' +
+      '          <input id="player-name" class="input" type="text" maxlength="40" required value="' + C.escapeHtml(prefillName) + '">' +
+      '        </div>' +
+      '        <div>' +
+      '          <span class="field-label">Player Accent Color</span>' +
+      '          <div class="swatches">' + swatches + '</div>' +
+      '        </div>' +
+      '        <button id="join-btn" type="submit" class="btn primary lg">' + SVG.arrow + '<span>Enter Game Room</span></button>' +
+      '      </form>' +
+      '    </section>' +
+      '  </main>' +
+      '</div>';
+
+    bindThemeButtons(root);
+
+    root.querySelectorAll('.js-color').forEach(function (el) {
+      el.addEventListener('click', function () {
+        selectedColor = el.getAttribute('data-color');
+        root.querySelectorAll('.js-color').forEach(function (s) { s.classList.remove('selected'); });
+        el.classList.add('selected');
+      });
+    });
+
+    var form = document.getElementById('player-join-form');
+    var errEl = document.getElementById('entry-error');
+    var btn = document.getElementById('join-btn');
+    var resumeBtn = document.getElementById('resume-session-btn');
+    var forgetBtn = document.getElementById('forget-session-btn');
+
+    function setBusy(busy, label) {
+      btn.disabled = busy;
+      btn.querySelector('span').textContent = label || 'Enter Game Room';
+      if (resumeBtn) resumeBtn.disabled = busy;
+      if (forgetBtn) forgetBtn.disabled = busy;
+    }
+
+    async function attemptResumeSaved() {
+      if (!saved) return;
+      errEl.classList.add('hidden');
+      setBusy(true, 'Resuming seat in ' + saved.roomId + '...');
+      try {
+        var session = await P2P.joinHostedRoom({
+          roomId: saved.roomId,
+          sessionToken: saved.sessionToken,
+          playerName: saved.playerName,
+          role: 'player',
+          color: saved.color,
+          fallbackToJoin: false,
+          onStatus: function (msg) { setBusy(true, msg); },
+        });
+        renderGameRoom(session);
+      } catch (err) {
+        var msg = (err && err.message) || 'Could not reconnect to the DM host room.';
+        var expired = msg === 'Session expired or invalid.';
+        errEl.textContent = expired
+          ? 'Your previous session expired — click Enter Game Room to rejoin.'
+          : msg;
+        errEl.classList.remove('hidden');
+        if (expired) {
+          saved = null;
+          var sbox = document.getElementById('saved-session-box');
+          if (sbox) sbox.remove();
+        }
+        setBusy(false, 'Enter Game Room');
+      }
+    }
+
+    if (resumeBtn) {
+      resumeBtn.addEventListener('click', function () { attemptResumeSaved(); });
+    }
+    if (forgetBtn) {
+      forgetBtn.addEventListener('click', function () {
+        if (P2P.clearPlayerSession) P2P.clearPlayerSession();
+        saved = null;
+        var sbox = document.getElementById('saved-session-box');
+        if (sbox) sbox.remove();
+      });
+    }
+
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      errEl.classList.add('hidden');
+      var code = document.getElementById('room-code').value.trim().toUpperCase();
+      var name = document.getElementById('player-name').value.trim() || 'Adventurer';
+      if (!code) {
+        errEl.textContent = 'Enter the room code shared by your DM.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      var curSaved = P2P.getSavedPlayerSession ? P2P.getSavedPlayerSession() : null;
+      var reuseToken = (curSaved && curSaved.roomId === code) ? curSaved.sessionToken : undefined;
+      setBusy(true, reuseToken ? 'Rejoining Room...' : 'Connecting to Room...');
+      try {
+        var session = await P2P.joinHostedRoom({
+          roomId: code,
+          sessionToken: reuseToken,
+          fallbackToJoin: Boolean(reuseToken),
+          playerName: name,
+          role: 'player',
+          color: selectedColor,
+          onStatus: function (msg) { setBusy(true, msg); },
+        });
+        renderGameRoom(session);
+      } catch (err) {
+        errEl.textContent = (err && err.message) || 'Could not connect to the DM host room.';
+        errEl.classList.remove('hidden');
+        setBusy(false, 'Enter Game Room');
+      }
+    });
+
+    if (hasMatchingSaved && !skipAutoResume && !playerAutoResumeDone) {
+      playerAutoResumeDone = true;
+      attemptResumeSaved();
+    }
+  }
+
+  /* ===================== DM & HOST ENTRY ===================== */
+  function renderDmEntry() {
+    var root = getRoot();
+    var premadeMaps = [];
+    var premadeTexts = {};
+    var selectedMapFile = '';
+    var loadedConfigText = '';
+
+    root.innerHTML =
+      '<div class="entry-shell">' +
+      '  <div class="entry-topbar">' + themeButtonHtml(true) + '</div>' +
+      '  <main class="entry-main">' +
+      '    <section class="entry-card wide stack-lg">' +
+      '      <div>' +
+      '        <div class="eyebrow accent">' + SVG.crown + '<span>DM &amp; Host Control</span></div>' +
+      '        <h1 class="entry-title">Host &amp; Manage Your Game Room</h1>' +
+      '        <p class="entry-subtitle">Set up your map, or upload a set map file to start the game.</p>' +
+      '      </div>' +
+      '      <div id="dm-error" class="alert-error hidden"></div>' +
+      '      <form id="dm-host-form" class="stack-md">' +
+      '        <div class="surface-box stack-sm">' +
+      '          <div class="row-between" style="flex-wrap:wrap;gap:8px">' +
+      '            <span class="row" style="font-size:12px;font-weight:700">' + SVG.file + '<span>Initialization Text File (.txt)</span></span>' +
+      '            <div class="row">' +
+      '              <label class="btn sm primary" style="cursor:pointer" title="Select a .txt file (optionally together with its image files)">' + SVG.upload + '<span>Upload .txt</span><input id="dm-txt-upload" type="file" accept=".txt,text/plain,image/*" multiple class="hidden"></label>' +
+      '              <label class="btn sm surface" style="cursor:pointer" title="Select a folder containing a .txt file and its images"><span>Folder</span><input id="dm-folder-upload" type="file" webkitdirectory directory multiple class="hidden"></label>' +
+      '              <button id="dm-blank-btn" type="button" class="btn sm surface" title="Reset to solid background color and grid">Blank Map</button>' +
+      '            </div>' +
+      '          </div>' +
+      '          <div class="row">' +
+      '            <div class="input-with-icon">' + SVG.globe + '<input id="dm-remote-url" class="input sm mono" type="url" placeholder="Remote .txt URL (https://example.com/maps/keep.txt)"></div>' +
+      '            <button id="dm-load-url" type="button" class="btn sm surface">Load URL</button>' +
+      '          </div>' +
+      '          <div id="dm-map-chips" class="row-wrap hidden"></div>' +
+      '        </div>' +
+      '        <div class="grid-2">' +
+      '          <div><label class="field-label" for="dm-room-name">Room Title</label><input id="dm-room-name" class="input" type="text" maxlength="60" required value="Stone Keep Encounter"></div>' +
+      '          <div><label class="field-label" for="dm-name">DM Display Name</label><input id="dm-name" class="input" type="text" maxlength="40" required value="Dungeon Master"></div>' +
+      '        </div>' +
+      '        <div><label class="field-label" for="dm-passcode">Co-DM Passcode (optional — auto-generated if blank)</label><input id="dm-passcode" class="input" type="password" maxlength="64" placeholder="Secret passcode if you connect a second DM device"></div>' +
+      '        <div class="grid-2">' +
+      '          <div><div class="row-between"><label class="field-label" for="dm-bg-url">Battlemap Link (optional — blank for solid color + grid)</label><span class="row">' + pasteLinkBtnHtml('dm-bg-paste') + uploadLinkHtml('dm-bg-upload', 'Upload') + '</span></div><input id="dm-bg-url" class="input mono" type="text" placeholder="URL, uploaded image, or blank for grid + color" value="' + C.escapeHtml(C.MAP_PRESETS[0].url) + '"></div>' +
+      '          <div><label class="field-label" for="dm-bg-color">Background Color (when no image)</label><input id="dm-bg-color" type="color" value="#18181b" style="width:100%;height:42px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-input);cursor:pointer"></div>' +
+      '        </div>' +
+      '        <div class="grid-3">' +
+      '          <div><label class="field-label" for="dm-cols">Columns (A, B...)</label><input id="dm-cols" class="input mono" type="number" min="4" max="52" value="30"></div>' +
+      '          <div><label class="field-label" for="dm-rows">Lines / Rows (1, 2...)</label><input id="dm-rows" class="input mono" type="number" min="4" max="40" value="30"></div>' +
+      '          <div><label class="field-label" for="dm-dpi">Square DPI (px/sq)</label><input id="dm-dpi" class="input mono" type="number" min="28" max="160" value="70"></div>' +
+      '        </div>' +
+      '        <details class="signaling-details">' +
+      '          <summary class="muted-note">Signaling Server (optional — default 0.peerjs.com)</summary>' +
+      '          <div style="margin-top:8px"><input id="dm-peer-server" class="input sm mono" type="text" placeholder="0.peerjs.com (or custom PeerJS server URL)" value="' + C.escapeHtml(P2P.getStoredPeerServerRaw()) + '"></div>' +
+      '        </details>' +
+      '        <button id="dm-host-btn" type="submit" class="btn primary lg">' + SVG.plus + '<span>Host &amp; Enter Game Room as DM</span></button>' +
+      '      </form>' +
+      '      <form id="dm-rejoin-form" class="divider-top stack-sm">' +
+      '        <div style="font-size:12px;font-weight:700;color:var(--color-accent)">Connect Another Device as Co-DM to an Active Room</div>' +
+      '        <div class="grid-12">' +
+      '          <input id="rejoin-code" class="input sm mono upper col-4" type="text" maxlength="12" required placeholder="Room Code" value="' + C.escapeHtml(initialRoomCode()) + '">' +
+      '          <input id="rejoin-pass" class="input sm col-5" type="password" required placeholder="DM Passcode">' +
+      '          <button id="rejoin-btn" type="submit" class="btn col-3">' + SVG.arrow + '<span>Join</span></button>' +
+      '        </div>' +
+      '      </form>' +
+      '    </section>' +
+      '  </main>' +
+      '</div>';
+
+    bindThemeButtons(root);
+
+    var errEl = document.getElementById('dm-error');
+    var chipsEl = document.getElementById('dm-map-chips');
+    var roomNameEl = document.getElementById('dm-room-name');
+    var bgUrlEl = document.getElementById('dm-bg-url');
+    var bgColorEl = document.getElementById('dm-bg-color');
+    var colsEl = document.getElementById('dm-cols');
+    var rowsEl = document.getElementById('dm-rows');
+    var dpiEl = document.getElementById('dm-dpi');
+
+    function showErr(msg) {
+      if (!msg) { errEl.classList.add('hidden'); return; }
+      errEl.textContent = msg;
+      errEl.classList.remove('hidden');
+    }
+
+    function renderChips() {
+      var customMaps = premadeMaps.filter(function (m) { return m.filename !== 'stone_keep.txt'; });
+      if (!customMaps.length) {
+        chipsEl.innerHTML = '';
+        chipsEl.classList.add('hidden');
+        return;
+      }
+      chipsEl.classList.remove('hidden');
+      chipsEl.innerHTML = customMaps.map(function (m) {
+        var active = selectedMapFile === m.filename && !loadedConfigText;
+        return (
+          '<button type="button" class="btn sm font-mono js-map-chip' + (active ? ' active-chip' : ' surface') + '" data-file="' + C.escapeHtml(m.filename) + '">' +
+          'maps/' + C.escapeHtml(m.filename) + ' (' + m.gridCols + '×' + m.gridRows + ' · ' + m.tokenCount + ' tokens)' +
+          '</button>'
+        );
+      }).join('');
+
+      chipsEl.querySelectorAll('.js-map-chip').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          showErr('');
+          selectedMapFile = chip.getAttribute('data-file');
+          loadedConfigText = '';
+          var found = customMaps.find(function (m) { return m.filename === selectedMapFile; });
+          if (found) {
+            roomNameEl.value = found.roomName;
+            colsEl.value = found.gridCols;
+            rowsEl.value = found.gridRows;
+            dpiEl.value = found.squareDpi;
+            bgUrlEl.value = found.battlemapUrl;
+            if (found.bgColor) bgColorEl.value = found.bgColor;
+          }
+          renderChips();
+        });
+      });
+    }
+
+    document.getElementById('dm-blank-btn').addEventListener('click', function () {
+      showErr('');
+      selectedMapFile = '';
+      loadedConfigText = '';
+      bgUrlEl.value = '';
+      renderChips();
+    });
+
+    M.listStaticPremadeMaps().then(function (res) {
+      premadeMaps = res.summaries;
+      premadeTexts = res.texts;
+      renderChips();
+    });
+
+    bindImageUploadInput('dm-bg-upload', 'dm-bg-url', 'bg', function (msg, isErr) {
+      if (isErr) showErr(msg); else showErr('');
+    });
+    bindPasteLinkButton('dm-bg-paste', 'dm-bg-url', function (msg, isErr) {
+      if (isErr) showErr(msg); else showErr('');
+    });
+
+    async function handleLocalBundleUpload(e) {
+      var files = e.target.files;
+      if (!files || !files.length) return;
+      showErr('');
+      try {
+        var bundled = await M.bundleTxtWithLocalFiles(files);
+        var parsed = M.parseMapConfigText(bundled.configText);
+        loadedConfigText = bundled.configText;
+        selectedMapFile = '';
+        roomNameEl.value = parsed.roomName;
+        colsEl.value = parsed.gridCols;
+        rowsEl.value = parsed.gridRows;
+        dpiEl.value = parsed.squareDpi;
+        bgUrlEl.value = parsed.battlemapUrl;
+        if (parsed.bgColor) bgColorEl.value = parsed.bgColor;
+        if (bundled.missingNames.length) {
+          showErr('Loaded ' + bundled.txtName + ', but missing local image file(s): ' + bundled.missingNames.slice(0, 6).join(', ') + '. Select them together with the .txt or use Folder.');
+        }
+        renderChips();
+      } catch (err) {
+        showErr((err && err.message) || 'Could not load map text file.');
+      } finally {
+        e.target.value = '';
+      }
+    }
+
+    document.getElementById('dm-txt-upload').addEventListener('change', handleLocalBundleUpload);
+    document.getElementById('dm-folder-upload').addEventListener('change', handleLocalBundleUpload);
+
+    document.getElementById('dm-load-url').addEventListener('click', async function () {
+      var url = document.getElementById('dm-remote-url').value.trim();
+      if (!url) { showErr('Enter a remote .txt file URL first.'); return; }
+      showErr('');
+      var loadBtn = document.getElementById('dm-load-url');
+      loadBtn.disabled = true;
+      loadBtn.textContent = 'Loading...';
+      try {
+        var text = await M.fetchRemoteMapText(url);
+        var parsed = M.parseMapConfigText(text);
+        loadedConfigText = text;
+        selectedMapFile = '';
+        roomNameEl.value = parsed.roomName;
+        colsEl.value = parsed.gridCols;
+        rowsEl.value = parsed.gridRows;
+        dpiEl.value = parsed.squareDpi;
+        bgUrlEl.value = parsed.battlemapUrl;
+        if (parsed.bgColor) bgColorEl.value = parsed.bgColor;
+        renderChips();
+      } catch (err) {
+        showErr((err && err.message) || 'Could not load remote text file.');
+      } finally {
+        loadBtn.disabled = false;
+        loadBtn.textContent = 'Load URL';
+      }
+    });
+
+    document.getElementById('dm-host-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      showErr('');
+      var hostBtn = document.getElementById('dm-host-btn');
+      hostBtn.disabled = true;
+      hostBtn.querySelector('span').textContent = 'Starting PeerJS Host...';
+      try {
+        var configText = loadedConfigText;
+        var remoteUrl = document.getElementById('dm-remote-url').value.trim();
+        if (!configText && selectedMapFile && premadeTexts[selectedMapFile]) {
+          configText = premadeTexts[selectedMapFile];
+        } else if (!configText && !selectedMapFile && remoteUrl) {
+          configText = await M.fetchRemoteMapText(remoteUrl);
+        }
+        var dmServerVal = document.getElementById('dm-peer-server').value.trim();
+        var hosted = await P2P.createHostedRoom({
+          roomName: roomNameEl.value.trim(),
+          dmName: document.getElementById('dm-name').value.trim(),
+          dmPasscode: document.getElementById('dm-passcode').value.trim() || undefined,
+          bgImageUrl: bgUrlEl.value.trim(),
+          bgColor: bgColorEl.value,
+          gridCols: Number(colsEl.value),
+          gridRows: Number(rowsEl.value),
+          cellSize: Number(dpiEl.value),
+          configText: configText || undefined,
+          signalingServer: dmServerVal,
+          onStatus: function (msg) { hostBtn.querySelector('span').textContent = msg; },
+        });
+        renderGameRoom(hosted);
+      } catch (err) {
+        showErr((err && err.message) || 'Could not open PeerJS host room.');
+        hostBtn.disabled = false;
+        hostBtn.querySelector('span').textContent = 'Host & Enter Game Room as DM';
+      }
+    });
+
+    document.getElementById('dm-rejoin-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      showErr('');
+      var code = document.getElementById('rejoin-code').value.trim().toUpperCase();
+      var pass = document.getElementById('rejoin-pass').value;
+      var dmName = document.getElementById('dm-name').value.trim() || 'Dungeon Master';
+      var rbtn = document.getElementById('rejoin-btn');
+      rbtn.disabled = true;
+      rbtn.querySelector('span').textContent = 'Joining...';
+      try {
+        var rejoinServerVal = document.getElementById('dm-peer-server').value.trim();
+        var joined = await P2P.joinHostedRoom({
+          roomId: code,
+          playerName: dmName,
+          role: 'dm',
+          dmPasscode: pass,
+          signalingServer: rejoinServerVal,
+          onStatus: function (msg) { rbtn.querySelector('span').textContent = msg; },
+        });
+        renderGameRoom(joined);
+      } catch (err) {
+        showErr((err && err.message) || 'Could not enter room as Co-DM.');
+        rbtn.disabled = false;
+        rbtn.querySelector('span').textContent = 'Join';
+      }
+    });
+  }
+
+  /* ===================== LIVE GAME ROOM ===================== */
+  function renderGameRoom(session) {
+    var root = getRoot();
+    var auth = session.auth;
+    var transport = session.transport;
+    var isDm = auth.role === 'dm';
+    var state = session.initialState;
+    var peerConnected = transport.isConnected();
+    var selectedTokenId = null;
+    var muted = false;
+    var dmPanelOpen = false;
+    var dmPanelTab = 'tokens';
+    var rosterOpen = false;
+    var drawMenuOpen = false;
+    var sidebarOpen = window.innerWidth > 1024;
+    var diceCounts = { 4: 0, 6: 0, 8: 0, 10: 0, 12: 0, 20: 1, 100: 0 };
+    var diceMod = 0;
+    var diceLabel = '';
+    var diceVisibility = 'public';
+    var chatTarget = 'public'; // 'public' | 'dm' | playerId (DM only)
+    var diceAnimMode = '3d';
+    try {
+      var savedAnimMode = localStorage.getItem('vtt_dice_anim_mode');
+      if (savedAnimMode === 'off' || savedAnimMode === '3d') {
+        diceAnimMode = savedAnimMode;
+      } else {
+        var legacyAnim = localStorage.getItem('vtt_dice_anim');
+        if (legacyAnim === '0') diceAnimMode = 'off';
+      }
+    } catch (e) {}
+    var premadeMaps = [];
+    var toastTimer = null;
+    var dmFogOpacityPct = 65;
+    if (isDm) {
+      try {
+        var savedFogOp = Number(localStorage.getItem('vtt_dm_fog_opacity'));
+        if (Number.isFinite(savedFogOp) && savedFogOp >= 0 && savedFogOp <= 100) {
+          dmFogOpacityPct = Math.round(savedFogOp);
+        }
+      } catch (e) {}
+    }
+    var currentToolMode = 'move';
+    var orderDrawerOpen = false;
+    var orderRows = [];
+    var orderAutoSortArmed = true;
+    var orderPendingIds = [];
+    var orderStatusText = '';
+    var orderDragIdx = null;
+    var initPrompt = null;
+    var initModalFadeTimer = null;
+    var ambienceDrawerOpen = false;
+    var ambienceActiveDeck = 0;
+    var ambienceDraftUrls = ['', '', ''];
+    var ambienceScrubbing = false;
+    var ambienceVolTimer = null;
+    var ambienceCtrl = null;
+
+    var onBeforeUnload = function (e) {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    if (isDm) window.addEventListener('beforeunload', onBeforeUnload);
+
+    try {
+      var u = new URL(window.location.href);
+      u.searchParams.set('room', auth.roomId);
+      window.history.replaceState({}, '', u.toString());
+    } catch (e) {}
+
+    function buildVerticalTrapezoidTab(id, label, titleText, heightPx) {
+      var w = 34;
+      var h = heightPx;
+      var slant = 14;
+      var charsHtml = label.split('').map(function (ch) {
+        if (ch === ' ') return '<span class="edge-tab-space" aria-hidden="true"></span>';
+        return '<span class="edge-tab-char">' + C.escapeHtml(ch) + '</span>';
+      }).join('');
+      var polyPts = '0,0 ' + (w - 1) + ',' + slant + ' ' + (w - 1) + ',' + (h - slant) + ' 0,' + h;
+      var strokePts = '0,0.6 ' + (w - 1) + ',' + slant + ' ' + (w - 1) + ',' + (h - slant) + ' 0,' + (h - 0.6);
+      return (
+        '<button id="' + C.escapeHtml(id) + '" type="button" class="dm-edge-tab" role="tab" aria-selected="false" aria-expanded="false" aria-label="' + C.escapeHtml(label) + '" title="' + C.escapeHtml(titleText) + '" style="height:' + h + 'px">' +
+        '  <svg class="edge-tab-bg" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">' +
+        '    <polygon class="edge-tab-fill" points="' + polyPts + '"></polygon>' +
+        '    <polyline class="edge-tab-stroke" points="' + strokePts + '"></polyline>' +
+        '  </svg>' +
+        '  <span class="edge-tab-label">' + charsHtml + '</span>' +
+        '</button>'
+      );
+    }
+
+    root.innerHTML =
+      '<div class="room-shell">' +
+      '  <header class="room-header">' +
+      '    <div class="row" style="min-width:0">' +
+      '      <span id="hdr-room-name" class="room-brand"></span>' +
+      '      <button id="hdr-copy-code" type="button" class="btn sm surface font-mono" title="Copy room code">' +
+      '        <span id="hdr-code-text"></span><span id="hdr-copy-icon">' + SVG.copy + '</span>' +
+      '      </button>' +
+      '      <span id="hdr-live" class="live-badge hide-md"><span class="live-dot"></span><span id="hdr-live-text">P2P Live</span></span>' +
+      '    </div>' +
+      '    <div class="turn-pill hide-md">' +
+      (isDm
+        ? '      <span class="turn-round-wrap"><span id="hdr-round-label" class="font-mono muted-note">Turn</span><input id="hdr-round-input" class="turn-round-input font-mono" type="number" min="1" max="9999" step="1" value="1" aria-label="Turn number" title="Edit turn number"></span>'
+        : '      <span id="hdr-round" class="font-mono muted-note">Turn 1</span>') +
+      '      <span class="muted-note">·</span>' +
+      (isDm
+        ? '      <button id="hdr-turn-name" type="button" class="turn-name turn-name-btn" title="Center map on active token">No Tokens</button>'
+        : '      <span id="hdr-turn-name" class="turn-name">No Tokens</span>') +
+      (isDm ? '<button id="btn-prev-turn" type="button" class="btn ghost icon" title="Previous turn">' + SVG.left + '</button>' : '') +
+      '      <button id="btn-next-turn" type="button" class="btn surface sm hidden"><span>' + (isDm ? 'Next' : 'End Turn') + '</span>' + SVG.right + '</button>' +
+      (isDm
+        ? '<button id="btn-turn-lock" type="button" class="btn ghost icon turn-lock-btn" title="Toggle turn lock">' + SVG.lock + '</button>'
+        : '<span id="hdr-turn-lock-status" class="turn-lock-btn" style="display:inline-flex;align-items:center;padding:4px;border-radius:6px;border:1px solid transparent;opacity:0.85" title="Turn lock ON">' + SVG.lock + '</span>') +
+      '    </div>' +
+      '    <div class="row" style="flex-shrink:0">' +
+      '      <div class="roster-wrap">' +
+      '        <button id="btn-roster" type="button" class="btn surface">' + SVG.users + '<span id="hdr-online-count" class="font-mono">1</span></button>' +
+      '        <div id="roster-popover" class="roster-popover hidden"></div>' +
+      '      </div>' +
+      '      <button id="btn-toggle-sidebar" type="button" class="btn ' + (sidebarOpen ? 'primary' : 'surface') + '" title="Toggle Dice &amp; Chat panel" aria-expanded="' + (sidebarOpen ? 'true' : 'false') + '">' + SVG.chat + '<span class="hide-sm">Dice &amp; Chat</span></button>' +
+      themeButtonHtml(false) +
+      '      <button id="btn-mute" type="button" class="btn surface icon" aria-label="Toggle audio">' + SVG.vol + '</button>' +
+      '      <button id="btn-leave" type="button" class="btn surface icon" title="Leave room">' + SVG.logout + '</button>' +
+      '    </div>' +
+      '  </header>' +
+      '  <div class="room-body">' +
+      '    <main id="board-stage" class="board-stage">' +
+      '      <canvas id="board-canvas" class="board-canvas"></canvas>' +
+      '      <canvas id="dice-overlay-canvas" class="dice-overlay-canvas" aria-hidden="true"></canvas>' +
+      '      <div id="bg-warning" class="bg-warning hidden">Background URL unreachable — displaying tactical fallback grid.</div>' +
+      '      <div class="mobile-turn">' +
+      (isDm
+        ? '        <span class="turn-round-wrap"><span id="mob-round-prefix" class="font-mono muted-note">T</span><input id="mob-round-input" class="turn-round-input font-mono" type="number" min="1" max="9999" step="1" value="1" aria-label="Turn number" title="Edit turn number"></span>' +
+          '        <button id="mob-turn" type="button" class="turn-name turn-name-btn" style="max-width:110px" title="Center map on active token">Ready</button>'
+        : '        <span id="mob-round" class="font-mono muted-note">T1</span>' +
+          '        <span id="mob-turn" class="turn-name" style="max-width:110px">Ready</span>') +
+      '        <button id="mob-next" type="button" class="btn surface sm hidden">Next</button>' +
+      '      </div>' +
+      '      <div id="selected-card" class="selected-card hidden"></div>' +
+      '      <div class="canvas-tools">' +
+      '        <button id="tool-move" type="button" class="btn sm active-chip">Move</button>' +
+      '        <button id="tool-pan" type="button" class="btn sm ghost">Pan</button>' +
+      '        <button id="tool-ping" type="button" class="btn sm ghost" title="Ping map (Middle-click or Alt+Click)">Ping</button>' +
+      '        <span class="tool-sep"></span>' +
+      '        <div id="draw-menu-wrap" class="draw-menu-wrap">' +
+      '          <button id="tool-draw-menu" type="button" class="btn sm ghost" aria-haspopup="menu" aria-expanded="false" title="Drawing tools">' +
+      '            <span id="tool-draw-icon" style="display:inline-flex;align-items:center">' + SVG.pencil + '</span>' +
+      '            <span>Draw</span>' +
+      '            <span class="draw-menu-caret">' + SVG.chevronUp + '</span>' +
+      '          </button>' +
+      '          <div id="draw-menu-popover" class="draw-menu-popover hidden" role="menu" aria-label="Drawing tools">' +
+      '            <button id="tool-line" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw line">' + SVG.line + '<span>Line</span></button>' +
+      '            <button id="tool-circle" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw circle">' + SVG.circle + '<span>Circle</span></button>' +
+      '            <button id="tool-rect" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw rectangle">' + SVG.rect + '<span>Rectangle</span></button>' +
+      '            <div class="draw-menu-sep"></div>' +
+      '            <button id="tool-clear-shapes" type="button" class="btn sm ghost draw-menu-item danger-item" role="menuitem" title="' + (isDm ? 'Clear all drawings on map' : 'Clear your drawings') + '">' + SVG.trash + '<span>Clear</span></button>' +
+      '          </div>' +
+      '        </div>' +
+      (isDm
+        ? '        <span class="tool-sep"></span>' +
+          '        <div class="fog-tool-group">' +
+          '          <button id="tool-fog" type="button" class="btn sm ghost" title="Toggle Fog mode (Click to toggle, drag to draw)">' + SVG.fog + '<span>Fog</span></button>' +
+          '          <div class="fog-opacity-wrap" title="DM preview opacity for active fog (players always see 100%)">' +
+          '            <input id="fog-opacity-slider" class="fog-opacity-slider" type="range" min="0" max="100" step="5" value="' + dmFogOpacityPct + '" aria-label="DM fog opacity">' +
+          '            <span id="fog-opacity-val" class="fog-opacity-val font-mono">' + dmFogOpacityPct + '%</span>' +
+          '          </div>' +
+          '          <button id="fog-hide-all" type="button" class="btn sm ghost" title="Activate all fog items">Hide</button>' +
+          '          <button id="fog-reveal-all" type="button" class="btn sm ghost" title="Reveal all fog items">Reveal</button>' +
+          '        </div>'
+        : '        <span class="tool-sep"></span>' +
+          '        <div class="player-ambience-group">' +
+          '          <button id="player-ambience-mute" type="button" class="btn sm ghost compact-icon player-amb-btn" aria-label="Mute ambient sound" aria-pressed="false" title="No ambient sound playing" disabled>' +
+          '            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>' +
+          '          </button>' +
+          '          <input id="player-ambience-vol" class="player-amb-vol-slider" type="range" min="0" max="100" step="1" value="100" aria-label="Master ambience volume" title="Master ambience volume">' +
+          '        </div>') +
+      '        <span class="tool-sep"></span>' +
+      '        <button id="zoom-out" type="button" class="btn sm ghost compact-icon" aria-label="Zoom out">-</button>' +
+      '        <span id="zoom-readout" class="zoom-readout font-mono">100%</span>' +
+      '        <button id="zoom-in" type="button" class="btn sm ghost compact-icon" aria-label="Zoom in">+</button>' +
+      '        <button id="zoom-fit" type="button" class="btn sm ghost" title="Fit board to view">Fit</button>' +
+      '      </div>' +
+      '      <div id="room-toast" class="toast hidden"></div>' +
+      '    </main>' +
+      '    <aside id="sidebar" class="sidebar">' +
+      '      <div class="dice-tray">' +
+      '        <div class="row-between" style="gap:6px;flex-wrap:wrap">' +
+      '          <span style="font-size:13px;font-weight:700;color:var(--color-accent)">Dice Tray</span>' +
+      '          <div class="row" style="gap:6px">' +
+      '            <div class="seg-toggle" role="group" aria-label="Dice animation mode">' +
+      '              <button id="anim-3d" type="button" class="' + (diceAnimMode === '3d' ? 'active' : '') + '">Anim:3D</button>' +
+      '              <button id="anim-off" type="button" class="' + (diceAnimMode === 'off' ? 'active' : '') + '">Anim:off</button>' +
+      '            </div>' +
+      '            <div class="seg-toggle">' +
+      '              <button id="vis-public" type="button" class="active">Public</button>' +
+      '              <button id="vis-secret" type="button">' + (isDm ? 'DM Only' : 'Player + DM') + '</button>' +
+      '            </div>' +
+      '          </div>' +
+      '        </div>' +
+      '        <div id="dice-grid" class="dice-grid"></div>' +
+      '        <div class="row">' +
+      '          <input id="dice-label" class="input sm flex-1" type="text" maxlength="48" placeholder="Roll label (e.g. Stealth)">' +
+      '          <button id="dice-reset" type="button" class="btn sm" title="Clear dice">Clear</button>' +
+      '          <button id="dice-roll" type="button" class="btn primary sm">Roll</button>' +
+      '        </div>' +
+      '        <div id="dice-preview" class="muted-note font-mono" style="margin-top:8px">Queue: 1d20</div>' +
+      '      </div>' +
+      '      <div id="chat-feed" class="chat-feed"></div>' +
+      '      <div id="chat-mode-row" class="chat-mode-row">' +
+      '        <span class="chat-mode-label">To:</span>' +
+      (isDm
+        ? '        <select id="chat-target-select" class="select sm flex-1" aria-label="Chat recipient"></select>'
+        : '        <div class="seg-toggle" role="group" aria-label="Chat recipient">' +
+          '          <button id="chat-to-all" type="button" class="active">Everyone</button>' +
+          '          <button id="chat-to-dm" type="button">Whisper DM</button>' +
+          '        </div>') +
+      '      </div>' +
+      '      <div id="chat-private-bar" class="chat-private-bar hidden"></div>' +
+      '      <form id="chat-form" class="chat-composer">' +
+      '        <input id="chat-input" class="input flex-1" type="text" maxlength="500" placeholder="Message the table...">' +
+      '        <button type="submit" class="btn primary icon" aria-label="Send message">' + SVG.send + '</button>' +
+      '      </form>' +
+      '    </aside>' +
+      (isDm
+      ? '    <div id="order-drawer" class="order-drawer hidden"></div>' +
+        '    <div id="dm-drawer" class="dm-drawer hidden"></div>' +
+        '    <div id="ambience-drawer" class="ambience-drawer hidden"></div>' +
+        '    <div id="dm-left-tab-rail" class="dm-left-tab-rail" role="tablist" aria-label="Left side drawers">' +
+        buildVerticalTrapezoidTab('dm-tab-tools', 'Map Tools', 'Toggle Map Tools drawer', 156) +
+        buildVerticalTrapezoidTab('dm-tab-init', 'Initiative', 'Toggle Initiative drawer', 176) +
+        buildVerticalTrapezoidTab('dm-tab-ambience', 'Ambience', 'Toggle Ambience audio drawer', 152) +
+        '    </div>'
+      : '') +
+      '    <div id="ctx-root"></div>' +
+      '  </div>' +
+      '  <div id="init-modal-root"></div>' +
+      '  <div id="save-map-modal-root"></div>' +
+      '</div>';
+
+    bindThemeButtons(root);
+
+    function showToast(text, isErr) {
+      var t = document.getElementById('room-toast');
+      if (!t) return;
+      t.textContent = text;
+      t.className = 'toast' + (isErr ? ' error' : '');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { t.classList.add('hidden'); }, 3500);
+    }
+
+    function sendMsg(msg) {
+      if (!isDm && !transport.isConnected()) {
+        showToast('Reconnecting to DM host...', true);
+        return;
+      }
+      transport.send(msg);
+    }
+
+    function getActiveToken() {
+      if (!state.tokens.length) return null;
+      return state.tokens[state.room.activeTurnIndex % state.tokens.length] || null;
+    }
+
+    function isHiddenMonsterForPlayer(token) {
+      if (isDm || !token || token.tokenType !== 'monster') return false;
+      var conds = C.normalizeConditions ? C.normalizeConditions(token.conditions) : [];
+      return conds.indexOf('invisible') !== -1;
+    }
+
+    function getSelectedToken() {
+      if (!selectedTokenId) return null;
+      var found = state.tokens.find(function (t) { return t.id === selectedTokenId; }) || null;
+      if (found && isHiddenMonsterForPlayer(found)) return null;
+      return found;
+    }
+
+    function getDefaultMapFilename() {
+      var slug = (state.room.name || 'battlemap').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'battlemap';
+      return slug + '.txt';
+    }
+
+    function normalizeTxtFilename(name) {
+      var base = typeof name === 'string' ? name.trim() : '';
+      base = base.replace(/[\\/:*?"<>|]+/g, '_').replace(/^\.+/, '').trim();
+      if (!base) return getDefaultMapFilename();
+      if (!/\.txt$/i.test(base)) base += '.txt';
+      return base;
+    }
+
+    function exportTxtFile(customFilename) {
+      var ambExport = ambienceCtrl ? ambienceCtrl.getSnapshot().state : state.ambience;
+      var txt = M.serializeMapConfigText(state.room, state.tokens, state.items || [], state.fogItems || [], ambExport);
+      var blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var filename = typeof customFilename === 'string' && customFilename.trim()
+        ? normalizeTxtFilename(customFilename)
+        : getDefaultMapFilename();
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Exported ' + filename);
+    }
+
+    function confirmSaveBeforeAction(messageText, skipLabel, onProceed) {
+      if (!isDm) {
+        onProceed();
+        return;
+      }
+      var modalRoot = document.getElementById('save-map-modal-root');
+      if (!modalRoot) {
+        onProceed();
+        return;
+      }
+      var defaultName = getDefaultMapFilename();
+      var tokCount = (state.tokens || []).length;
+      var itemCount = (state.items || []).length;
+      var fogCount = (state.fogItems || []).length;
+
+      function closeSaveModal() {
+        window.removeEventListener('keydown', onSaveKey);
+        modalRoot.innerHTML = '';
+      }
+      function onSaveKey(ev) {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          closeSaveModal();
+        }
+      }
+      window.addEventListener('keydown', onSaveKey);
+
+      modalRoot.innerHTML =
+        '<div id="sm-bg" class="init-modal-backdrop">' +
+        '  <div class="init-modal" role="dialog" aria-modal="true" aria-label="Save map initialization file">' +
+        '    <div class="init-modal-head">' +
+        '      <div>' +
+        '        <div style="font-size:14px;font-weight:700;color:var(--color-accent)">Save Map (.txt)</div>' +
+        '        <div class="muted-note" style="font-size:11px">' + C.escapeHtml(state.room.name || 'Battlemap') + ' · ' + state.room.gridCols + '×' + state.room.gridRows + ' · ' + tokCount + ' token' + (tokCount === 1 ? '' : 's') + ' · ' + itemCount + ' item' + (itemCount === 1 ? '' : 's') + ' · ' + fogCount + ' fog</div>' +
+        '      </div>' +
+        '      <button id="sm-close" type="button" class="btn ghost icon sm" title="Cancel" aria-label="Cancel">' + SVG.x + '</button>' +
+        '    </div>' +
+        '    <form id="sm-form" class="init-modal-body">' +
+        '      <div class="muted-note" style="font-size:12px">' + C.escapeHtml(messageText) + '</div>' +
+        '      <div>' +
+        '        <label class="field-label muted" for="sm-filename">File Name</label>' +
+        '        <input id="sm-filename" class="input sm mono" type="text" maxlength="80" value="' + C.escapeHtml(defaultName) + '">' +
+        '      </div>' +
+        '      <div class="row-between" style="gap:8px;padding-top:4px;flex-wrap:wrap">' +
+        '        <button id="sm-cancel" type="button" class="btn sm surface">Cancel</button>' +
+        '        <div class="row" style="gap:6px">' +
+        '          <button id="sm-skip" type="button" class="btn sm surface">' + C.escapeHtml(skipLabel || "Don't Save") + '</button>' +
+        '          <button id="sm-save" type="submit" class="btn sm primary">' + SVG.download + '<span>Save .txt</span></button>' +
+        '        </div>' +
+        '      </div>' +
+        '    </form>' +
+        '  </div>' +
+        '</div>';
+
+      document.getElementById('sm-bg').addEventListener('click', function (ev) {
+        if (ev.target.id === 'sm-bg') closeSaveModal();
+      });
+      document.getElementById('sm-close').addEventListener('click', closeSaveModal);
+      document.getElementById('sm-cancel').addEventListener('click', closeSaveModal);
+      document.getElementById('sm-skip').addEventListener('click', function () {
+        closeSaveModal();
+        onProceed();
+      });
+      document.getElementById('sm-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var fname = document.getElementById('sm-filename').value;
+        closeSaveModal();
+        exportTxtFile(fname);
+        onProceed();
+      });
+
+      var fnInp = document.getElementById('sm-filename');
+      if (fnInp) {
+        fnInp.focus();
+        fnInp.select();
+      }
+    }
+
+    function jumpToMapTextWithSavePrompt(payload, afterProceed) {
+      confirmSaveBeforeAction(
+        'Save the current map setup as a .txt file before jumping to the new map initialization file?',
+        'Jump Without Saving',
+        function () {
+          if (typeof afterProceed === 'function') afterProceed();
+          sendMsg(payload);
+        }
+      );
+    }
+
+    function getLocalColor() {
+      var me = (state.players || []).find(function (p) { return p.id === auth.playerId; });
+      return (me && me.color) || (isDm ? '#f59e0b' : '#3b82f6');
+    }
+
+    function getOpenTrayRects() {
+      var rects = [];
+      var ordDrawer = document.getElementById('order-drawer');
+      if (ordDrawer && !ordDrawer.classList.contains('hidden')) {
+        var odr = ordDrawer.getBoundingClientRect();
+        if (odr.width > 0 && odr.height > 0) rects.push(odr);
+      }
+      var drawer = document.getElementById('dm-drawer');
+      if (drawer && !drawer.classList.contains('hidden')) {
+        var dr = drawer.getBoundingClientRect();
+        if (dr.width > 0 && dr.height > 0) rects.push(dr);
+      }
+      var ambDrawer = document.getElementById('ambience-drawer');
+      if (ambDrawer && !ambDrawer.classList.contains('hidden')) {
+        var ar = ambDrawer.getBoundingClientRect();
+        if (ar.width > 0 && ar.height > 0) rects.push(ar);
+      }
+      var sb = document.getElementById('sidebar');
+      if (sb && !sb.classList.contains('sidebar-collapsed')) {
+        var isMob = window.innerWidth <= 1024;
+        if (isMob && sb.classList.contains('mobile-open')) {
+          var sr = sb.getBoundingClientRect();
+          var w = sb.offsetWidth || Math.min(window.innerWidth, 370);
+          rects.push({
+            left: Math.max(0, window.innerWidth - w),
+            right: window.innerWidth,
+            top: sr.top,
+            bottom: sr.bottom,
+          });
+        } else if (!isMob) {
+          var dsr = sb.getBoundingClientRect();
+          if (dsr.width > 0 && dsr.height > 0) rects.push(dsr);
+        }
+      }
+      return rects;
+    }
+
+    var diceOverlay3D = DICE_3D && DICE_3D.createDiceOverlay3D
+      ? DICE_3D.createDiceOverlay3D({
+          canvas: document.getElementById('dice-overlay-canvas'),
+          container: document.getElementById('board-stage'),
+          getObstacles: getOpenTrayRects,
+          onImpact: function (evt) {
+            if (!muted && S && typeof S.playDiceImpact === 'function') {
+              S.playDiceImpact(evt);
+            }
+          },
+        })
+      : null;
+
+    var board = BOARD.createBoardCanvas({
+      canvas: document.getElementById('board-canvas'),
+      container: document.getElementById('board-stage'),
+      bgWarningEl: document.getElementById('bg-warning'),
+      zoomEl: document.getElementById('zoom-readout'),
+      room: state.room,
+      tokens: state.tokens,
+      items: state.items || [],
+      fogItems: state.fogItems || [],
+      dmFogOpacity: dmFogOpacityPct / 100,
+      players: state.players,
+      shapes: state.shapes || [],
+      localColor: getLocalColor(),
+      playerId: auth.playerId,
+      role: auth.role,
+      onSelectToken: function (tid) {
+        selectedTokenId = tid;
+        syncSelectedCard();
+        board.update({ selectedTokenId: selectedTokenId });
+        if (dmPanelOpen && dmPanelTab === 'tokens') renderDmDrawer();
+      },
+      onMoveToken: function (tid, gx, gy) {
+        state.tokens = state.tokens.map(function (t) {
+          return t.id === tid ? Object.assign({}, t, { gridX: gx, gridY: gy }) : t;
+        });
+        if (!muted) S.playTokenMove();
+        board.update({ tokens: state.tokens });
+        sendMsg({ type: 'token:move', tokenId: tid, gridX: gx, gridY: gy });
+      },
+      onMoveItem: isDm
+        ? function (iid, gx, gy) {
+            state.items = (state.items || []).map(function (it) {
+              return it.id === iid ? Object.assign({}, it, { gridX: gx, gridY: gy }) : it;
+            });
+            if (!muted) S.playTokenMove();
+            board.update({ items: state.items });
+            sendMsg({ type: 'item:update', itemId: iid, patch: { gridX: gx, gridY: gy } });
+          }
+        : null,
+      onRotateItem: isDm
+        ? function (iid, rotation) {
+            var rot = M.normalizeRotation ? M.normalizeRotation(rotation) : 0;
+            state.items = (state.items || []).map(function (it) {
+              return it.id === iid ? Object.assign({}, it, { rotation: rot }) : it;
+            });
+            if (!muted) S.playTokenMove();
+            board.update({ items: state.items });
+            sendMsg({ type: 'item:update', itemId: iid, patch: { rotation: rot } });
+            showToast('Rotated item to ' + rot + '°.');
+          }
+        : null,
+      onToggleFog: isDm
+        ? function (fogId) {
+            var target = (state.fogItems || []).find(function (f) { return f.id === fogId; });
+            if (!target) return;
+            var nextActive = !target.active;
+            sendMsg({ type: 'fog:toggle', fogId: fogId, active: nextActive });
+            showToast('Fog "' + target.name + '" ' + (nextActive ? 'hidden from players.' : 'revealed.'));
+          }
+        : null,
+      onCreateFogRect: isDm
+        ? function (rect, clientX, clientY) {
+            openFogCreateModal(rect, clientX, clientY);
+          }
+        : null,
+      onAppendFogRect: isDm
+        ? function (fogId, rect) {
+            var target = (state.fogItems || []).find(function (f) { return f.id === fogId; });
+            if (!target) return;
+            var nextRects = (target.rects || []).concat([rect]);
+            sendMsg({ type: 'fog:update', fogId: fogId, patch: { rects: nextRects } });
+            board.update({ selectedFogId: null });
+            showToast('Added ' + M.formatFogRect(rect) + ' to "' + target.name + '".');
+          }
+        : null,
+      onPingMap: function (col, row) {
+        sendMsg({ type: 'map:ping', col: col, row: row });
+      },
+      onAddShape: function (s) {
+        sendMsg({ type: 'shape:add', kind: s.kind, x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2 });
+      },
+      onDropNewToken: isDm
+        ? function (payload, gx, gy) {
+            if (!muted) S.playTokenMove();
+            sendMsg({ type: 'token:create', token: Object.assign({}, payload, { gridX: gx, gridY: gy }) });
+          }
+        : null,
+      onDropImageFiles: isDm ? enqueueDroppedImages : null,
+      onDropImageUrls: isDm ? enqueueDroppedImageUrls : null,
+      onDmContextMenu: isDm ? openDmContextMenu : null,
+    });
+
+    var boardCanvasEl = document.getElementById('board-canvas');
+    if (boardCanvasEl && diceOverlay3D && typeof diceOverlay3D.fadeOutIfReady === 'function') {
+      boardCanvasEl.addEventListener('click', function () {
+        diceOverlay3D.fadeOutIfReady(5000);
+      });
+    }
+
+    function syncFogToolbar() {
+      if (!isDm) return;
+      var hasFog = (state.fogItems || []).length > 0;
+      var hideBtn = document.getElementById('fog-hide-all');
+      var revBtn = document.getElementById('fog-reveal-all');
+      if (hideBtn) hideBtn.disabled = !hasFog;
+      if (revBtn) revBtn.disabled = !hasFog;
+    }
+
+    function syncHeader() {
+      var active = getActiveToken();
+      var canNext = isDm || (active && active.ownerPlayerId === auth.playerId);
+      document.getElementById('hdr-room-name').textContent = state.room.name;
+      document.getElementById('hdr-code-text').textContent = state.room.id;
+      var liveEl = document.getElementById('hdr-live');
+      liveEl.className = 'live-badge hide-md' + (peerConnected ? '' : ' off');
+      document.getElementById('hdr-live-text').textContent = peerConnected ? 'P2P Live' : 'Reconnecting';
+      var roundWord = getRoundWord();
+      var roundShort = getRoundShort();
+      var hdrRound = document.getElementById('hdr-round');
+      if (hdrRound) hdrRound.textContent = roundWord + ' ' + state.room.roundNumber;
+      var hdrRoundLabel = document.getElementById('hdr-round-label');
+      if (hdrRoundLabel) hdrRoundLabel.textContent = roundWord;
+      var hdrRoundInp = document.getElementById('hdr-round-input');
+      if (hdrRoundInp) {
+        if (document.activeElement !== hdrRoundInp) hdrRoundInp.value = String(state.room.roundNumber);
+        hdrRoundInp.setAttribute('aria-label', roundWord + ' number');
+        hdrRoundInp.title = 'Edit ' + roundWord.toLowerCase() + ' number';
+      }
+      var hdrTurnEl = document.getElementById('hdr-turn-name');
+      if (hdrTurnEl) {
+        hdrTurnEl.textContent = active ? active.name : 'No Tokens';
+        if (isDm) {
+          hdrTurnEl.disabled = !active;
+          hdrTurnEl.title = active ? ('Center map on ' + active.name) : 'No active token';
+        }
+      }
+      var mobRound = document.getElementById('mob-round');
+      if (mobRound) mobRound.textContent = roundShort + state.room.roundNumber;
+      var mobRoundPrefix = document.getElementById('mob-round-prefix');
+      if (mobRoundPrefix) mobRoundPrefix.textContent = roundShort;
+      var mobRoundInp = document.getElementById('mob-round-input');
+      if (mobRoundInp) {
+        if (document.activeElement !== mobRoundInp) mobRoundInp.value = String(state.room.roundNumber);
+        mobRoundInp.setAttribute('aria-label', roundWord + ' number');
+        mobRoundInp.title = 'Edit ' + roundWord.toLowerCase() + ' number';
+      }
+      var mobTurnEl = document.getElementById('mob-turn');
+      if (mobTurnEl) {
+        mobTurnEl.textContent = active ? active.name : 'Ready';
+        if (isDm) {
+          mobTurnEl.disabled = !active;
+          mobTurnEl.title = active ? ('Center map on ' + active.name) : 'No active token';
+        }
+      }
+      document.getElementById('btn-next-turn').classList.toggle('hidden', !(canNext && state.tokens.length));
+      document.getElementById('mob-next').classList.toggle('hidden', !(canNext && state.tokens.length));
+      syncOrderButtons();
+      var lockBtn = document.getElementById('btn-turn-lock');
+      if (lockBtn) {
+        lockBtn.innerHTML = state.room.turnLock ? SVG.lock : SVG.unlock;
+        lockBtn.classList.toggle('locked', state.room.turnLock);
+        lockBtn.title = state.room.turnLock
+          ? 'Turn lock ON — only the active player can move'
+          : 'Turn lock OFF — players can move their tokens anytime';
+      }
+      var lockStatus = document.getElementById('hdr-turn-lock-status');
+      if (lockStatus) {
+        lockStatus.innerHTML = state.room.turnLock ? SVG.lock : SVG.unlock;
+        lockStatus.classList.toggle('locked', state.room.turnLock);
+        lockStatus.title = state.room.turnLock
+          ? 'Turn lock ON — wait for your turn to move'
+          : 'Turn lock OFF — you can move your tokens anytime';
+      }
+      var online = state.players.filter(function (p) { return p.isOnline; }).length;
+      document.getElementById('hdr-online-count').textContent = String(online);
+      if (rosterOpen) renderRoster();
+    }
+
+    function openConditionsModal(tok, anchorX, anchorY) {
+      if (!tok) return;
+      var canEdit = isDm || tok.ownerPlayerId === auth.playerId;
+      if (!canEdit) return;
+      var ctxRoot = document.getElementById('ctx-root');
+      var curConds = C.normalizeConditions(tok.conditions);
+      var cmPos = null;
+      var cleanupCmDrag = function () {};
+      function renderCondModal() {
+        cleanupCmDrag();
+        var menuW = Math.min(330, window.innerWidth - 16);
+        var estH = 390;
+        var initLeft = cmPos ? cmPos.left : (anchorX != null ? anchorX : (window.innerWidth / 2 - menuW / 2));
+        var initTop = cmPos ? cmPos.top : (anchorY != null ? anchorY : (window.innerHeight - estH - 80));
+        var clamped = clampPopupToViewport(initLeft, initTop, menuW, estH);
+        ctxRoot.innerHTML =
+          '<div id="cm-bg" class="ctx-backdrop">' +
+          '  <div id="cm-menu" class="ctx-menu" style="left:' + clamped.left + 'px;top:' + clamped.top + 'px;width:' + menuW + 'px">' +
+          '    <div id="cm-drag-head" class="ctx-head ctx-head-draggable" title="Drag to move">' +
+          '      <div><div style="font-size:12px;font-weight:700;color:var(--color-accent)">Conditions: ' + C.escapeHtml(tok.name) + '</div>' +
+          '      <div class="muted-note font-mono">' + curConds.length + ' active · click to toggle</div></div>' +
+          '      <button id="cm-close" type="button" class="btn ghost icon" style="padding:4px">' + SVG.x + '</button>' +
+          '    </div>' +
+          '    <div class="ctx-body" id="cm-body">' +
+                 condPickerHtml(curConds) +
+          '      <div class="row-between" style="padding-top:4px">' +
+          '        <button id="cm-clear" type="button" class="btn sm surface"' + (curConds.length ? '' : ' disabled') + '>Clear All</button>' +
+          '        <button id="cm-done" type="button" class="btn sm primary">Done</button>' +
+          '      </div>' +
+          '    </div>' +
+          '  </div>' +
+          '</div>';
+        cmPos = clamped;
+        cleanupCmDrag = wireDraggablePopup(
+          document.getElementById('cm-menu'),
+          document.getElementById('cm-drag-head'),
+          cmPos
+        );
+        var closeCm = function () { cleanupCmDrag(); ctxRoot.innerHTML = ''; };
+        document.getElementById('cm-bg').addEventListener('click', function (ev) { if (ev.target.id === 'cm-bg') closeCm(); });
+        document.getElementById('cm-close').addEventListener('click', closeCm);
+        document.getElementById('cm-done').addEventListener('click', closeCm);
+        document.getElementById('cm-clear').addEventListener('click', function () {
+          curConds = [];
+          sendMsg({ type: 'token:setConditions', tokenId: tok.id, conditions: [] });
+          renderCondModal();
+        });
+        bindCondPicker(document.getElementById('cm-body'), function (next) {
+          curConds = next;
+          sendMsg({ type: 'token:setConditions', tokenId: tok.id, conditions: next });
+          var countNote = ctxRoot.querySelector('.ctx-head .muted-note');
+          if (countNote) countNote.textContent = next.length + ' active · click to toggle';
+          var clrBtn = document.getElementById('cm-clear');
+          if (clrBtn) clrBtn.disabled = next.length === 0;
+        });
+      }
+      renderCondModal();
+    }
+
+    function syncSelectedCard() {
+      var card = document.getElementById('selected-card');
+      var sel = getSelectedToken();
+      if (!sel) { card.classList.add('hidden'); return; }
+      var owner = sel.ownerPlayerId ? state.players.find(function (p) { return p.id === sel.ownerPlayerId; }) : null;
+      var dm = state.players.find(function (p) { return p.role === 'dm'; });
+      var tokColor = (owner && owner.color) || (dm && dm.color) || sel.ringColor || '#f59e0b';
+      var canEditConds = isDm || sel.ownerPlayerId === auth.playerId;
+      var activeConds = C.normalizeConditions(sel.conditions);
+      card.innerHTML =
+        '<img src="' + C.escapeHtml(C.resolveAssetUrl(sel.imageUrl)) + '" alt="" style="border-color:' + C.escapeHtml(tokColor) +
+        (activeConds.indexOf('dead') !== -1 ? ';filter:grayscale(100%)' : '') +
+        (activeConds.indexOf('invisible') !== -1 ? ';opacity:0.5' : '') + '">' +
+        '<div style="min-width:0;flex:1">' +
+        '  <div class="selected-title">' + C.escapeHtml(sel.name) + '</div>' +
+        '  <div class="selected-sub font-mono">Cell ' + M.gridToChessCoord(sel.gridX, sel.gridY) + (owner ? ' · ' + C.escapeHtml(owner.name) : ' · DM') + '</div>' +
+           condStripHtml(activeConds) +
+        '</div>' +
+        (canEditConds ? '<button id="sel-cond-btn" type="button" class="btn sm surface">Conditions' + (activeConds.length ? ' (' + activeConds.length + ')' : '') + '</button>' : '') +
+        (isDm ? '<button id="sel-edit-btn" type="button" class="btn sm">Edit</button>' : '');
+      card.classList.remove('hidden');
+      var cb = document.getElementById('sel-cond-btn');
+      if (cb) {
+        cb.addEventListener('click', function () {
+          var rect = cb.getBoundingClientRect();
+          openConditionsModal(sel, rect.left, Math.max(12, rect.top - 390));
+        });
+      }
+      var eb = document.getElementById('sel-edit-btn');
+      if (eb) {
+        eb.addEventListener('click', function () {
+          setDmPanelOpen(true, 'tokens');
+        });
+      }
+    }
+
+    function syncChatComposer() {
+      var bar = document.getElementById('chat-private-bar');
+      var inp = document.getElementById('chat-input');
+      if (!bar || !inp) return;
+
+      if (isDm) {
+        var sel = document.getElementById('chat-target-select');
+        var nonDmPlayers = (state.players || []).filter(function (p) { return p.role !== 'dm'; });
+        if (chatTarget !== 'public' && chatTarget !== 'dm' && !nonDmPlayers.some(function (p) { return p.id === chatTarget; })) {
+          chatTarget = 'public';
+        }
+        if (sel) {
+          sel.innerHTML =
+            '<option value="public">Everyone (Table)</option>' +
+            '<option value="dm">DM Only (Private Note)</option>' +
+            nonDmPlayers.map(function (p) {
+              return '<option value="' + C.escapeHtml(p.id) + '">Whisper: ' + C.escapeHtml(p.name) + (p.isOnline ? '' : ' (Away)') + '</option>';
+            }).join('');
+          sel.value = chatTarget;
+        }
+        if (chatTarget === 'dm') {
+          bar.classList.remove('hidden');
+          bar.innerHTML =
+            '<span>Private note (<strong>DM only</strong>)</span>' +
+            '<button type="button" id="chat-private-clear" class="chat-private-clear" title="Switch to Everyone" aria-label="Switch to Everyone">&times;</button>';
+          inp.placeholder = 'Private note (DM only)...';
+        } else if (chatTarget !== 'public') {
+          var targetPlayer = nonDmPlayers.find(function (p) { return p.id === chatTarget; });
+          var targetName = targetPlayer ? targetPlayer.name : 'Player';
+          bar.classList.remove('hidden');
+          bar.innerHTML =
+            '<span>Whispering to <strong>' + C.escapeHtml(targetName) + '</strong> (private)</span>' +
+            '<button type="button" id="chat-private-clear" class="chat-private-clear" title="Switch to Everyone" aria-label="Switch to Everyone">&times;</button>';
+          inp.placeholder = 'Whisper to ' + targetName + '...';
+        } else {
+          bar.classList.add('hidden');
+          bar.innerHTML = '';
+          inp.placeholder = 'Message everyone...';
+        }
+      } else {
+        if (chatTarget !== 'dm') chatTarget = 'public';
+        var toAllBtn = document.getElementById('chat-to-all');
+        var toDmBtn = document.getElementById('chat-to-dm');
+        if (toAllBtn) toAllBtn.className = chatTarget === 'public' ? 'active' : '';
+        if (toDmBtn) toDmBtn.className = chatTarget === 'dm' ? 'active-secret' : '';
+        if (chatTarget === 'dm') {
+          bar.classList.remove('hidden');
+          bar.innerHTML =
+            '<span>Whispering to <strong>DM</strong> (private)</span>' +
+            '<button type="button" id="chat-private-clear" class="chat-private-clear" title="Switch to Everyone" aria-label="Switch to Everyone">&times;</button>';
+          inp.placeholder = 'Whisper to DM...';
+        } else {
+          bar.classList.add('hidden');
+          bar.innerHTML = '';
+          inp.placeholder = 'Message everyone...';
+        }
+      }
+
+      var clr = document.getElementById('chat-private-clear');
+      if (clr) {
+        clr.addEventListener('click', function () {
+          chatTarget = 'public';
+          syncChatComposer();
+          inp.focus();
+        });
+      }
+    }
+
+    function startWhisperToPlayer(playerId) {
+      if (!playerId) return;
+      if (isDm) {
+        var entry = state.players.find(function (p) { return p.id === playerId; });
+        if (!entry || entry.role === 'dm') return;
+        chatTarget = playerId;
+      } else {
+        var dmEntry = state.players.find(function (p) { return p.id === playerId; });
+        if (!dmEntry || dmEntry.role !== 'dm') return;
+        chatTarget = 'dm';
+      }
+      if (rosterOpen) {
+        rosterOpen = false;
+        var pop = document.getElementById('roster-popover');
+        if (pop) pop.classList.add('hidden');
+      }
+      if (!sidebarOpen) {
+        sidebarOpen = true;
+        syncSidebar();
+      }
+      syncChatComposer();
+      var inp = document.getElementById('chat-input');
+      if (inp) inp.focus();
+    }
+
+    function renderRoster() {
+      var pop = document.getElementById('roster-popover');
+      var rows = state.players.map(function (p) {
+        var canEditColor = isDm || p.id === auth.playerId;
+        var colorTitle = p.id === auth.playerId ? 'Change your color' : 'Change color for ' + p.name;
+        var colorControl = canEditColor
+          ? '<input type="color" class="roster-color-input js-player-color" data-player-id="' + C.escapeHtml(p.id) + '" value="' + C.escapeHtml(p.color) + '" title="' + C.escapeHtml(colorTitle) + '" aria-label="' + C.escapeHtml(colorTitle) + '">'
+          : '<span class="roster-dot" style="background:' + C.escapeHtml(p.color) + '"></span>';
+        var canWhisper = (isDm && p.role !== 'dm') || (!isDm && p.role === 'dm');
+        var label = C.escapeHtml(p.name) + (p.role === 'dm' ? ' (DM)' : '');
+        var nameHtml = canWhisper
+          ? '<button type="button" class="roster-name-btn js-whisper-player" data-player-id="' + C.escapeHtml(p.id) + '" data-player-name="' + C.escapeHtml(p.name) + '" title="Whisper to ' + C.escapeHtml(p.name) + '">' + label + '</button>'
+          : '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + label + '</span>';
+        return (
+          '<div class="roster-item">' +
+          '  <span class="row" style="min-width:0;flex:1">' + colorControl + nameHtml + '</span>' +
+          '  <span class="' + (p.isOnline ? 'online-text' : 'away-text') + '">' + (p.isOnline ? 'Online' : 'Away') + '</span>' +
+          '</div>'
+        );
+      }).join('');
+      pop.innerHTML =
+        '<div style="font-size:12px;font-weight:700;color:var(--color-accent)">Table Roster (' + state.players.length + ')</div>' +
+        '<div class="muted-note" style="margin-top:2px;font-size:11px">' + (isDm ? 'Click a color dot to change color, or a name to whisper' : 'Click your color dot to change color, or the DM\'s name to whisper') + '</div>' +
+        '<div class="roster-list">' + rows + '</div>';
+      pop.querySelectorAll('.js-player-color').forEach(function (inp) {
+        inp.addEventListener('change', function () {
+          var pid = inp.getAttribute('data-player-id');
+          sendMsg({ type: 'player:setColor', playerId: pid, color: inp.value });
+        });
+      });
+      pop.querySelectorAll('.js-whisper-player').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          startWhisperToPlayer(btn.getAttribute('data-player-id'));
+        });
+      });
+    }
+
+    function renderDiceTray() {
+      var grid = document.getElementById('dice-grid');
+      var html = C.DIE_TYPES.map(function (sides) {
+        var cnt = diceCounts[sides] || 0;
+        var maxCnt = sides === 100 ? 1 : 30;
+        return (
+          '<div class="die-box' + (cnt > 0 ? ' active' : '') + '">' +
+          '  <button type="button" class="die-step js-die-dec" data-sides="' + sides + '"' + (cnt === 0 ? ' disabled' : '') + '>-</button>' +
+          '  <button type="button" class="die-mid js-die-inc" data-sides="' + sides + '"' + (sides === 100 && cnt >= 1 ? ' title="Max 1 d100 (rolls 2× d10 percentile dice)"' : '') + '><span class="die-name">d' + sides + '</span><span class="die-count">' + (cnt > 0 ? '×' + cnt : '0') + '</span></button>' +
+          '  <button type="button" class="die-step js-die-inc" data-sides="' + sides + '"' + (cnt >= maxCnt ? ' disabled' : '') + '>+</button>' +
+          '</div>'
+        );
+      }).join('');
+      html += '<div class="die-box"><span class="muted-note" style="padding-left:4px">Mod</span><input id="dice-mod" class="mod-input" type="number" min="-99" max="99" value="' + diceMod + '"></div>';
+      grid.innerHTML = html;
+
+      var parts = C.DIE_TYPES.filter(function (s) { return diceCounts[s] > 0; }).map(function (s) { return diceCounts[s] + 'd' + s; });
+      if (diceMod > 0) parts.push('+' + diceMod);
+      if (diceMod < 0) parts.push('-' + Math.abs(diceMod));
+      document.getElementById('dice-preview').textContent = 'Queue: ' + (parts.length ? parts.join(' + ').replace(' + -', ' - ') : 'No dice selected');
+      var totalSelected = C.DIE_TYPES.reduce(function (a, s) { return a + (diceCounts[s] || 0); }, 0);
+      document.getElementById('dice-roll').disabled = totalSelected === 0;
+
+      grid.querySelectorAll('.js-die-dec').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var s = Number(b.getAttribute('data-sides'));
+          diceCounts[s] = Math.max(0, (diceCounts[s] || 0) - 1);
+          renderDiceTray();
+        });
+      });
+      grid.querySelectorAll('.js-die-inc').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var s = Number(b.getAttribute('data-sides'));
+          var maxCnt = s === 100 ? 1 : 30;
+          diceCounts[s] = Math.min(maxCnt, (diceCounts[s] || 0) + 1);
+          renderDiceTray();
+        });
+      });
+      document.getElementById('dice-mod').addEventListener('input', function (e) {
+        diceMod = Number(e.target.value) || 0;
+        var p = C.DIE_TYPES.filter(function (s) { return diceCounts[s] > 0; }).map(function (s) { return diceCounts[s] + 'd' + s; });
+        if (diceMod > 0) p.push('+' + diceMod);
+        if (diceMod < 0) p.push('-' + Math.abs(diceMod));
+        document.getElementById('dice-preview').textContent = 'Queue: ' + (p.length ? p.join(' + ').replace(' + -', ' - ') : 'No dice selected');
+      });
+    }
+
+    function renderMessages() {
+      var feed = document.getElementById('chat-feed');
+      if (!state.messages.length) {
+        feed.innerHTML = '<div class="muted-note" style="text-align:center;padding:36px 8px">No messages or dice rolls yet.</div>';
+        return;
+      }
+      feed.innerHTML = state.messages.map(function (m) {
+        var ts = new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        if (m.messageType === 'system') {
+          return '<div class="msg-sys"><span class="font-mono">' + ts + '</span><span>' + C.escapeHtml(m.content) + '</span></div>';
+        }
+        var isWhisper = m.visibility === 'whisper';
+        var sec = m.visibility === 'dm_only' || isWhisper;
+        var inner = '';
+        if (m.messageType === 'chat') {
+          inner = '<p class="msg-body">' + C.escapeHtml(m.content) + '</p>';
+        } else if (m.dicePayload) {
+          var grpHtml = m.dicePayload.groups.map(function (g) {
+            return '<div>' + g.count + 'd' + g.sides + ': <span style="color:var(--color-font)">[' + g.rolls.join(', ') + ']</span></div>';
+          }).join('');
+          if (m.dicePayload.modifier) {
+            grpHtml += '<div>Modifier: <span style="color:var(--color-font)">' + (m.dicePayload.modifier > 0 ? '+' + m.dicePayload.modifier : m.dicePayload.modifier) + '</span></div>';
+          }
+          inner =
+            (m.dicePayload.label ? '<div style="font-size:12px;font-weight:600;margin-bottom:4px">' + C.escapeHtml(m.dicePayload.label) + '</div>' : '') +
+            '<div class="row-between" style="align-items:flex-end"><div class="muted-note font-mono">' + grpHtml + '</div>' +
+            '<div style="text-align:right"><div class="muted-note">Total</div><div class="dice-total">' + m.dicePayload.total + '</div></div></div>';
+        }
+        var canWhisperAuthor = ((isDm && m.senderRole !== 'dm') || (!isDm && m.senderRole === 'dm')) && m.senderPlayerId;
+        var authorHtml = canWhisperAuthor
+          ? '<button type="button" class="msg-author-btn js-whisper-player" data-player-id="' + C.escapeHtml(m.senderPlayerId) + '" data-player-name="' + C.escapeHtml(m.senderName) + '" title="Whisper to ' + C.escapeHtml(m.senderName) + '">' + C.escapeHtml(m.senderName) + '</button>'
+          : '<span class="msg-author' + (m.senderRole === 'dm' ? ' dm' : '') + '">' + C.escapeHtml(m.senderName) + '</span>';
+        var visTag = '';
+        if (isWhisper) {
+          visTag = isDm
+            ? ' <span class="msg-secret-tag">· Whisper to ' + C.escapeHtml(m.recipientName || 'Player') + '</span>'
+            : ' <span class="msg-secret-tag">· Whisper from DM</span>';
+        } else if (m.visibility === 'dm_only') {
+          if (m.messageType === 'chat' && m.senderRole !== 'dm') {
+            visTag = ' <span class="msg-secret-tag">· Whisper to DM</span>';
+          } else {
+            visTag = ' <span class="msg-secret-tag">· Secret (DM)</span>';
+          }
+        }
+        var showReplyBtn = m.messageType === 'chat' && sec && (
+          (!isDm && m.senderRole === 'dm') ||
+          (isDm && m.senderRole !== 'dm' && m.senderPlayerId)
+        );
+        var replyAttrs = isDm
+          ? ' class="msg-reply-btn js-reply-whisper" data-player-id="' + C.escapeHtml(m.senderPlayerId) + '"'
+          : ' class="msg-reply-btn js-reply-dm"';
+        return (
+          '<div class="msg-card' + (sec ? ' secret' : '') + '">' +
+          '  <div class="msg-head"><div>' + authorHtml +
+          '  <span class="muted-note"> · ' + (m.senderRole === 'dm' ? 'DM' : 'Player') + '</span>' +
+          visTag + '</div>' +
+          '  <span class="muted-note font-mono">' + ts + '</span></div>' + inner +
+          (showReplyBtn ? '<div class="msg-actions"><button type="button"' + replyAttrs + '>Reply</button></div>' : '') +
+          '</div>'
+        );
+      }).join('');
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function syncSidebar() {
+      var sb = document.getElementById('sidebar');
+      var btn = document.getElementById('btn-toggle-sidebar');
+      var isMobile = window.innerWidth <= 1024;
+      if (sb) {
+        sb.classList.toggle('mobile-open', isMobile && sidebarOpen);
+        sb.classList.toggle('sidebar-collapsed', !isMobile && !sidebarOpen);
+      }
+      if (btn) {
+        btn.classList.toggle('primary', sidebarOpen);
+        btn.classList.toggle('surface', !sidebarOpen);
+        btn.setAttribute('aria-expanded', sidebarOpen ? 'true' : 'false');
+      }
+      if (diceOverlay3D && typeof diceOverlay3D.refreshLayout === 'function') {
+        diceOverlay3D.refreshLayout();
+      }
+    }
+
+    function getRoundWord() {
+      return state.room && state.room.game === 'D&D' ? 'Round' : 'Turn';
+    }
+
+    function getRoundShort() {
+      return state.room && state.room.game === 'D&D' ? 'R' : 'T';
+    }
+
+    function getInitDieSides() {
+      return state.room && state.room.game === 'D&D' ? 20 : 10;
+    }
+
+    function syncLeftDrawerRail() {
+      var rail = document.getElementById('dm-left-tab-rail');
+      var tBtn = document.getElementById('dm-tab-tools');
+      var iBtn = document.getElementById('dm-tab-init');
+      var aBtn = document.getElementById('dm-tab-ambience');
+      if (tBtn) {
+        tBtn.classList.toggle('is-active', dmPanelOpen);
+        tBtn.setAttribute('aria-expanded', dmPanelOpen ? 'true' : 'false');
+        tBtn.setAttribute('aria-selected', dmPanelOpen ? 'true' : 'false');
+      }
+      if (iBtn) {
+        iBtn.classList.toggle('is-active', orderDrawerOpen);
+        iBtn.setAttribute('aria-expanded', orderDrawerOpen ? 'true' : 'false');
+        iBtn.setAttribute('aria-selected', orderDrawerOpen ? 'true' : 'false');
+      }
+      if (aBtn) {
+        aBtn.classList.toggle('is-active', ambienceDrawerOpen);
+        aBtn.setAttribute('aria-expanded', ambienceDrawerOpen ? 'true' : 'false');
+        aBtn.setAttribute('aria-selected', ambienceDrawerOpen ? 'true' : 'false');
+      }
+      if (!rail) return;
+      var activeEl = dmPanelOpen
+        ? document.getElementById('dm-drawer')
+        : (orderDrawerOpen
+            ? document.getElementById('order-drawer')
+            : (ambienceDrawerOpen ? document.getElementById('ambience-drawer') : null));
+      if (activeEl && !activeEl.classList.contains('hidden')) {
+        var drW = activeEl.getBoundingClientRect().width || Math.min(isDm ? 440 : 340, window.innerWidth);
+        var railW = rail.offsetWidth || 34;
+        var maxShift = Math.max(0, window.innerWidth - railW);
+        var shift = Math.min(drW, maxShift);
+        rail.style.transform = 'translateX(' + Math.round(shift) + 'px)';
+        rail.classList.toggle('is-docked-clamped', drW > maxShift);
+      } else {
+        rail.style.transform = 'translateX(0px)';
+        rail.classList.remove('is-docked-clamped');
+      }
+    }
+
+    function syncOrderButtons() {
+      syncLeftDrawerRail();
+    }
+
+    function makeOrderRowFromToken(tok) {
+      var isMon = tok.tokenType === 'monster';
+      var modVal = isMon ? String(M.normalizeInitiativeMod ? M.normalizeInitiativeMod(tok.initiativeMod) : (tok.initiativeMod || 1)) : '';
+      return {
+        tokenId: tok.id,
+        name: tok.name,
+        tokenType: isMon ? 'monster' : 'player',
+        sizeCells: Number(tok.sizeCells) || 1,
+        ownerPlayerId: tok.ownerPlayerId || null,
+        modifier: modVal,
+        roll: '',
+      };
+    }
+
+    function syncOrderRowsWithTokens(resetToDefault) {
+      var tokens = (state.tokens || []).slice();
+      if (resetToDefault || !orderRows.length) {
+        tokens.sort(P2P.compareDefaultOrder);
+        orderRows = tokens.map(makeOrderRowFromToken);
+        if (resetToDefault) {
+          orderAutoSortArmed = true;
+          orderPendingIds = [];
+          orderStatusText = '';
+        }
+        return;
+      }
+      var tokenMap = Object.create(null);
+      tokens.forEach(function (t) { tokenMap[t.id] = t; });
+      var kept = [];
+      var seen = Object.create(null);
+      orderRows.forEach(function (r) {
+        var t = tokenMap[r.tokenId];
+        if (!t) return;
+        seen[r.tokenId] = true;
+        kept.push({
+          tokenId: t.id,
+          name: t.name,
+          tokenType: t.tokenType === 'monster' ? 'monster' : 'player',
+          sizeCells: Number(t.sizeCells) || 1,
+          ownerPlayerId: t.ownerPlayerId || null,
+          modifier: r.modifier,
+          roll: r.roll,
+        });
+      });
+      var extras = tokens.filter(function (t) { return !seen[t.id]; }).sort(P2P.compareDefaultOrder);
+      extras.forEach(function (t) { kept.push(makeOrderRowFromToken(t)); });
+      orderRows = kept;
+    }
+
+    function parseInitNum(v) {
+      if (v === null || v === undefined) return null;
+      var s = String(v).trim();
+      if (!s) return null;
+      var n = Number(s);
+      return Number.isFinite(n) ? Math.trunc(n) : null;
+    }
+
+    function computeOrderScore(row) {
+      var m = parseInitNum(row.modifier);
+      var r = parseInitNum(row.roll);
+      if (m === null || r === null) return null;
+      return m + r;
+    }
+
+    function allOrderRowsScored() {
+      if (!orderRows.length) return false;
+      for (var i = 0; i < orderRows.length; i++) {
+        if (computeOrderScore(orderRows[i]) === null) return false;
+      }
+      return true;
+    }
+
+    function sortOrderRowsByInitiative(updateStatusWhenComplete) {
+      if (orderRows.length < 2) {
+        if (updateStatusWhenComplete && orderAutoSortArmed && allOrderRowsScored()) {
+          orderAutoSortArmed = false;
+          orderStatusText = 'Order calculated — drag rows to adjust, then press GO.';
+          return true;
+        }
+        return false;
+      }
+      var hasAnyScore = orderRows.some(function (r) { return computeOrderScore(r) !== null; });
+      if (!hasAnyScore) return false;
+
+      var game = state.room && state.room.game === 'AD&D' ? 'AD&D' : 'D&D';
+      var prevIds = orderRows.map(function (r) { return r.tokenId; });
+      var sorted = orderRows.slice().sort(function (a, b) {
+        var aScore = computeOrderScore(a);
+        var bScore = computeOrderScore(b);
+        var aHas = aScore !== null;
+        var bHas = bScore !== null;
+        if (aHas !== bHas) return aHas ? -1 : 1;
+        if (!aHas && !bHas) {
+          return P2P.compareDefaultOrder(a, b);
+        }
+        return P2P.compareInitiativeRows(
+          {
+            score: aScore,
+            modifier: parseInitNum(a.modifier) || 0,
+            tokenType: a.tokenType,
+            sizeCells: a.sizeCells,
+            name: a.name,
+            tokenId: a.tokenId,
+          },
+          {
+            score: bScore,
+            modifier: parseInitNum(b.modifier) || 0,
+            tokenType: b.tokenType,
+            sizeCells: b.sizeCells,
+            name: b.name,
+            tokenId: b.tokenId,
+          },
+          game
+        );
+      });
+
+      var changed = false;
+      for (var i = 0; i < sorted.length; i++) {
+        if (sorted[i].tokenId !== prevIds[i]) {
+          changed = true;
+          break;
+        }
+      }
+      if (changed) orderRows = sorted;
+
+      var becameComplete = false;
+      if (updateStatusWhenComplete && orderAutoSortArmed && allOrderRowsScored()) {
+        orderAutoSortArmed = false;
+        orderStatusText = 'Order calculated — drag rows to adjust, then press GO.';
+        becameComplete = true;
+      }
+      return changed || becameComplete;
+    }
+
+    function maybeAutoSortOrder() {
+      return sortOrderRowsByInitiative(true);
+    }
+
+    function collectOrderModsMap() {
+      var mods = {};
+      orderRows.forEach(function (r) {
+        var m = parseInitNum(r.modifier);
+        if (m !== null) mods[r.tokenId] = m;
+      });
+      return mods;
+    }
+
+    function setDmPanelOpen(next, optTab) {
+      if (!isDm) return;
+      dmPanelOpen = Boolean(next);
+      if (optTab) dmPanelTab = optTab;
+      if (dmPanelOpen) {
+        if (orderDrawerOpen) {
+          orderDrawerOpen = false;
+          var ordEl = document.getElementById('order-drawer');
+          if (ordEl) ordEl.classList.add('hidden');
+        }
+        if (ambienceDrawerOpen) {
+          ambienceDrawerOpen = false;
+          var ambEl = document.getElementById('ambience-drawer');
+          if (ambEl) ambEl.classList.add('hidden');
+        }
+      }
+      renderDmDrawer();
+      syncLeftDrawerRail();
+    }
+
+    function setOrderDrawerOpen(next, resetRows) {
+      if (!isDm) return;
+      orderDrawerOpen = Boolean(next);
+      if (orderDrawerOpen) {
+        if (dmPanelOpen) {
+          dmPanelOpen = false;
+          var dmEl = document.getElementById('dm-drawer');
+          if (dmEl) dmEl.classList.add('hidden');
+        }
+        if (ambienceDrawerOpen) {
+          ambienceDrawerOpen = false;
+          var ambEl = document.getElementById('ambience-drawer');
+          if (ambEl) ambEl.classList.add('hidden');
+        }
+        syncOrderRowsWithTokens(Boolean(resetRows));
+      }
+      var el = document.getElementById('order-drawer');
+      if (el) el.classList.toggle('hidden', !orderDrawerOpen);
+      if (orderDrawerOpen) renderOrderDrawer();
+      syncLeftDrawerRail();
+      if (diceOverlay3D && typeof diceOverlay3D.refreshLayout === 'function') {
+        diceOverlay3D.refreshLayout();
+      }
+    }
+
+    var AMB_SVG = {
+      play: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+      pause: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>',
+      loop: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+      stop: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>',
+      music: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+      musicMuted: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/><line x1="3" y1="3" x2="21" y2="21" stroke-width="2.3"/></svg>',
+    };
+    var playerAmbBlockedToastShown = false;
+
+    function getAmbienceDeckRuntime(snap, idx) {
+      if (snap && Array.isArray(snap.decks) && snap.decks[idx]) return snap.decks[idx];
+      var empty = AMB && AMB.createEmptyDeck ? AMB.createEmptyDeck(idx) : {
+        slot: idx, sourceType: 'none', sourceUrl: '', youtubeId: '', title: '', playing: false, loop: true, positionSec: 0, durationSec: 0, volume: 65,
+      };
+      return {
+        slot: idx,
+        state: empty,
+        statusText: '',
+        isBuffering: false,
+        errorText: '',
+        autoplayBlocked: false,
+        currentPosition: 0,
+      };
+    }
+
+    function getAmbienceModeSubtitle(snap) {
+      var decks = (snap && Array.isArray(snap.decks)) ? snap.decks : [];
+      var activeCount = 0;
+      var playingCount = 0;
+      var streamCount = 0;
+      var ytCount = 0;
+      for (var i = 0; i < decks.length; i++) {
+        var st = decks[i] && decks[i].state;
+        if (!st || st.sourceType === 'none') continue;
+        activeCount += 1;
+        if (st.playing) playingCount += 1;
+        if (st.sourceType === 'stream') streamCount += 1;
+        if (st.sourceType === 'youtube') ytCount += 1;
+      }
+      if (!isDm) {
+        if (!activeCount) return 'Status: No track loaded';
+        return 'Status: ' + (playingCount ? ('Playing (' + playingCount + ')') : 'Paused');
+      }
+      if (!activeCount) return 'Mode: Idle';
+      if (streamCount && ytCount) return 'Mode: Mixed (' + activeCount + ')';
+      if (ytCount) return 'Mode: YouTube Sync';
+      return 'Mode: WebRTC Mix';
+    }
+
+    function getAmbienceModeBadge(st) {
+      if (!st || st.sourceType === 'none') return 'Idle';
+      if (st.sourceType === 'youtube') return 'YouTube Audio';
+      return 'Audio Stream';
+    }
+
+    function getAmbienceStatusSlotText(deckRt, peerCount) {
+      var st = deckRt && deckRt.state;
+      if (deckRt && deckRt.isBuffering) return deckRt.statusText || 'Buffering...';
+      if (deckRt && deckRt.statusText) return deckRt.statusText;
+      if (!st || st.sourceType === 'none') return 'Paste a URL or pick a file';
+      if (st.sourceType === 'stream' && isDm) {
+        var peers = peerCount || 0;
+        return (st.playing ? 'Streaming' : 'Paused') + ' · ' + peers + ' linked';
+      }
+      return st.playing ? 'Playing' : 'Paused';
+    }
+
+    function syncPlayerAmbienceToolbar(optSnap) {
+      if (isDm || !AMB) return;
+      var snap = optSnap || (ambienceCtrl ? ambienceCtrl.getSnapshot() : null);
+      var decks = (snap && Array.isArray(snap.decks)) ? snap.decks : [];
+      var hasPlayingAmbience = decks.some(function (d) {
+        return d && d.state && d.state.sourceType !== 'none' && Boolean(d.state.playing);
+      });
+      var lVol = snap ? AMB.clampVolume(snap.localVolume) : 100;
+      var lMuted = Boolean(snap && snap.localMuted);
+      var muteBtn = document.getElementById('player-ambience-mute');
+      if (muteBtn) {
+        if (hasPlayingAmbience) {
+          muteBtn.disabled = false;
+          muteBtn.className = 'btn sm ghost compact-icon player-amb-btn is-amb-active' + (lMuted ? ' is-amb-muted' : '');
+          muteBtn.innerHTML = lMuted ? AMB_SVG.musicMuted : AMB_SVG.music;
+          muteBtn.setAttribute('aria-pressed', lMuted ? 'true' : 'false');
+          muteBtn.setAttribute('aria-label', lMuted ? 'Unmute ambient sound' : 'Mute ambient sound');
+          muteBtn.title = lMuted ? 'Ambient audio muted (click to unmute)' : 'Ambient audio playing (click to mute)';
+        } else {
+          muteBtn.disabled = true;
+          muteBtn.className = 'btn sm ghost compact-icon player-amb-btn';
+          muteBtn.innerHTML = AMB_SVG.music;
+          muteBtn.setAttribute('aria-pressed', 'false');
+          muteBtn.setAttribute('aria-label', 'Ambient audio inactive');
+          muteBtn.title = 'No ambient sound playing';
+        }
+      }
+      var volEl = document.getElementById('player-ambience-vol');
+      if (volEl) {
+        if (document.activeElement !== volEl) volEl.value = String(lVol);
+        volEl.classList.toggle('is-amb-active', hasPlayingAmbience);
+        volEl.title = 'Master ambience volume: ' + lVol + '%';
+      }
+      if (snap && snap.autoplayBlocked && hasPlayingAmbience && !lMuted) {
+        if (!playerAmbBlockedToastShown) {
+          playerAmbBlockedToastShown = true;
+          showToast('Browser paused ambient audio — click the music note or map to enable.', false);
+        }
+      } else {
+        playerAmbBlockedToastShown = false;
+      }
+    }
+
+    function setAmbienceDrawerOpen(next) {
+      if (!isDm) return;
+      ambienceDrawerOpen = Boolean(next);
+      if (ambienceDrawerOpen) {
+        if (dmPanelOpen) {
+          dmPanelOpen = false;
+          var dmEl = document.getElementById('dm-drawer');
+          if (dmEl) dmEl.classList.add('hidden');
+        }
+        if (orderDrawerOpen) {
+          orderDrawerOpen = false;
+          var ordEl = document.getElementById('order-drawer');
+          if (ordEl) ordEl.classList.add('hidden');
+        }
+      }
+      var el = document.getElementById('ambience-drawer');
+      if (el) el.classList.toggle('hidden', !ambienceDrawerOpen);
+      if (ambienceDrawerOpen) renderAmbienceDrawer();
+      syncLeftDrawerRail();
+      if (diceOverlay3D && typeof diceOverlay3D.refreshLayout === 'function') {
+        diceOverlay3D.refreshLayout();
+      }
+    }
+
+    function updateAmbienceLiveElements(snap) {
+      if (!isDm) {
+        syncPlayerAmbienceToolbar(snap);
+        return;
+      }
+      if (!ambienceDrawerOpen) return;
+      var el = document.getElementById('ambience-drawer');
+      if (!el || !snap || !snap.state) return;
+      var subEl = document.getElementById('amb-head-sub');
+      if (subEl) subEl.textContent = getAmbienceModeSubtitle(snap);
+
+      var decks = Array.isArray(snap.decks) ? snap.decks : [];
+      var idx = Math.max(0, Math.min(2, ambienceActiveDeck));
+      var deckRt = getAmbienceDeckRuntime(snap, idx);
+      var st = deckRt.state;
+
+      if (isDm) {
+        // Common header bitrate slider
+        var brEl = document.getElementById('amb-bitrate');
+        var brVal = document.getElementById('amb-bitrate-val');
+        if (brEl && document.activeElement !== brEl) {
+          var kbps = AMB.clampBitrate(snap.state.bitrateKbps);
+          brEl.value = String(kbps);
+          var brPct = ((kbps - 16) / (192 - 16)) * 100;
+          brEl.style.setProperty('--pct', brPct.toFixed(2) + '%');
+          if (brVal) brVal.textContent = kbps + ' kbps';
+        }
+
+        // Playing indicator dots on sub-drawer tabs
+        for (var t = 0; t < 3; t++) {
+          var dObj = decks[t] && decks[t].state;
+          var dot = document.getElementById('amb-tab-dot-' + t);
+          if (dot) dot.classList.toggle('is-playing', Boolean(dObj && dObj.playing));
+        }
+
+        var hasTrack = st.sourceType !== 'none';
+        var titleEl = document.getElementById('amb-track-title');
+        if (titleEl) titleEl.textContent = hasTrack ? (st.title || 'Ambient Audio') : 'No active track';
+
+        var badgeEl = document.getElementById('amb-mode-badge');
+        if (badgeEl) badgeEl.textContent = getAmbienceModeBadge(st);
+
+        // Fixed-height buffering/status slot — never alters player card shape
+        var slotEl = document.getElementById('amb-status-slot');
+        if (slotEl) {
+          slotEl.textContent = getAmbienceStatusSlotText(deckRt, snap.activePeerCount);
+          slotEl.classList.toggle('is-buffering', Boolean(deckRt.isBuffering));
+        }
+
+        var alertEl = document.getElementById('amb-alert-box');
+        if (alertEl) {
+          if (deckRt.errorText) {
+            alertEl.className = 'ambience-alert is-error';
+            alertEl.innerHTML = '<span>' + C.escapeHtml(deckRt.errorText) + '</span>';
+          } else if (deckRt.autoplayBlocked) {
+            alertEl.className = 'ambience-alert';
+            alertEl.innerHTML = '<span>Browser paused audio autoplay.</span><button id="amb-unlock-btn" type="button" class="btn primary sm">Enable Audio</button>';
+            var uBtn = document.getElementById('amb-unlock-btn');
+            if (uBtn && ambienceCtrl) {
+              uBtn.addEventListener('click', function () { ambienceCtrl.unlockAudio(); });
+            }
+          } else {
+            alertEl.className = 'ambience-alert hidden';
+            alertEl.innerHTML = '';
+          }
+        }
+
+        var dur = Math.max(0, Number(st.durationSec) || 0);
+        var cur = ambienceCtrl ? ambienceCtrl.getCurrentPosition(idx) : (Number(st.positionSec) || 0);
+        if (dur > 0 && cur > dur) cur = dur;
+        var pct = dur > 0 ? Math.max(0, Math.min(100, (cur / dur) * 100)) : 0;
+
+        if (!ambienceScrubbing) {
+          var scrubEl = document.getElementById('amb-scrubber');
+          if (scrubEl) {
+            scrubEl.disabled = !hasTrack || dur <= 0;
+            scrubEl.max = dur > 0 ? String(Math.round(dur * 10) / 10) : '100';
+            scrubEl.value = dur > 0 ? String(Math.round(cur * 10) / 10) : '0';
+            scrubEl.style.setProperty('--pct', pct.toFixed(2) + '%');
+          }
+          var curEl = document.getElementById('amb-time-cur');
+          if (curEl) curEl.textContent = AMB.formatTime(cur);
+          var durEl = document.getElementById('amb-time-dur');
+          if (durEl) durEl.textContent = dur > 0 ? AMB.formatTime(dur) : '--:--';
+        }
+
+        var playBtn = document.getElementById('amb-play-btn');
+        if (playBtn) {
+          playBtn.disabled = !hasTrack;
+          playBtn.className = 'btn ' + (st.playing ? 'surface' : 'primary') + ' sm';
+          playBtn.innerHTML = (st.playing ? AMB_SVG.pause : AMB_SVG.play) + '<span>' + (st.playing ? 'Pause' : 'Play') + '</span>';
+        }
+        // Loop button is NEVER highlighted — always neutral surface style
+        var loopBtn = document.getElementById('amb-loop-btn');
+        if (loopBtn) {
+          loopBtn.className = 'btn sm surface';
+          loopBtn.setAttribute('aria-pressed', st.loop ? 'true' : 'false');
+          loopBtn.innerHTML = AMB_SVG.loop + '<span>Loop ' + (st.loop ? 'On' : 'Off') + '</span>';
+        }
+        var stopBtn = document.getElementById('amb-stop-btn');
+        if (stopBtn) stopBtn.disabled = !hasTrack;
+
+        var dvEl = document.getElementById('amb-deck-vol');
+        var dvVal = document.getElementById('amb-deck-vol-val');
+        if (dvEl && document.activeElement !== dvEl) {
+          var vPct = AMB.clampVolume(st.volume);
+          dvEl.value = String(vPct);
+          dvEl.style.setProperty('--pct', vPct + '%');
+          if (dvVal) dvVal.textContent = vPct + '%';
+        }
+
+        var brNoteEl = document.getElementById('amb-bitrate-note');
+        if (brNoteEl) {
+          brNoteEl.textContent = st.sourceType === 'youtube'
+            ? 'YouTube manages bitrate adaptively. The header bitrate slider caps streamed audio files and direct URLs.'
+            : 'All 3 players mix into one DM audio stream capped by the header bitrate slider (default 32 kbps).';
+        }
+      } else {
+        var anyBuf = decks.some(function (d) { return d && d.isBuffering; });
+        var pSlotEl = document.getElementById('amb-player-status-slot');
+        if (pSlotEl) {
+          var activeNames = decks.filter(function (d) { return d && d.state && d.state.sourceType !== 'none'; });
+          var playingNames = activeNames.filter(function (d) { return d.state.playing; });
+          pSlotEl.textContent = anyBuf
+            ? 'Buffering...'
+            : (playingNames.length ? ('Playing ' + playingNames.length + ' track' + (playingNames.length === 1 ? '' : 's')) : (activeNames.length ? 'Paused' : 'Waiting for DM'));
+          pSlotEl.classList.toggle('is-buffering', anyBuf);
+        }
+
+        var pAlertEl = document.getElementById('amb-alert-box');
+        if (pAlertEl) {
+          if (snap.autoplayBlocked) {
+            pAlertEl.className = 'ambience-alert';
+            pAlertEl.innerHTML = '<span>Browser paused audio autoplay.</span><button id="amb-unlock-btn" type="button" class="btn primary sm">Enable Audio</button>';
+            var puBtn = document.getElementById('amb-unlock-btn');
+            if (puBtn && ambienceCtrl) {
+              puBtn.addEventListener('click', function () { ambienceCtrl.unlockAudio(); });
+            }
+          } else {
+            pAlertEl.className = 'ambience-alert hidden';
+            pAlertEl.innerHTML = '';
+          }
+        }
+
+        var listEl = document.getElementById('amb-player-track-list');
+        if (listEl) {
+          var loaded = decks.filter(function (d) { return d && d.state && d.state.sourceType !== 'none'; });
+          if (!loaded.length) {
+            listEl.innerHTML = '<div class="muted-note">No tracks loaded by the DM yet.</div>';
+          } else {
+            listEl.innerHTML = loaded.map(function (d) {
+              var dst = d.state;
+              return '<div class="ambience-player-item">' +
+                '<span class="ambience-player-item-title">' + C.escapeHtml(dst.title || ('Player ' + (d.slot + 1))) + '</span>' +
+                '<span class="ambience-badge">' + C.escapeHtml(dst.playing ? (d.isBuffering ? 'Buffering' : 'Playing') : 'Paused') + '</span>' +
+                '</div>';
+            }).join('');
+          }
+        }
+
+        var lVol = AMB.clampVolume(snap.localVolume);
+        var lMuted = Boolean(snap.localMuted);
+        var pMuteBtn = document.getElementById('amb-local-mute-btn');
+        if (pMuteBtn) {
+          pMuteBtn.className = 'btn sm ' + (lMuted ? 'danger' : 'surface');
+          pMuteBtn.setAttribute('aria-pressed', lMuted ? 'true' : 'false');
+          pMuteBtn.innerHTML = (lMuted ? SVG.mute : SVG.vol) + '<span>' + (lMuted ? 'Muted' : 'Mute') + '</span>';
+        }
+        var pVolEl = document.getElementById('amb-local-vol');
+        var pVolVal = document.getElementById('amb-local-vol-val');
+        if (pVolEl && document.activeElement !== pVolEl) {
+          pVolEl.value = String(lVol);
+          pVolEl.style.setProperty('--pct', lVol + '%');
+          if (pVolVal) pVolVal.textContent = lMuted ? 'Muted' : (lVol + '%');
+        }
+      }
+    }
+
+    function renderAmbienceDrawer() {
+      if (!isDm) return;
+      var el = document.getElementById('ambience-drawer');
+      if (!el || !AMB) return;
+      el.classList.toggle('hidden', !ambienceDrawerOpen);
+      if (!ambienceDrawerOpen) return;
+
+      var snap = ambienceCtrl ? ambienceCtrl.getSnapshot() : {
+        state: AMB.createDefaultState(),
+        decks: [0, 1, 2].map(function (k) { return getAmbienceDeckRuntime(null, k); }),
+        localVolume: 100,
+        localMuted: false,
+        autoplayBlocked: false,
+        activePeerCount: 0,
+      };
+      var idx = Math.max(0, Math.min(2, ambienceActiveDeck));
+      var deckRt = getAmbienceDeckRuntime(snap, idx);
+      var st = deckRt.state;
+      var hasTrack = st.sourceType !== 'none';
+      var dur = Math.max(0, Number(st.durationSec) || 0);
+      var cur = ambienceCtrl ? ambienceCtrl.getCurrentPosition(idx) : (Number(st.positionSec) || 0);
+      var scrubPct = dur > 0 ? Math.max(0, Math.min(100, (cur / dur) * 100)) : 0;
+      var vPct = AMB.clampVolume(st.volume);
+      var kbps = AMB.clampBitrate(snap.state.bitrateKbps);
+      var brPct = ((kbps - 16) / (192 - 16)) * 100;
+      var lVol = AMB.clampVolume(snap.localVolume);
+      var lMuted = Boolean(snap.localMuted);
+      var initialDraft = ambienceDraftUrls[idx] || (st.sourceUrl && st.sourceUrl.indexOf('local:') !== 0 ? st.sourceUrl : '');
+
+      var html =
+        '<div class="ambience-drawer-head">' +
+        '  <div class="ambience-head-left">' +
+        '    <div style="min-width:0;flex-shrink:0">' +
+        '      <div class="font-display" style="font-size:17px;font-weight:700;color:var(--color-accent)">Ambience</div>' +
+        '      <div id="amb-head-sub" class="muted-note font-mono">' + C.escapeHtml(getAmbienceModeSubtitle(snap)) + '</div>' +
+        '    </div>' +
+        (isDm
+          ? '    <div class="ambience-head-bitrate" title="Shared Opus audio-only stream bitrate across all 3 players (default 32 kbps)">' +
+            '      <div class="ambience-head-bitrate-row">' +
+            '        <label for="amb-bitrate">Bitrate</label>' +
+            '        <span id="amb-bitrate-val" class="ambience-head-bitrate-val font-mono">' + kbps + ' kbps</span>' +
+            '      </div>' +
+            '      <input id="amb-bitrate" class="ambience-range is-compact" type="range" min="16" max="192" step="8" value="' + kbps + '" style="--pct:' + brPct.toFixed(2) + '%" aria-label="Common transmission bitrate in kbps">' +
+            '    </div>'
+          : '') +
+        '  </div>' +
+        '  <button id="amb-close-btn" type="button" class="btn ghost icon" title="Close">' + SVG.x + '</button>' +
+        '</div>';
+
+      if (isDm) {
+        html +=
+          '<div class="dm-drawer-tabs"><div class="ambience-tabs-grid" role="tablist" aria-label="Ambience players">' +
+          [0, 1, 2].map(function (tIdx) {
+            var dRt = getAmbienceDeckRuntime(snap, tIdx);
+            var isAct = idx === tIdx;
+            var isPlaying = Boolean(dRt.state && dRt.state.playing);
+            return '<button type="button" class="tab-btn amb-tab-btn js-amb-tab' + (isAct ? ' active' : '') + '" data-deck="' + tIdx + '" role="tab" aria-selected="' + (isAct ? 'true' : 'false') + '">' +
+              '<span>Player ' + (tIdx + 1) + '</span>' +
+              '<span id="amb-tab-dot-' + tIdx + '" class="amb-tab-dot' + (isPlaying ? ' is-playing' : '') + '" aria-hidden="true"></span>' +
+              '</button>';
+          }).join('') +
+          '</div></div>' +
+          '<div class="ambience-drawer-body">' +
+          '  <div class="ambience-card">' +
+          '    <div class="label" style="margin:0">Player ' + (idx + 1) + ' Track Source</div>' +
+          '    <div class="row" style="gap:6px">' +
+          '      <input id="amb-url-input" class="input sm flex-1" type="text" placeholder="YouTube or direct audio URL..." value="' + C.escapeHtml(initialDraft) + '" aria-label="YouTube or direct audio URL">' +
+          '      <button id="amb-load-btn" type="button" class="btn primary sm">Load</button>' +
+          '    </div>' +
+          '    <div class="row-between" style="gap:8px;flex-wrap:wrap">' +
+          '      <label class="btn surface sm ambience-file-btn" for="amb-file-input">' + SVG.upload + '<span>Pick Audio File</span></label>' +
+          '      <input id="amb-file-input" type="file" accept="audio/*" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">' +
+          '      <span class="muted-note">MP3, OGG, WAV, WebM</span>' +
+          '    </div>' +
+          '  </div>' +
+          '  <div class="ambience-card">' +
+          '    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">' +
+          '      <div style="min-width:0;flex:1">' +
+          '        <div id="amb-track-title" class="ambience-track-title">' + C.escapeHtml(hasTrack ? (st.title || 'Ambient Audio') : 'No active track') + '</div>' +
+          '        <div class="ambience-track-sub" style="margin-top:4px">' +
+          '          <span id="amb-mode-badge" class="ambience-badge">' + C.escapeHtml(getAmbienceModeBadge(st)) + '</span>' +
+          '          <span id="amb-status-slot" class="ambience-status-slot' + (deckRt.isBuffering ? ' is-buffering' : '') + '">' + C.escapeHtml(getAmbienceStatusSlotText(deckRt, snap.activePeerCount)) + '</span>' +
+          '        </div>' +
+          '      </div>' +
+          '      <span style="color:var(--color-accent);flex-shrink:0;margin-top:2px">' + AMB_SVG.music + '</span>' +
+          '    </div>' +
+          '    <div class="ambience-scrubber-wrap">' +
+          '      <input id="amb-scrubber" class="ambience-range is-scrubber" type="range" min="0" max="' + (dur > 0 ? Math.round(dur * 10) / 10 : 100) + '" step="0.5" value="' + (dur > 0 ? Math.round(cur * 10) / 10 : 0) + '" style="--pct:' + scrubPct.toFixed(2) + '%" aria-label="Track progress" ' + ((!hasTrack || dur <= 0) ? 'disabled' : '') + '>' +
+          '      <div class="ambience-time-row font-mono">' +
+          '        <span id="amb-time-cur">' + AMB.formatTime(cur) + '</span>' +
+          '        <span id="amb-time-dur">' + (dur > 0 ? AMB.formatTime(dur) : '--:--') + '</span>' +
+          '      </div>' +
+          '    </div>' +
+          '    <div class="ambience-transport-row">' +
+          '      <button id="amb-play-btn" type="button" class="btn ' + (st.playing ? 'surface' : 'primary') + ' sm" ' + (hasTrack ? '' : 'disabled') + '>' + (st.playing ? AMB_SVG.pause : AMB_SVG.play) + '<span>' + (st.playing ? 'Pause' : 'Play') + '</span></button>' +
+          '      <button id="amb-loop-btn" type="button" class="btn sm surface" aria-pressed="' + (st.loop ? 'true' : 'false') + '">' + AMB_SVG.loop + '<span>Loop ' + (st.loop ? 'On' : 'Off') + '</span></button>' +
+          '      <button id="amb-stop-btn" type="button" class="btn surface sm" style="margin-left:auto" title="Stop and clear track" ' + (hasTrack ? '' : 'disabled') + '>' + AMB_SVG.stop + '<span>Clear</span></button>' +
+          '    </div>' +
+          '  </div>' +
+          '  <div class="ambience-card">' +
+          '    <div class="ambience-slider-block">' +
+          '      <div class="ambience-slider-head">' +
+          '        <label for="amb-deck-vol">Player ' + (idx + 1) + ' Volume</label>' +
+          '        <span id="amb-deck-vol-val" class="font-mono" style="color:var(--color-accent)">' + vPct + '%</span>' +
+          '      </div>' +
+          '      <input id="amb-deck-vol" class="ambience-range" type="range" min="0" max="100" step="1" value="' + vPct + '" style="--pct:' + vPct + '%" aria-label="Player ' + (idx + 1) + ' volume">' +
+          '    </div>' +
+          '    <div id="amb-bitrate-note" class="ambience-note">' +
+          (st.sourceType === 'youtube'
+            ? 'YouTube manages bitrate adaptively. The header bitrate slider caps streamed audio files and direct URLs.'
+            : 'All 3 players mix into one DM audio stream capped by the header bitrate slider (default 32 kbps).') +
+          '    </div>' +
+          '  </div>' +
+          '  <div id="amb-alert-box" class="ambience-alert hidden"></div>' +
+          '</div>';
+      } else {
+        html +=
+          '<div class="ambience-drawer-body">' +
+          '  <div id="amb-alert-box" class="ambience-alert hidden"></div>' +
+          '  <div class="ambience-card">' +
+          '    <div class="ambience-track-sub">' +
+          '      <span class="ambience-badge">Ambience</span>' +
+          '      <span id="amb-player-status-slot" class="ambience-status-slot">Waiting for DM</span>' +
+          '    </div>' +
+          '    <div id="amb-player-track-list" class="ambience-player-list"></div>' +
+          '    <div class="ambience-slider-block" style="margin-top:6px">' +
+          '      <div class="ambience-slider-head">' +
+          '        <label for="amb-local-vol">Your Volume</label>' +
+          '        <span id="amb-local-vol-val" class="font-mono" style="color:var(--color-accent)">' + (lMuted ? 'Muted' : (lVol + '%')) + '</span>' +
+          '      </div>' +
+          '      <input id="amb-local-vol" class="ambience-range" type="range" min="0" max="100" step="1" value="' + lVol + '" style="--pct:' + lVol + '%" aria-label="Your ambient audio volume">' +
+          '    </div>' +
+          '    <div class="ambience-transport-row" style="margin-top:2px">' +
+          '      <button id="amb-local-mute-btn" type="button" class="btn sm ' + (lMuted ? 'danger' : 'surface') + '" aria-pressed="' + (lMuted ? 'true' : 'false') + '">' + (lMuted ? SVG.mute : SVG.vol) + '<span>' + (lMuted ? 'Muted' : 'Mute') + '</span></button>' +
+          '    </div>' +
+          '  </div>' +
+          '  <div class="ambience-note">Playback is controlled by the DM. Your volume and mute settings are saved locally on this device.</div>' +
+          '</div>';
+      }
+
+      el.innerHTML = html;
+
+      var closeBtn = document.getElementById('amb-close-btn');
+      if (closeBtn) closeBtn.addEventListener('click', function () { setAmbienceDrawerOpen(false); });
+
+      if (isDm && ambienceCtrl) {
+        el.querySelectorAll('.js-amb-tab').forEach(function (tb) {
+          tb.addEventListener('click', function () {
+            ambienceActiveDeck = Number(tb.getAttribute('data-deck')) || 0;
+            ambienceScrubbing = false;
+            renderAmbienceDrawer();
+          });
+        });
+
+        var brEl = document.getElementById('amb-bitrate');
+        var brVal = document.getElementById('amb-bitrate-val');
+        if (brEl) {
+          brEl.addEventListener('input', function () {
+            var kbpsVal = AMB.clampBitrate(brEl.value);
+            var pct = ((kbpsVal - 16) / (192 - 16)) * 100;
+            brEl.style.setProperty('--pct', pct.toFixed(2) + '%');
+            if (brVal) brVal.textContent = kbpsVal + ' kbps';
+          });
+          brEl.addEventListener('change', function () {
+            ambienceCtrl.setBitrate(AMB.clampBitrate(brEl.value));
+          });
+        }
+
+        var urlInp = document.getElementById('amb-url-input');
+        var loadBtn = document.getElementById('amb-load-btn');
+        var fileInp = document.getElementById('amb-file-input');
+        var scrubEl = document.getElementById('amb-scrubber');
+        var playBtn = document.getElementById('amb-play-btn');
+        var loopBtn = document.getElementById('amb-loop-btn');
+        var stopBtn = document.getElementById('amb-stop-btn');
+        var dvEl = document.getElementById('amb-deck-vol');
+        var dvVal = document.getElementById('amb-deck-vol-val');
+
+        var triggerLoadUrl = function () {
+          var v = urlInp ? urlInp.value.trim() : '';
+          ambienceDraftUrls[idx] = v;
+          ambienceCtrl.loadUrl(idx, v, true);
+        };
+        if (urlInp) {
+          urlInp.addEventListener('input', function () { ambienceDraftUrls[idx] = urlInp.value; });
+          urlInp.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              triggerLoadUrl();
+            }
+          });
+        }
+        if (loadBtn) loadBtn.addEventListener('click', triggerLoadUrl);
+        if (fileInp) {
+          fileInp.addEventListener('change', function () {
+            var file = fileInp.files && fileInp.files[0];
+            if (file) {
+              ambienceDraftUrls[idx] = '';
+              ambienceCtrl.loadLocalFile(idx, file);
+            }
+            fileInp.value = '';
+          });
+        }
+        if (scrubEl) {
+          scrubEl.addEventListener('input', function () {
+            ambienceScrubbing = true;
+            var maxVal = Number(scrubEl.max) || 0;
+            var val = Number(scrubEl.value) || 0;
+            var pct = maxVal > 0 ? Math.max(0, Math.min(100, (val / maxVal) * 100)) : 0;
+            scrubEl.style.setProperty('--pct', pct.toFixed(2) + '%');
+            var curEl = document.getElementById('amb-time-cur');
+            if (curEl) curEl.textContent = AMB.formatTime(val);
+          });
+          var commitSeek = function () {
+            var val = Number(scrubEl.value) || 0;
+            ambienceScrubbing = false;
+            ambienceCtrl.seekTo(idx, val);
+          };
+          scrubEl.addEventListener('change', commitSeek);
+          scrubEl.addEventListener('pointerup', function () {
+            if (ambienceScrubbing) commitSeek();
+          });
+        }
+        if (playBtn) {
+          playBtn.addEventListener('click', function () {
+            var curSnap = ambienceCtrl.getSnapshot();
+            var curDeck = getAmbienceDeckRuntime(curSnap, idx);
+            if (curDeck.state.playing) ambienceCtrl.pause(idx);
+            else ambienceCtrl.play(idx);
+          });
+        }
+        if (loopBtn) loopBtn.addEventListener('click', function () { ambienceCtrl.toggleLoop(idx); });
+        if (stopBtn) {
+          stopBtn.addEventListener('click', function () {
+            ambienceDraftUrls[idx] = '';
+            ambienceCtrl.stopAndClear(idx);
+          });
+        }
+        if (dvEl) {
+          dvEl.addEventListener('input', function () {
+            var val = AMB.clampVolume(dvEl.value);
+            dvEl.style.setProperty('--pct', val + '%');
+            if (dvVal) dvVal.textContent = val + '%';
+            if (ambienceCtrl) ambienceCtrl.setDeckVolume(idx, val, true);
+            clearTimeout(ambienceVolTimer);
+            ambienceVolTimer = setTimeout(function () {
+              if (ambienceCtrl) ambienceCtrl.setDeckVolume(idx, val);
+            }, 90);
+          });
+          dvEl.addEventListener('change', function () {
+            clearTimeout(ambienceVolTimer);
+            ambienceCtrl.setDeckVolume(idx, AMB.clampVolume(dvEl.value));
+          });
+        }
+      } else if (ambienceCtrl) {
+        var pVolEl = document.getElementById('amb-local-vol');
+        var pVolVal = document.getElementById('amb-local-vol-val');
+        var pMuteBtn = document.getElementById('amb-local-mute-btn');
+        if (pVolEl) {
+          pVolEl.addEventListener('input', function () {
+            var val = AMB.clampVolume(pVolEl.value);
+            pVolEl.style.setProperty('--pct', val + '%');
+            ambienceCtrl.setLocalVolume(val);
+            var curSnap = ambienceCtrl.getSnapshot();
+            if (pVolVal) pVolVal.textContent = curSnap.localMuted ? 'Muted' : (val + '%');
+          });
+        }
+        if (pMuteBtn) {
+          pMuteBtn.addEventListener('click', function () {
+            var curSnap = ambienceCtrl.getSnapshot();
+            var nextMuted = !curSnap.localMuted;
+            ambienceCtrl.setLocalMuted(nextMuted);
+            if (pVolVal) pVolVal.textContent = nextMuted ? 'Muted' : (AMB.clampVolume(curSnap.localVolume) + '%');
+          });
+        }
+      }
+
+      updateAmbienceLiveElements(snap);
+    }
+
+    if (AMB && typeof AMB.createController === 'function') {
+      ambienceCtrl = AMB.createController({
+        isDm: isDm,
+        transport: transport,
+        sendAmbience: function (patch) {
+          state.ambience = patch;
+          if (isDm) sendMsg({ type: 'ambience:update', ambience: patch });
+        },
+        onStatusChange: function (snap) {
+          if (!isDm) {
+            syncPlayerAmbienceToolbar(snap);
+            return;
+          }
+          if (!ambienceDrawerOpen) return;
+          if (snap && snap.metaOnly) updateAmbienceLiveElements(snap);
+          else renderAmbienceDrawer();
+        },
+      });
+    }
+
+    function getOrderRowSubtitle(row) {
+      if (row.tokenType === 'monster') {
+        return 'Monster · ' + row.sizeCells + '×' + row.sizeCells;
+      }
+      if (!row.ownerPlayerId) return 'Player · Unassigned';
+      var owner = (state.players || []).find(function (p) { return p.id === row.ownerPlayerId; });
+      if (!owner) return 'Player · Offline';
+      return owner.name + (owner.isOnline ? '' : ' (Offline)');
+    }
+
+    function renderOrderDrawer() {
+      if (!isDm) return;
+      var drawer = document.getElementById('order-drawer');
+      if (!drawer) return;
+      drawer.classList.toggle('hidden', !orderDrawerOpen);
+      syncOrderButtons();
+      if (!orderDrawerOpen) return;
+
+      var game = state.room && state.room.game === 'AD&D' ? 'AD&D' : 'D&D';
+      var sides = getInitDieSides();
+      var ready = allOrderRowsScored();
+      var pendingSet = Object.create(null);
+      orderPendingIds.forEach(function (id) { pendingSet[id] = true; });
+      var sortDirLabel = game === 'AD&D' ? 'Low → High' : 'High → Low';
+
+      var rowsHtml = orderRows.length
+        ? orderRows.map(function (r, idx) {
+            var sc = computeOrderScore(r);
+            var isPend = !!pendingSet[r.tokenId];
+            var sub = getOrderRowSubtitle(r);
+            var cls = 'order-row' + (r.tokenType === 'monster' ? ' is-monster' : '') + (isPend ? ' is-pending' : '');
+            return '<div class="' + cls + '" draggable="true" data-ord-idx="' + idx + '" data-ord-id="' + C.escapeHtml(r.tokenId) + '">' +
+              '  <span class="order-grip" data-grip="1" title="Drag to reorder">&#8942;&#8942;</span>' +
+              '  <div class="order-name-cell">' +
+              '    <span class="order-tok-name" title="' + C.escapeHtml(r.name) + '">' + C.escapeHtml(r.name) + '</span>' +
+              '    <span class="order-tok-meta">' + C.escapeHtml(sub) + '</span>' +
+              '  </div>' +
+              '  <input class="order-num-input font-mono js-ord-mod" data-ord-idx="' + idx + '" data-ord-id="' + C.escapeHtml(r.tokenId) + '" type="number" step="1" value="' + C.escapeHtml(r.modifier) + '" placeholder="—" aria-label="' + C.escapeHtml(r.name) + ' modifier">' +
+              '  <div class="order-roll-cell">' +
+              '    <input class="order-num-input font-mono js-ord-roll" data-ord-idx="' + idx + '" data-ord-id="' + C.escapeHtml(r.tokenId) + '" type="number" step="1" value="' + C.escapeHtml(r.roll) + '" placeholder="—" aria-label="' + C.escapeHtml(r.name) + ' roll">' +
+              '    <button type="button" class="order-roll-btn js-ord-roll-one" data-ord-id="' + C.escapeHtml(r.tokenId) + '" title="Roll d' + sides + ' for ' + C.escapeHtml(r.name) + '">d' + sides + '</button>' +
+              '  </div>' +
+              '  <span class="order-score font-mono' + (sc === null ? ' empty' : '') + '" data-ord-score="' + idx + '">' + (sc === null ? '—' : sc) + '</span>' +
+              '</div>';
+          }).join('')
+        : '<div class="muted-note" style="padding:20px 8px;text-align:center">No tokens on the board yet.</div>';
+
+      drawer.innerHTML =
+        '<div class="order-drawer-head">' +
+        '  <div style="min-width:0">' +
+        '    <div class="font-display" style="font-size:17px;font-weight:700;color:var(--color-accent)">Initiative Order</div>' +
+        '    <div class="muted-note font-mono">System: <strong style="color:var(--color-font)">' + C.escapeHtml(game) + ' · d' + sides + '</strong></div>' +
+        '  </div>' +
+        '  <button id="ord-close-x" type="button" class="btn ghost icon" title="Hide Initiative drawer" aria-label="Hide Initiative drawer">' + SVG.x + '</button>' +
+        '</div>' +
+        '<div class="order-actions">' +
+        '  <button id="ord-new" type="button" class="btn sm surface" title="Reset ' + getRoundWord() + ' to 1, lock turns, and reset matrix">New</button>' +
+        '  <button id="ord-pub" type="button" class="btn sm surface" title="Prompt online players to roll publicly in 3D">Public Roll</button>' +
+        '  <button id="ord-sil" type="button" class="btn sm surface" title="Prompt players to post modifiers silently">Silent Roll</button>' +
+        '  <button id="ord-mon" type="button" class="btn sm surface" title="Silently roll d' + sides + ' for all monsters">Roll Monsters</button>' +
+        '  <button id="ord-go" type="button" class="btn sm primary"' + (ready ? '' : ' disabled') + ' title="Apply this turn order and start at first token">GO</button>' +
+        '  <button id="ord-cancel" type="button" class="btn sm danger" title="Close drawer and unlock Turn Lock">Cancel</button>' +
+        '</div>' +
+        (orderStatusText
+          ? '<div class="order-status-bar"><span>' + C.escapeHtml(orderStatusText) + '</span></div>'
+          : '') +
+        '<div class="order-matrix-wrap">' +
+        '  <div class="order-matrix-head">' +
+        '    <span></span>' +
+        '    <span>Name</span>' +
+        '    <span style="text-align:center">Mod</span>' +
+        '    <span style="text-align:center">Roll</span>' +
+        '    <span style="text-align:center">Score</span>' +
+        '  </div>' +
+        rowsHtml +
+        '</div>' +
+        '<div class="order-drawer-foot">' +
+        '  <span>Sort: ' + sortDirLabel + (orderAutoSortArmed ? ' · Auto' : ' · Manual') + '</span>' +
+        '  <span>' + (ready ? 'Ready to GO' : 'Enter all scores to unlock GO') + '</span>' +
+        '</div>';
+
+      function refreshGoAndFoot() {
+        var isReady = allOrderRowsScored();
+        var goBtn = document.getElementById('ord-go');
+        if (goBtn) goBtn.disabled = !isReady;
+        var foot = drawer.querySelector('.order-drawer-foot');
+        if (foot) {
+          foot.innerHTML = '<span>Sort: ' + sortDirLabel + (orderAutoSortArmed ? ' · Auto' : ' · Manual') + '</span>' +
+            '<span>' + (isReady ? 'Ready to GO' : 'Enter all scores to unlock GO') + '</span>';
+        }
+      }
+
+      document.getElementById('ord-close-x').addEventListener('click', function () {
+        setOrderDrawerOpen(false, false);
+      });
+      document.getElementById('ord-new').addEventListener('click', function () {
+        sendMsg({ type: 'turn:setRound', roundNumber: 1 });
+        sendMsg({ type: 'turn:toggleLock', turnLock: true });
+        syncOrderRowsWithTokens(true);
+        orderStatusText = getRoundWord() + ' reset to 1 · Turn Lock ON.';
+        renderOrderDrawer();
+      });
+      document.getElementById('ord-pub').addEventListener('click', function () {
+        sendMsg({ type: 'init:saveMods', mods: collectOrderModsMap() });
+        orderAutoSortArmed = true;
+        sendMsg({ type: 'init:start', mode: 'public' });
+      });
+      document.getElementById('ord-sil').addEventListener('click', function () {
+        sendMsg({ type: 'init:saveMods', mods: collectOrderModsMap() });
+        orderAutoSortArmed = true;
+        sendMsg({ type: 'init:start', mode: 'silent' });
+      });
+      document.getElementById('ord-mon').addEventListener('click', function () {
+        orderAutoSortArmed = true;
+        sendMsg({ type: 'init:rollMonsters' });
+      });
+      document.getElementById('ord-go').addEventListener('click', function () {
+        if (!allOrderRowsScored()) return;
+        var orderIds = orderRows.map(function (r) { return r.tokenId; });
+        var mods = collectOrderModsMap();
+        sendMsg({ type: 'init:applyOrder', order: orderIds, mods: mods });
+        orderPendingIds = [];
+        orderStatusText = '';
+        setOrderDrawerOpen(false, false);
+        showToast('Initiative order applied — Turn Lock ON.');
+      });
+      document.getElementById('ord-cancel').addEventListener('click', function () {
+        sendMsg({ type: 'init:cancel' });
+        orderPendingIds = [];
+        orderStatusText = '';
+        orderAutoSortArmed = false;
+        setOrderDrawerOpen(false, false);
+      });
+
+      function bindOrderNumInput(inp, fieldKey, fieldSelector) {
+        inp.addEventListener('input', function () {
+          var i = Number(inp.getAttribute('data-ord-idx'));
+          if (!orderRows[i]) return;
+          orderRows[i][fieldKey] = inp.value;
+          var sc = computeOrderScore(orderRows[i]);
+          var scEl = drawer.querySelector('[data-ord-score="' + i + '"]');
+          if (scEl) {
+            scEl.textContent = sc === null ? '—' : String(sc);
+            scEl.classList.toggle('empty', sc === null);
+          }
+          refreshGoAndFoot();
+        });
+        function commitField() {
+          var i = Number(inp.getAttribute('data-ord-idx'));
+          var row = orderRows[i];
+          if (!row) return;
+          var tid = row.tokenId;
+          var wasFocused = document.activeElement === inp;
+          row[fieldKey] = inp.value;
+          if (sortOrderRowsByInitiative(true)) {
+            renderOrderDrawer();
+            if (wasFocused) {
+              var nextInp = drawer.querySelector(fieldSelector + '[data-ord-id="' + tid + '"]');
+              if (nextInp) nextInp.focus();
+            }
+          } else {
+            refreshGoAndFoot();
+          }
+        }
+        inp.addEventListener('change', commitField);
+        inp.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            commitField();
+          }
+        });
+      }
+
+      drawer.querySelectorAll('.js-ord-mod').forEach(function (inp) {
+        bindOrderNumInput(inp, 'modifier', '.js-ord-mod');
+      });
+
+      drawer.querySelectorAll('.js-ord-roll').forEach(function (inp) {
+        bindOrderNumInput(inp, 'roll', '.js-ord-roll');
+      });
+
+      drawer.querySelectorAll('.js-ord-roll-one').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var tid = btn.getAttribute('data-ord-id');
+          var row = orderRows.find(function (r) { return r.tokenId === tid; });
+          sendMsg({ type: 'init:rollOne', tokenId: tid, modifier: row ? row.modifier : '' });
+        });
+      });
+
+      var gripDown = false;
+      drawer.querySelectorAll('.order-grip').forEach(function (g) {
+        g.addEventListener('mousedown', function () { gripDown = true; });
+        g.addEventListener('mouseup', function () { gripDown = false; });
+        g.addEventListener('touchstart', function () { gripDown = true; }, { passive: true });
+        g.addEventListener('touchend', function () { gripDown = false; }, { passive: true });
+      });
+      var clearDragClasses = function () {
+        drawer.querySelectorAll('.order-row').forEach(function (el) {
+          el.classList.remove('is-dragging', 'drag-over-top', 'drag-over-bottom');
+        });
+      };
+      drawer.querySelectorAll('.order-row').forEach(function (rowEl) {
+        rowEl.addEventListener('dragstart', function (e) {
+          if (!gripDown) {
+            e.preventDefault();
+            return;
+          }
+          orderDragIdx = Number(rowEl.getAttribute('data-ord-idx'));
+          rowEl.classList.add('is-dragging');
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(orderDragIdx));
+          }
+        });
+        rowEl.addEventListener('dragover', function (e) {
+          if (orderDragIdx === null) return;
+          e.preventDefault();
+          var targetIdx = Number(rowEl.getAttribute('data-ord-idx'));
+          if (targetIdx === orderDragIdx) return;
+          var rect = rowEl.getBoundingClientRect();
+          var after = e.clientY > rect.top + rect.height / 2;
+          rowEl.classList.toggle('drag-over-top', !after);
+          rowEl.classList.toggle('drag-over-bottom', after);
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+        });
+        rowEl.addEventListener('dragleave', function () {
+          rowEl.classList.remove('drag-over-top', 'drag-over-bottom');
+        });
+        rowEl.addEventListener('drop', function (e) {
+          if (orderDragIdx === null) return;
+          e.preventDefault();
+          var targetIdx = Number(rowEl.getAttribute('data-ord-idx'));
+          var rect = rowEl.getBoundingClientRect();
+          var after = e.clientY > rect.top + rect.height / 2;
+          clearDragClasses();
+          if (targetIdx !== orderDragIdx) {
+            var moved = orderRows.splice(orderDragIdx, 1)[0];
+            var insertIdx = targetIdx;
+            if (orderDragIdx < targetIdx) insertIdx -= 1;
+            if (after) insertIdx += 1;
+            insertIdx = Math.max(0, Math.min(orderRows.length, insertIdx));
+            orderRows.splice(insertIdx, 0, moved);
+          }
+          orderDragIdx = null;
+          gripDown = false;
+          orderAutoSortArmed = false;
+          renderOrderDrawer();
+        });
+        rowEl.addEventListener('dragend', function () {
+          orderDragIdx = null;
+          gripDown = false;
+          clearDragClasses();
+        });
+      });
+    }
+
+    function closeInitModal(fade) {
+      clearTimeout(initModalFadeTimer);
+      initModalFadeTimer = null;
+      var modalRoot = document.getElementById('init-modal-root');
+      initPrompt = null;
+      if (!modalRoot) return;
+      var backdrop = modalRoot.querySelector('.init-modal-backdrop');
+      if (fade && backdrop) {
+        backdrop.classList.add('fading-out');
+        initModalFadeTimer = setTimeout(function () {
+          if (!initPrompt && modalRoot) modalRoot.innerHTML = '';
+        }, 260);
+      } else {
+        modalRoot.innerHTML = '';
+      }
+    }
+
+    function renderInitModal() {
+      var modalRoot = document.getElementById('init-modal-root');
+      if (!modalRoot) return;
+      if (!initPrompt || !initPrompt.tokens || !initPrompt.tokens.length) {
+        closeInitModal(false);
+        return;
+      }
+      var isPublic = initPrompt.mode === 'public';
+      var actLabel = isPublic ? 'Roll' : 'Post';
+      var title = isPublic ? 'Roll Initiative' : 'Post Initiative Modifier';
+      var subText = isPublic
+        ? 'Enter your action modifier and press Roll to roll 1d' + initPrompt.dieSides + ' publicly.'
+        : 'Enter your action modifier and press Post. Rolls are made silently for the DM.';
+
+      var rowsHtml = initPrompt.tokens.map(function (t, idx) {
+        var avatar = t.imageUrl
+          ? '<img class="init-prompt-avatar" src="' + C.escapeHtml(t.imageUrl) + '" alt="">'
+          : '<div class="init-prompt-avatar" style="display:flex;align-items:center;justify-content:center;font-weight:700">' + C.escapeHtml((t.name || '?').charAt(0).toUpperCase()) + '</div>';
+        return '<div class="init-prompt-row' + (t.done ? ' done' : '') + '">' +
+          avatar +
+          '  <div class="flex-1" style="min-width:0">' +
+          '    <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + C.escapeHtml(t.name) + '</div>' +
+          '    <div class="muted-note" style="font-size:11px">' + (t.done ? (isPublic ? 'Rolled' : 'Posted') : 'Action modifier') + '</div>' +
+          '  </div>' +
+          '  <input class="input sm font-mono init-prompt-input js-init-mod" data-init-idx="' + idx + '" type="number" step="1" value="' + C.escapeHtml(t.modifier) + '"' + (t.done ? ' disabled' : '') + ' aria-label="' + C.escapeHtml(t.name) + ' initiative modifier">' +
+          '  <button type="button" class="btn sm primary js-init-submit" data-init-idx="' + idx + '"' + (t.done ? ' disabled' : '') + '>' + (t.done ? 'Done' : actLabel) + '</button>' +
+          '</div>';
+      }).join('');
+
+      modalRoot.innerHTML =
+        '<div class="init-modal-backdrop">' +
+        '  <div class="init-modal" role="dialog" aria-modal="true" aria-label="' + C.escapeHtml(title) + '">' +
+        '    <div class="init-modal-head">' +
+        '      <div>' +
+        '        <div style="font-size:14px;font-weight:700;color:var(--color-accent)">' + C.escapeHtml(title) + '</div>' +
+        '        <div class="muted-note" style="font-size:11px">' + C.escapeHtml(initPrompt.roundLabel || (getRoundWord() + ' ' + state.room.roundNumber)) + ' · ' + C.escapeHtml(state.room.game || 'D&D') + ' · d' + initPrompt.dieSides + '</div>' +
+        '      </div>' +
+        '    </div>' +
+        '    <div class="init-modal-body">' +
+        '      <div class="muted-note" style="font-size:12px">' + C.escapeHtml(subText) + '</div>' +
+        rowsHtml +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+
+      modalRoot.querySelectorAll('.js-init-mod').forEach(function (inp) {
+        inp.addEventListener('input', function () {
+          var i = Number(inp.getAttribute('data-init-idx'));
+          if (initPrompt && initPrompt.tokens[i]) initPrompt.tokens[i].modifier = inp.value;
+        });
+        inp.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            var i = Number(inp.getAttribute('data-init-idx'));
+            var btn = modalRoot.querySelector('.js-init-submit[data-init-idx="' + i + '"]');
+            if (btn && !btn.disabled) btn.click();
+          }
+        });
+      });
+
+      modalRoot.querySelectorAll('.js-init-submit').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (!initPrompt) return;
+          var i = Number(btn.getAttribute('data-init-idx'));
+          var tok = initPrompt.tokens[i];
+          if (!tok || tok.done) return;
+          var inp = modalRoot.querySelector('.js-init-mod[data-init-idx="' + i + '"]');
+          var modVal = parseInitNum(inp ? inp.value : tok.modifier);
+          if (modVal === null) modVal = 0;
+          tok.modifier = String(modVal);
+          tok.done = true;
+          sendMsg({
+            type: isPublic ? 'init:submitPublic' : 'init:submitSilent',
+            sessionId: initPrompt.sessionId,
+            tokenId: tok.tokenId,
+            modifier: modVal,
+          });
+          var allDone = initPrompt.tokens.every(function (t) { return t.done; });
+          if (allDone) {
+            closeInitModal(true);
+          } else {
+            renderInitModal();
+          }
+        });
+      });
+
+      var firstInp = modalRoot.querySelector('.js-init-mod:not([disabled])');
+      if (firstInp) {
+        firstInp.focus();
+        firstInp.select();
+      }
+    }
+
+    function syncDmToolsBtn() {
+      syncLeftDrawerRail();
+    }
+
+    function renderDmDrawer() {
+      var drawer = document.getElementById('dm-drawer');
+      syncDmToolsBtn();
+      if (!isDm || !dmPanelOpen) {
+        drawer.classList.add('hidden');
+        if (diceOverlay3D && typeof diceOverlay3D.refreshLayout === 'function') {
+          diceOverlay3D.refreshLayout();
+        }
+        return;
+      }
+      drawer.classList.remove('hidden');
+      if (diceOverlay3D && typeof diceOverlay3D.refreshLayout === 'function') {
+        diceOverlay3D.refreshLayout();
+      }
+
+      var sel = getSelectedToken();
+      var ownerOpts = function (chosenId) {
+        return (
+          '<option value="">DM Controlled</option>' +
+          state.players.map(function (p) {
+            return '<option value="' + C.escapeHtml(p.id) + '"' + (chosenId === p.id ? ' selected' : '') + '>' + C.escapeHtml(p.name) + (p.role === 'dm' ? ' (DM)' : '') + '</option>';
+          }).join('')
+        );
+      };
+
+      var bodyHtml = '';
+      if (dmPanelTab === 'tokens') {
+        var namesShown = state.room.showTokenNames !== false;
+        bodyHtml +=
+          '<div class="surface-box row-between">' +
+          '  <div>' +
+          '    <div style="font-size:12px;font-weight:700">Token Name Labels</div>' +
+          '    <div class="muted-note">Show or hide token names on the map</div>' +
+          '  </div>' +
+          '  <button id="dm-toggle-names" type="button" class="btn sm' + (namesShown ? ' primary' : ' surface') + '">' + (namesShown ? 'Names: ON' : 'Names: OFF') + '</button>' +
+          '</div>';
+        if (sel) {
+          bodyHtml +=
+            '<form id="dm-edit-tok" class="surface-box stack-sm" style="border-color:var(--color-accent)">' +
+            '  <div class="row-between"><strong style="font-size:13px;color:var(--color-accent)">Selected: ' + C.escapeHtml(sel.name) + '</strong>' +
+            '  <button id="dm-del-tok" type="button" class="btn danger sm">' + SVG.trash + '<span>Remove</span></button></div>' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted">Name</label><input id="et-name" class="input sm" required value="' + C.escapeHtml(sel.name) + '"></div>' +
+            '    <div><label class="field-label muted">Type</label><select id="et-type" class="select sm"><option value="player"' + (sel.tokenType !== 'monster' ? ' selected' : '') + '>Player</option><option value="monster"' + (sel.tokenType === 'monster' ? ' selected' : '') + '>Monster</option></select></div>' +
+            '  </div>' +
+            '  <div><label class="field-label muted">Assigned Player</label><select id="et-owner" class="select sm">' + ownerOpts(sel.ownerPlayerId) + '</select></div>' +
+            '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label><span class="row">' + pasteLinkBtnHtml('et-url-paste') + uploadLinkHtml('et-url-upload', 'Upload') + '</span></div><input id="et-url" class="input sm mono" required value="' + C.escapeHtml(sel.imageUrl) + '"></div>' +
+            '  <div class="grid-3">' +
+            '    <div><label class="field-label muted">Cell</label><input id="et-coord" class="input sm mono upper" value="' + M.gridToChessCoord(sel.gridX, sel.gridY) + '"></div>' +
+            '    <div><label class="field-label muted">Size</label><select id="et-size" class="select sm mono">' +
+                 [1, 2, 3, 4].map(function (n) { return '<option value="' + n + '"' + (sel.sizeCells === n ? ' selected' : '') + '>' + n + '×' + n + '</option>'; }).join('') +
+            '    </select></div>' +
+            '    <div><label class="field-label muted">Init Mod</label><input id="et-init" class="input sm mono" type="number" min="1" max="99" step="1" value="' + (M.normalizeInitiativeMod ? M.normalizeInitiativeMod(sel.initiativeMod) : 1) + '" title="Initiative Modifier (positive integer)"></div>' +
+            '  </div>' +
+            '  <div id="et-cond-wrap"><label class="field-label muted">Conditions</label>' + condPickerHtml(sel.conditions) + '</div>' +
+            '  <div class="row-between"><input id="et-color" type="color" value="' + C.escapeHtml(sel.ringColor) + '" style="width:42px;height:28px;border:none;background:none;cursor:pointer">' +
+            '  <button type="submit" class="btn primary sm">Apply Changes</button></div>' +
+            '</form>';
+        }
+        bodyHtml +=
+          '<form id="dm-new-tok" class="stack-sm">' +
+          '  <div class="row-between"><strong style="font-size:13px;color:var(--color-accent)">Add Token to Board</strong>' + (C.TOKEN_PRESETS.length ? '<span class="muted-note">Click preset or drag to map</span>' : '') + '</div>' +
+          (C.TOKEN_PRESETS.length
+            ? '  <div class="row-wrap">' +
+                 C.TOKEN_PRESETS.map(function (p, i) {
+                   return '<button type="button" class="preset-chip js-preset-tok" draggable="true" data-idx="' + i + '"><img src="' + C.escapeHtml(C.resolveAssetUrl(p.url)) + '" alt=""><span>' + C.escapeHtml(p.label) + '</span></button>';
+                 }).join('') +
+              '  </div>'
+            : '') +
+          '  <div class="grid-2">' +
+          '    <div><label class="field-label muted">Token Name</label><input id="nt-name" class="input sm" required placeholder="e.g. Goblin Skirmisher"></div>' +
+          '    <div><label class="field-label muted">Type</label><select id="nt-type" class="select sm"><option value="player">Player</option><option value="monster">Monster</option></select></div>' +
+          '  </div>' +
+          '  <div><label class="field-label muted">Assign Owner</label><select id="nt-owner" class="select sm">' + ownerOpts('') + '</select></div>' +
+          '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label><span class="row">' + pasteLinkBtnHtml('nt-url-paste') + uploadLinkHtml('nt-url-upload', 'Upload') + '</span></div><input id="nt-url" class="input sm mono" required placeholder="https://example.com/token.png or Upload"></div>' +
+          '  <div class="grid-3">' +
+          '    <div><label class="field-label muted">Location</label><input id="nt-coord" class="input sm mono upper" required value="A1"></div>' +
+          '    <div><label class="field-label muted">Size</label><select id="nt-size" class="select sm mono"><option value="1">1×1</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option></select></div>' +
+          '    <div><label class="field-label muted">Init Mod</label><input id="nt-init" class="input sm mono" type="number" min="1" max="99" step="1" value="1" title="Initiative Modifier (positive integer)"></div>' +
+          '  </div>' +
+          '  <div id="nt-cond-wrap"><label class="field-label muted">Conditions (optional)</label>' + condPickerHtml([]) + '</div>' +
+          '  <div class="row-between">' +
+          '    <input id="nt-color" type="color" value="#f59e0b" style="width:42px;height:28px;border:none;background:none;cursor:pointer">' +
+          '    <div class="row"><div id="nt-drag" draggable="true" class="btn sm" style="cursor:grab">Drag to Map</div><button type="submit" class="btn primary sm">Place Token</button></div>' +
+          '  </div>' +
+          '</form>';
+      } else if (dmPanelTab === 'items') {
+        var itemsList = state.items || [];
+        bodyHtml +=
+          '<div class="stack-sm">' +
+          '  <div class="row-between"><strong style="font-size:13px;color:var(--color-accent)">Map Items (' + itemsList.length + ')</strong><span class="muted-note">Right-click item &rarr; Item Edit</span></div>' +
+          (itemsList.length
+            ? itemsList.map(function (it) {
+                var badge = it.layer === 'sky' ? 'SKY' : 'FLOOR';
+                var badgeColor = it.layer === 'sky' ? 'var(--color-accent)' : 'var(--color-muted)';
+                return (
+                  '<div class="map-item" style="gap:8px">' +
+                  '  <div style="min-width:0;flex:1">' +
+                  '    <div class="row" style="gap:6px"><span class="font-mono" style="font-size:10px;font-weight:700;color:' + badgeColor + '">[' + badge + ']</span>' +
+                  '    <span style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + C.escapeHtml(it.name) + '</span></div>' +
+                  '    <div class="muted-note font-mono">' + M.gridToChessCoord(it.gridX, it.gridY) + ' · ' + (it.widthCells || 1) + '×' + (it.heightCells || 1) + (it.rotation ? ' · ' + it.rotation + '°' : '') + '</div>' +
+                  '  </div>' +
+                  '  <div class="row" style="gap:4px;flex-shrink:0">' +
+                  '    <button type="button" class="btn sm surface js-item-edit" data-id="' + C.escapeHtml(it.id) + '">Edit</button>' +
+                  '    <button type="button" class="btn sm danger js-item-del" data-id="' + C.escapeHtml(it.id) + '" title="Remove item">' + SVG.trash + '</button>' +
+                  '  </div>' +
+                  '</div>'
+                );
+              }).join('')
+            : '<div class="muted-note" style="padding:8px 0">No map items placed yet.</div>') +
+          '</div>' +
+          '<form id="dm-new-item" class="divider-top stack-sm">' +
+          '  <strong style="font-size:13px;color:var(--color-accent)">Add Map Item</strong>' +
+          '  <div class="grid-2">' +
+          '    <div><label class="field-label muted">Item Name</label><input id="ni-name" class="input sm" required placeholder="e.g. Oak Canopy"></div>' +
+          '    <div><label class="field-label muted">Layer</label><select id="ni-layer" class="select sm"><option value="floor">Floor (behind tokens)</option><option value="sky">Sky (over tokens)</option></select></div>' +
+          '  </div>' +
+          '  <div><div class="row-between"><label class="field-label muted">Image URL</label><span class="row">' + pasteLinkBtnHtml('ni-url-paste') + uploadLinkHtml('ni-url-upload', 'Upload') + '</span></div><input id="ni-url" class="input sm mono" required placeholder="https://example.com/item.png or Upload"></div>' +
+          '  <div class="grid-2">' +
+          '    <div><label class="field-label muted">Location</label><input id="ni-coord" class="input sm mono upper" required value="A1"></div>' +
+          '    <div><label class="field-label muted">Rotation (° CW, 0–360)</label><input id="ni-rot" class="input sm mono" type="number" min="0" max="360" step="any" value="0"></div>' +
+          '  </div>' +
+          '  <div class="grid-2">' +
+          '    <div><label class="field-label muted">Width (1–12)</label><input id="ni-w" class="input sm mono" type="number" min="1" max="12" value="2"></div>' +
+          '    <div><label class="field-label muted">Height (1–12)</label><input id="ni-h" class="input sm mono" type="number" min="1" max="12" value="2"></div>' +
+          '  </div>' +
+          '  <div><label class="field-label muted">Notes (optional)</label><input id="ni-notes" class="input sm" placeholder="e.g. Blocks view from above"></div>' +
+          '  <button type="submit" class="btn primary sm">Place Map Item</button>' +
+          '</form>';
+      } else if (dmPanelTab === 'board') {
+        bodyHtml =
+          '<form id="dm-board-form" class="stack-md">' +
+          '  <div><label class="field-label">Room Name</label><input id="bd-name" class="input" required value="' + C.escapeHtml(state.room.name) + '"></div>' +
+          '  <div><div class="row-between"><label class="field-label">Battlemap Link</label><span class="row"><button id="bd-paste-bg" type="button" class="link-accent">Paste Link</button>' + uploadLinkHtml('bd-url-upload', 'Upload') + '<button id="bd-clear-bg" type="button" class="link-accent">No Image</button></span></div>' +
+          '  <input id="bd-url" class="input mono" placeholder="URL, uploaded image, or blank for grid + color" value="' + C.escapeHtml(state.room.bgImageUrl) + '"></div>' +
+          '  <div class="grid-3">' +
+          '    <div><label class="field-label muted">Columns (A..)</label><input id="bd-cols" class="input mono" type="number" min="4" max="52" value="' + state.room.gridCols + '"></div>' +
+          '    <div><label class="field-label muted">Lines (1..)</label><input id="bd-rows" class="input mono" type="number" min="4" max="40" value="' + state.room.gridRows + '"></div>' +
+          '    <div><label class="field-label muted">Square DPI</label><input id="bd-dpi" class="input mono" type="number" min="28" max="160" value="' + state.room.cellSize + '"></div>' +
+          '  </div>' +
+          '  <div class="grid-3">' +
+          '    <div><label class="field-label muted">Background</label><input id="bd-bg-color" type="color" value="' + C.escapeHtml(state.room.bgColor || '#18181b') + '" style="width:100%;height:34px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input)"></div>' +
+          '    <div><label class="field-label muted">Grid Color</label><input id="bd-color" type="color" value="' + C.escapeHtml(state.room.gridColor) + '" style="width:100%;height:34px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input)"></div>' +
+          '    <div><label class="field-label muted">Opacity (' + Math.round(state.room.gridOpacity * 100) + '%)</label><input id="bd-opacity" type="range" min="0" max="0.85" step="0.05" value="' + state.room.gridOpacity + '" style="width:100%;margin-top:8px"></div>' +
+          '  </div>' +
+          '  <div class="grid-2">' +
+          '    <div><label class="field-label muted">Game System</label><select id="bd-game" class="select" aria-label="Game system">' +
+          '      <option value="AD&amp;D"' + ((M.normalizeGame ? M.normalizeGame(state.room.game) : 'D&D') === 'AD&D' ? ' selected' : '') + '>AD&amp;D</option>' +
+          '      <option value="D&amp;D"' + ((M.normalizeGame ? M.normalizeGame(state.room.game) : 'D&D') === 'D&D' ? ' selected' : '') + '>D&amp;D</option>' +
+          '    </select></div>' +
+          '    <div><label class="field-label muted">Fog Extend (0–4 squares)</label><input id="bd-fog-extend" class="input mono" type="number" min="0" max="4" step="any" value="' + (M.normalizeFogExtend ? M.normalizeFogExtend(state.room.fogExtend) : 0) + '" title="Extend every fog edge on all sides (clamped to map borders). 0 = exact grid cells."></div>' +
+          '  </div>' +
+          '  <button type="submit" class="btn primary lg">Update Board for All Players</button>' +
+          '</form>' +
+          '<div class="divider-top stack-sm" style="margin-top:16px">' +
+          '  <strong style="font-size:13px;color:var(--color-accent)">Jump Table to Another Map</strong>' +
+          (premadeMaps.length
+            ? premadeMaps.map(function (m) {
+                return '<div class="map-item"><div class="font-mono" style="font-size:11px;font-weight:700;color:var(--color-accent)">' + C.escapeHtml(m.filename) + '</div>' +
+                  '<button type="button" class="btn primary sm js-board-jumpfile" data-file="' + C.escapeHtml(m.filename) + '">Jump All</button></div>';
+              }).join('')
+            : '') +
+          '  <div class="row"><input id="bj-remote" class="input sm mono flex-1" type="url" placeholder="https://example.com/map.txt"><button id="bj-remote-btn" type="button" class="btn sm">Jump URL</button></div>' +
+          '  <div class="row" style="gap:6px"><label class="btn sm flex-1" style="cursor:pointer" title="Select .txt file (optionally with local images)">' + SVG.upload + '<span>Upload .txt</span><input id="bj-upload" type="file" accept=".txt,text/plain,image/*" multiple class="hidden"></label>' +
+          '  <label class="btn sm surface" style="cursor:pointer" title="Select folder with .txt and images"><span>Folder</span><input id="bj-folder-upload" type="file" webkitdirectory directory multiple class="hidden"></label></div>' +
+          '  <form id="dm-jump-form" class="stack-sm" style="padding-top:6px">' +
+          '    <input id="bj-name" class="input sm" required placeholder="New map title" value="' + C.escapeHtml(state.room.name) + '">' +
+          '    <div><div class="row-between"><label class="field-label muted">Image URL (optional)</label><span class="row">' + pasteLinkBtnHtml('bj-url-paste') + uploadLinkHtml('bj-url-upload', 'Upload') + '</span></div><input id="bj-url" class="input sm mono" placeholder="Image URL (optional)" value="' + C.escapeHtml(state.room.bgImageUrl) + '"></div>' +
+          '    <div class="row-between"><span class="muted-note">Background Color</span><input id="bj-bg-color" type="color" value="' + C.escapeHtml(state.room.bgColor || '#18181b') + '" style="width:56px;height:28px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input)"></div>' +
+          '    <div class="grid-3">' +
+          '      <input id="bj-cols" class="input sm mono" type="number" min="4" max="52" value="' + state.room.gridCols + '">' +
+          '      <input id="bj-rows" class="input sm mono" type="number" min="4" max="40" value="' + state.room.gridRows + '">' +
+          '      <input id="bj-dpi" class="input sm mono" type="number" min="28" max="160" value="' + state.room.cellSize + '">' +
+          '    </div>' +
+          '    <label class="row muted-note" style="cursor:pointer"><input id="bj-clear" type="checkbox" checked> Clear existing tokens on jump</label>' +
+          '    <button type="submit" class="btn primary lg">Jump DM &amp; Players Here</button>' +
+          '  </form>' +
+          '</div>';
+      } else {
+        var ambDraft = ambienceCtrl ? ambienceCtrl.getSnapshot().state : state.ambience;
+        var currentTxt = M.serializeMapConfigText(state.room, state.tokens, state.items || [], state.fogItems || [], ambDraft);
+        bodyHtml =
+          '<div class="stack-sm"><strong style="font-size:13px;color:var(--color-accent)">Export Current Setup</strong>' +
+          '  <div class="row"><button id="tf-dl" type="button" class="btn primary sm">' + SVG.download + '<span>Download .txt</span></button>' +
+          '  <button id="tf-copy" type="button" class="btn sm">' + SVG.copy + '<span>Copy Text</span></button></div></div>' +
+          '<div class="divider-top stack-sm"><div class="row-between"><strong style="font-size:13px;color:var(--color-accent)">Load Remote .txt URL</strong>' + pasteLinkBtnHtml('tf-remote-paste') + '</div>' +
+          '  <div class="row"><input id="tf-remote" class="input sm mono flex-1" type="url" placeholder="https://example.com/map.txt">' +
+          '  <button id="tf-remote-btn" type="button" class="btn sm">Load URL</button></div></div>' +
+          '<div class="divider-top stack-sm"><div class="row-between" style="flex-wrap:wrap;gap:6px"><strong style="font-size:13px;color:var(--color-accent)">Load or Edit .txt Data</strong>' +
+          '  <div class="row" style="gap:6px"><label class="btn sm" style="cursor:pointer" title="Select .txt file (optionally with local images)">' + SVG.upload + '<span>Upload .txt</span><input id="tf-upload" type="file" accept=".txt,text/plain,image/*" multiple class="hidden"></label>' +
+          '  <label class="btn sm surface" style="cursor:pointer" title="Select folder with .txt and images"><span>Folder</span><input id="tf-folder-upload" type="file" webkitdirectory directory multiple class="hidden"></label></div></div>' +
+          '  <textarea id="tf-draft" class="textarea sm mono" rows="10" spellcheck="false">' + C.escapeHtml(currentTxt) + '</textarea>' +
+          '  <button id="tf-apply" type="button" class="btn primary lg">Apply Text Config to Board</button></div>';
+      }
+
+      drawer.innerHTML =
+        '<div class="dm-drawer-head">' +
+        '  <div><div class="font-display" style="font-size:17px;font-weight:700;color:var(--color-accent)">Map Tools</div>' +
+        (auth.dmPasscode ? '<div class="muted-note font-mono">Co-DM Passcode: <strong style="color:var(--color-font)">' + C.escapeHtml(auth.dmPasscode) + '</strong></div>' : '') +
+        '  </div><button id="dm-drawer-close" type="button" class="btn ghost icon">' + SVG.x + '</button></div>' +
+        '<div class="dm-drawer-tabs"><div class="tabs-grid">' +
+        '  <button type="button" class="tab-btn js-dm-tab' + (dmPanelTab === 'tokens' ? ' active' : '') + '" data-tab="tokens">Tokens (' + state.tokens.length + ')</button>' +
+        '  <button type="button" class="tab-btn js-dm-tab' + (dmPanelTab === 'items' ? ' active' : '') + '" data-tab="items">Items (' + (state.items || []).length + ')</button>' +
+        '  <button type="button" class="tab-btn js-dm-tab' + (dmPanelTab === 'board' ? ' active' : '') + '" data-tab="board">Grid &amp; Map</button>' +
+        '  <button type="button" class="tab-btn js-dm-tab' + (dmPanelTab === 'textfile' ? ' active' : '') + '" data-tab="textfile">Text (.txt)</button>' +
+        '</div></div>' +
+        '<div class="dm-drawer-body">' + bodyHtml + '</div>';
+
+      document.getElementById('dm-drawer-close').addEventListener('click', function () {
+        setDmPanelOpen(false);
+      });
+      drawer.querySelectorAll('.js-dm-tab').forEach(function (tb) {
+        tb.addEventListener('click', function () {
+          dmPanelTab = tb.getAttribute('data-tab');
+          if (dmPanelTab === 'board') {
+            M.listStaticPremadeMaps().then(function (r) { premadeMaps = r.summaries; renderDmDrawer(); });
+          }
+          renderDmDrawer();
+        });
+      });
+
+      if (dmPanelTab === 'tokens') {
+        var toggleNamesBtn = document.getElementById('dm-toggle-names');
+        if (toggleNamesBtn) {
+          toggleNamesBtn.addEventListener('click', function () {
+            sendMsg({
+              type: 'board:update',
+              patch: { showTokenNames: !(state.room.showTokenNames !== false) },
+            });
+          });
+        }
+        bindPasteLinkButton('nt-url-paste', 'nt-url', showToast);
+        bindImageUploadInput('nt-url-upload', 'nt-url', 'token', showToast);
+        var editForm = document.getElementById('dm-edit-tok');
+        if (editForm && sel) {
+          bindPasteLinkButton('et-url-paste', 'et-url', showToast);
+          bindImageUploadInput('et-url-upload', 'et-url', 'token', showToast);
+          var etCondWrap = document.getElementById('et-cond-wrap');
+          bindCondPicker(etCondWrap, null);
+          document.getElementById('dm-del-tok').addEventListener('click', function () {
+            sendMsg({ type: 'token:delete', tokenId: sel.id });
+          });
+          editForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var sz = Number(document.getElementById('et-size').value) || 1;
+            var pos = M.chessCoordToGrid(document.getElementById('et-coord').value, Math.max(1, state.room.gridCols - sz + 1), Math.max(1, state.room.gridRows - sz + 1));
+            sendMsg({
+              type: 'token:update',
+              tokenId: sel.id,
+              patch: {
+                name: document.getElementById('et-name').value.trim(),
+                tokenType: document.getElementById('et-type').value === 'monster' ? 'monster' : 'player',
+                imageUrl: document.getElementById('et-url').value.trim(),
+                ownerPlayerId: document.getElementById('et-owner').value || null,
+                ringColor: document.getElementById('et-color').value,
+                sizeCells: sz,
+                gridX: pos.gridX,
+                gridY: pos.gridY,
+                conditions: readCondPicker(etCondWrap),
+                initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(document.getElementById('et-init').value) : 1,
+              },
+            });
+          });
+        }
+        var ntCondWrap = document.getElementById('nt-cond-wrap');
+        bindCondPicker(ntCondWrap, null);
+        drawer.querySelectorAll('.js-preset-tok').forEach(function (btn) {
+          var p = C.TOKEN_PRESETS[Number(btn.getAttribute('data-idx'))];
+          btn.addEventListener('click', function () {
+            document.getElementById('nt-url').value = p.url;
+            document.getElementById('nt-color').value = p.defaultColor;
+          });
+          btn.addEventListener('dragstart', function (e) {
+            var payload = { name: p.label, imageUrl: p.url, sizeCells: 1, ownerPlayerId: null, ringColor: p.defaultColor, conditions: [], initiativeMod: 1, notes: '' };
+            board.setActiveDragToken(payload);
+            try { e.dataTransfer.setData('application/x-vtt-token', JSON.stringify(payload)); } catch (err) {}
+          });
+          btn.addEventListener('dragend', function () { board.setActiveDragToken(null); });
+        });
+        var customDrag = document.getElementById('nt-drag');
+        if (customDrag) {
+          customDrag.addEventListener('dragstart', function (e) {
+            var dragUrl = document.getElementById('nt-url').value.trim();
+            if (!dragUrl) {
+              e.preventDefault();
+              showToast('Enter a Token Image URL before dragging to the map.', true);
+              return;
+            }
+            var payload = {
+              name: document.getElementById('nt-name').value.trim() || 'Token',
+              tokenType: document.getElementById('nt-type').value === 'monster' ? 'monster' : 'player',
+              imageUrl: dragUrl,
+              sizeCells: Math.max(1, Math.min(4, Number(document.getElementById('nt-size').value) || 1)),
+              ownerPlayerId: document.getElementById('nt-owner').value || null,
+              ringColor: document.getElementById('nt-color').value,
+              conditions: readCondPicker(ntCondWrap),
+              initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(document.getElementById('nt-init').value) : 1,
+              notes: '',
+            };
+            board.setActiveDragToken(payload);
+            try { e.dataTransfer.setData('application/x-vtt-token', JSON.stringify(payload)); } catch (err) {}
+          });
+          customDrag.addEventListener('dragend', function () { board.setActiveDragToken(null); });
+        }
+        document.getElementById('dm-new-tok').addEventListener('submit', function (e) {
+          e.preventDefault();
+          var sz = Number(document.getElementById('nt-size').value) || 1;
+          var pos = M.chessCoordToGrid(document.getElementById('nt-coord').value, Math.max(1, state.room.gridCols - sz + 1), Math.max(1, state.room.gridRows - sz + 1));
+          sendMsg({
+            type: 'token:create',
+            token: {
+              name: document.getElementById('nt-name').value.trim(),
+              tokenType: document.getElementById('nt-type').value === 'monster' ? 'monster' : 'player',
+              imageUrl: document.getElementById('nt-url').value.trim(),
+              gridX: pos.gridX, gridY: pos.gridY, sizeCells: sz,
+              ownerPlayerId: document.getElementById('nt-owner').value || null,
+              ringColor: document.getElementById('nt-color').value,
+              conditions: readCondPicker(ntCondWrap),
+              initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(document.getElementById('nt-init').value) : 1,
+              notes: '',
+            },
+          });
+        });
+      } else if (dmPanelTab === 'items') {
+        drawer.querySelectorAll('.js-item-edit').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var id = btn.getAttribute('data-id');
+            var found = (state.items || []).find(function (it) { return it.id === id; });
+            if (!found) return;
+            openDmContextMenu({
+              clientX: Math.max(24, window.innerWidth - 740),
+              clientY: 84,
+              gridX: found.gridX,
+              gridY: found.gridY,
+              token: null,
+              item: found,
+              initialView: 'itemEdit',
+            });
+          });
+        });
+        drawer.querySelectorAll('.js-item-del').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            sendMsg({ type: 'item:delete', itemId: btn.getAttribute('data-id') });
+          });
+        });
+        bindPasteLinkButton('ni-url-paste', 'ni-url', showToast);
+        bindImageUploadInput('ni-url-upload', 'ni-url', 'item', showToast);
+        document.getElementById('dm-new-item').addEventListener('submit', function (e) {
+          e.preventDefault();
+          var iw = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ni-w').value) || 1)));
+          var ih = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ni-h').value) || 1)));
+          var ipos = M.chessCoordToGrid(document.getElementById('ni-coord').value, Math.max(1, state.room.gridCols - iw + 1), Math.max(1, state.room.gridRows - ih + 1));
+          sendMsg({
+            type: 'item:create',
+            item: {
+              name: document.getElementById('ni-name').value.trim(),
+              layer: document.getElementById('ni-layer').value === 'sky' ? 'sky' : 'floor',
+              imageUrl: document.getElementById('ni-url').value.trim(),
+              gridX: ipos.gridX,
+              gridY: ipos.gridY,
+              widthCells: iw,
+              heightCells: ih,
+              rotation: M.normalizeRotation ? M.normalizeRotation(document.getElementById('ni-rot').value) : 0,
+              notes: document.getElementById('ni-notes').value.trim(),
+            },
+          });
+        });
+      } else if (dmPanelTab === 'board') {
+        bindImageUploadInput('bd-url-upload', 'bd-url', 'bg', showToast);
+        bindPasteLinkButton('bd-paste-bg', 'bd-url', showToast);
+        document.getElementById('bd-clear-bg').addEventListener('click', function () {
+          document.getElementById('bd-url').value = '';
+        });
+        document.getElementById('dm-board-form').addEventListener('submit', function (e) {
+          e.preventDefault();
+          sendMsg({
+            type: 'board:update',
+            patch: {
+              name: document.getElementById('bd-name').value.trim(),
+              bgImageUrl: document.getElementById('bd-url').value.trim(),
+              bgColor: document.getElementById('bd-bg-color').value,
+              gridCols: Number(document.getElementById('bd-cols').value),
+              gridRows: Number(document.getElementById('bd-rows').value),
+              cellSize: Number(document.getElementById('bd-dpi').value),
+              gridColor: document.getElementById('bd-color').value,
+              gridOpacity: Number(document.getElementById('bd-opacity').value),
+              fogExtend: M.normalizeFogExtend ? M.normalizeFogExtend(document.getElementById('bd-fog-extend').value) : 0,
+              game: M.normalizeGame ? M.normalizeGame(document.getElementById('bd-game').value) : 'D&D',
+            },
+          });
+        });
+        drawer.querySelectorAll('.js-board-jumpfile').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var file = b.getAttribute('data-file');
+            jumpToMapTextWithSavePrompt({ type: 'board:loadText', mapFilename: file });
+          });
+        });
+        document.getElementById('bj-remote-btn').addEventListener('click', function () {
+          var url = document.getElementById('bj-remote').value.trim();
+          if (url) jumpToMapTextWithSavePrompt({ type: 'board:loadText', configUrl: url });
+        });
+        bindImageUploadInput('bj-url-upload', 'bj-url', 'bg', showToast);
+        bindPasteLinkButton('bj-url-paste', 'bj-url', showToast);
+        async function handleBjBundle(e) {
+          var files = e.target.files;
+          if (!files || !files.length) return;
+          try {
+            var bundled = await M.bundleTxtWithLocalFiles(files);
+            jumpToMapTextWithSavePrompt(
+              { type: 'board:loadText', configText: bundled.configText },
+              function () {
+                if (bundled.missingNames.length) {
+                  showToast('Missing image(s): ' + bundled.missingNames.slice(0, 4).join(', '), true);
+                } else if (bundled.replacedCount > 0) {
+                  showToast('Loaded ' + bundled.txtName + ' with ' + bundled.replacedCount + ' local image(s)');
+                }
+              }
+            );
+          } catch (err) {
+            showToast((err && err.message) || 'Could not load map file.', true);
+          } finally {
+            e.target.value = '';
+          }
+        }
+        document.getElementById('bj-upload').addEventListener('change', handleBjBundle);
+        document.getElementById('bj-folder-upload').addEventListener('change', handleBjBundle);
+        document.getElementById('dm-jump-form').addEventListener('submit', function (e) {
+          e.preventDefault();
+          sendMsg({
+            type: 'board:update',
+            patch: {
+              name: document.getElementById('bj-name').value.trim(),
+              bgImageUrl: document.getElementById('bj-url').value.trim(),
+              bgColor: document.getElementById('bj-bg-color').value,
+              gridCols: Number(document.getElementById('bj-cols').value),
+              gridRows: Number(document.getElementById('bj-rows').value),
+              cellSize: Number(document.getElementById('bj-dpi').value),
+              clearTokens: document.getElementById('bj-clear').checked,
+            },
+          });
+        });
+      } else {
+        document.getElementById('tf-dl').addEventListener('click', exportTxtFile);
+        document.getElementById('tf-copy').addEventListener('click', function () {
+          if (navigator.clipboard) navigator.clipboard.writeText(document.getElementById('tf-draft').value).catch(function () {});
+          showToast('Copied map .txt config');
+        });
+        bindPasteLinkButton('tf-remote-paste', 'tf-remote', showToast);
+        document.getElementById('tf-remote-btn').addEventListener('click', function () {
+          var url = document.getElementById('tf-remote').value.trim();
+          if (url) jumpToMapTextWithSavePrompt({ type: 'board:loadText', configUrl: url });
+        });
+        async function handleTfBundle(e) {
+          var files = e.target.files;
+          if (!files || !files.length) return;
+          try {
+            var bundled = await M.bundleTxtWithLocalFiles(files);
+            jumpToMapTextWithSavePrompt(
+              { type: 'board:loadText', configText: bundled.configText },
+              function () {
+                var draftEl = document.getElementById('tf-draft');
+                if (draftEl) draftEl.value = bundled.configText;
+                if (bundled.missingNames.length) {
+                  showToast('Missing image(s): ' + bundled.missingNames.slice(0, 4).join(', '), true);
+                } else if (bundled.replacedCount > 0) {
+                  showToast('Loaded ' + bundled.txtName + ' with ' + bundled.replacedCount + ' local image(s)');
+                }
+              }
+            );
+          } catch (err) {
+            showToast((err && err.message) || 'Could not load map file.', true);
+          } finally {
+            e.target.value = '';
+          }
+        }
+        document.getElementById('tf-upload').addEventListener('change', handleTfBundle);
+        document.getElementById('tf-folder-upload').addEventListener('change', handleTfBundle);
+        document.getElementById('tf-apply').addEventListener('click', function () {
+          var txt = document.getElementById('tf-draft').value;
+          jumpToMapTextWithSavePrompt({ type: 'board:loadText', configText: txt });
+        });
+      }
+    }
+
+    function findClosestClearSquare(startX, startY, widthCells, heightCells, mode, itemLayer) {
+      var cols = Math.max(1, Number(state.room.gridCols) || 1);
+      var rows = Math.max(1, Number(state.room.gridRows) || 1);
+      var w = Math.max(1, Math.min(cols, Number(widthCells) || 1));
+      var h = Math.max(1, Math.min(rows, Number(heightCells) || 1));
+      var maxX = Math.max(0, cols - w);
+      var maxY = Math.max(0, rows - h);
+      var sx = Math.max(0, Math.min(maxX, Math.round(Number(startX) || 0)));
+      var sy = Math.max(0, Math.min(maxY, Math.round(Number(startY) || 0)));
+      var tokensList = state.tokens || [];
+      var itemsList = state.items || [];
+
+      function overlaps(ax, ay, aw, ah, bx, by, bw, bh) {
+        return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+      }
+
+      function isClear(cx, cy, checkTokens, layerFilter) {
+        if (checkTokens) {
+          for (var ti = 0; ti < tokensList.length; ti++) {
+            var t = tokensList[ti];
+            var ts = Math.max(1, Number(t.sizeCells) || 1);
+            if (overlaps(cx, cy, w, h, t.gridX, t.gridY, ts, ts)) return false;
+          }
+        }
+        if (layerFilter) {
+          for (var ii = 0; ii < itemsList.length; ii++) {
+            var it = itemsList[ii];
+            if ((it.layer || 'floor') !== layerFilter) continue;
+            var iw = Math.max(1, Number(it.widthCells) || 1);
+            var ih = Math.max(1, Number(it.heightCells) || 1);
+            if (overlaps(cx, cy, w, h, it.gridX, it.gridY, iw, ih)) return false;
+          }
+        }
+        return true;
+      }
+
+      function isBetter(cand, best) {
+        if (!best) return true;
+        if (cand.distSq !== best.distSq) return cand.distSq < best.distSq;
+        if (cand.leftPenalty !== best.leftPenalty) return cand.leftPenalty < best.leftPenalty;
+        if (cand.upPenalty !== best.upPenalty) return cand.upPenalty < best.upPenalty;
+        if (cand.dyAbs !== best.dyAbs) return cand.dyAbs < best.dyAbs;
+        if (cand.y !== best.y) return cand.y < best.y;
+        return cand.x < best.x;
+      }
+
+      function searchBest(checkTokens, layerFilter) {
+        var best = null;
+        for (var cy = 0; cy <= maxY; cy++) {
+          for (var cx = 0; cx <= maxX; cx++) {
+            if (cx === sx && cy === sy) continue;
+            if (!isClear(cx, cy, checkTokens, layerFilter)) continue;
+            var dx = cx - sx;
+            var dy = cy - sy;
+            var cand = {
+              x: cx,
+              y: cy,
+              distSq: dx * dx + dy * dy,
+              leftPenalty: cx < sx ? 1 : 0,
+              upPenalty: cy < sy ? 1 : 0,
+              dyAbs: Math.abs(dy),
+            };
+            if (isBetter(cand, best)) best = cand;
+          }
+        }
+        return best ? { gridX: best.x, gridY: best.y } : null;
+      }
+
+      if (mode === 'item') {
+        var targetLayer = itemLayer === 'sky' ? 'sky' : 'floor';
+        return searchBest(true, targetLayer) || searchBest(false, targetLayer) || { gridX: sx, gridY: sy };
+      }
+      return searchBest(true, null) || { gridX: sx, gridY: sy };
+    }
+
+    function clampPopupToViewport(left, top, elW, elH) {
+      var pad = 8;
+      var vw = window.innerWidth;
+      var vh = window.innerHeight;
+      var minL = pad;
+      var maxL = Math.max(minL, vw - elW - pad);
+      var minT = pad;
+      var maxT = Math.max(minT, vh - elH - pad);
+      return {
+        left: Math.max(minL, Math.min(left, maxL)),
+        top: Math.max(minT, Math.min(top, maxT)),
+      };
+    }
+
+    function wireDraggablePopup(menuEl, dragHeadEl, posState) {
+      if (!menuEl) return function () {};
+      var activeDrag = null;
+      var initRect = menuEl.getBoundingClientRect();
+      var settled = clampPopupToViewport(
+        posState ? posState.left : initRect.left,
+        posState ? posState.top : initRect.top,
+        menuEl.offsetWidth || initRect.width,
+        menuEl.offsetHeight || initRect.height
+      );
+      if (posState) {
+        posState.left = settled.left;
+        posState.top = settled.top;
+      }
+      menuEl.style.left = settled.left + 'px';
+      menuEl.style.top = settled.top + 'px';
+
+      function onMove(ev) {
+        if (!activeDrag) return;
+        var next = clampPopupToViewport(
+          ev.clientX - activeDrag.offX,
+          ev.clientY - activeDrag.offY,
+          menuEl.offsetWidth || activeDrag.w,
+          menuEl.offsetHeight || activeDrag.h
+        );
+        if (posState) {
+          posState.left = next.left;
+          posState.top = next.top;
+        }
+        menuEl.style.left = next.left + 'px';
+        menuEl.style.top = next.top + 'px';
+      }
+
+      function stopDrag() {
+        if (!activeDrag) return;
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', stopDrag);
+        window.removeEventListener('pointercancel', stopDrag);
+        activeDrag = null;
+      }
+
+      function onDown(ev) {
+        if (ev.button !== 0 && ev.pointerType === 'mouse') return;
+        if (ev.target && ev.target.closest && ev.target.closest('button, a, input, select, textarea')) return;
+        var mr = menuEl.getBoundingClientRect();
+        activeDrag = {
+          offX: ev.clientX - mr.left,
+          offY: ev.clientY - mr.top,
+          w: mr.width,
+          h: mr.height,
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', stopDrag);
+        window.addEventListener('pointercancel', stopDrag);
+        ev.preventDefault();
+      }
+
+      function onResize() {
+        var r = menuEl.getBoundingClientRect();
+        var next = clampPopupToViewport(
+          posState ? posState.left : r.left,
+          posState ? posState.top : r.top,
+          menuEl.offsetWidth || r.width,
+          menuEl.offsetHeight || r.height
+        );
+        if (posState) {
+          posState.left = next.left;
+          posState.top = next.top;
+        }
+        menuEl.style.left = next.left + 'px';
+        menuEl.style.top = next.top + 'px';
+      }
+
+      if (dragHeadEl) dragHeadEl.addEventListener('pointerdown', onDown);
+      window.addEventListener('resize', onResize);
+
+      return function cleanup() {
+        stopDrag();
+        if (dragHeadEl) dragHeadEl.removeEventListener('pointerdown', onDown);
+        window.removeEventListener('resize', onResize);
+      };
+    }
+
+    function openFogCreateModal(rect, clientX, clientY) {
+      var ctxRoot = document.getElementById('ctx-root');
+      var menuW = Math.min(320, window.innerWidth - 16);
+      var posState = clampPopupToViewport(clientX, clientY, menuW, 250);
+      var rectStr = M.formatFogRect(rect);
+      var defName = 'Fog Area ' + ((state.fogItems || []).length + 1);
+      ctxRoot.innerHTML =
+        '<div id="fog-new-bg" class="ctx-backdrop">' +
+        '  <div id="fog-new-menu" class="ctx-menu" style="left:' + posState.left + 'px;top:' + posState.top + 'px;width:' + menuW + 'px">' +
+        '    <div id="fog-new-drag-head" class="ctx-head ctx-head-draggable" title="Drag to move">' +
+        '      <div><div style="font-size:12px;font-weight:700;color:var(--color-accent)">New Fog of War Area</div>' +
+        '      <div class="muted-note font-mono">Bounds ' + C.escapeHtml(rectStr) + '</div></div>' +
+        '      <button id="fog-new-close" type="button" class="btn ghost icon" style="padding:4px">' + SVG.x + '</button>' +
+        '    </div>' +
+        '    <div class="ctx-body">' +
+        '      <form id="fog-new-form" class="stack-sm">' +
+        '        <div><label class="field-label muted">Fog Item Name</label><input id="fog-new-name" class="input sm" maxlength="48" required value="' + C.escapeHtml(defName) + '"></div>' +
+        '        <label class="row muted-note" style="cursor:pointer"><input id="fog-new-active" type="checkbox" checked> Start active (hidden from players)</label>' +
+        '        <div class="row-between">' +
+        '          <button type="button" id="fog-new-cancel" class="btn sm surface">Cancel</button>' +
+        '          <button type="submit" class="btn sm primary">Create Fog Area</button>' +
+        '        </div>' +
+        '      </form>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+      var cleanupFogDrag = wireDraggablePopup(
+        document.getElementById('fog-new-menu'),
+        document.getElementById('fog-new-drag-head'),
+        posState
+      );
+      function closeFogModal() { cleanupFogDrag(); ctxRoot.innerHTML = ''; }
+      document.getElementById('fog-new-bg').addEventListener('click', function (e) { if (e.target.id === 'fog-new-bg') closeFogModal(); });
+      document.getElementById('fog-new-close').addEventListener('click', closeFogModal);
+      document.getElementById('fog-new-cancel').addEventListener('click', closeFogModal);
+      var nameInp = document.getElementById('fog-new-name');
+      if (nameInp) { nameInp.focus(); nameInp.select(); }
+      document.getElementById('fog-new-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var nm = nameInp.value.trim() || defName;
+        var act = document.getElementById('fog-new-active').checked;
+        sendMsg({
+          type: 'fog:create',
+          fogItem: { name: nm, active: act, rects: [rect] },
+        });
+        showToast('Created fog "' + nm + '" (' + rectStr + ').');
+        closeFogModal();
+      });
+    }
+
+    function openDmContextMenu(ctx) {
+      var ctxRoot = document.getElementById('ctx-root');
+      var view = ctx.initialView || 'menu';
+      var hitTokens = Array.isArray(ctx.tokens) && ctx.tokens.length ? ctx.tokens : (ctx.token ? [ctx.token] : []);
+      var primaryToken = ctx.token || hitTokens[0] || null;
+      var editingTokenId = (primaryToken && primaryToken.id) || '';
+      var assignTokenId = (primaryToken && primaryToken.id) || (state.tokens[0] && state.tokens[0].id) || '';
+      var hitItems = Array.isArray(ctx.items) && ctx.items.length ? ctx.items : (ctx.item ? [ctx.item] : []);
+      var primaryItem = ctx.item || hitItems[0] || null;
+      var editingItemId = (primaryItem && primaryItem.id) || '';
+      var hitFogs = Array.isArray(ctx.fogItems) ? ctx.fogItems : [];
+      var editingFogId = (hitFogs[0] && hitFogs[0].id) || '';
+      var fogMode = Boolean(ctx.fogMode);
+      var coord = M.gridToChessCoord(ctx.gridX, ctx.gridY);
+      var menuPos = null;
+      var cleanupCtxDrag = function () {};
+
+      function getEditingToken() {
+        if (!editingTokenId) return null;
+        return (state.tokens || []).find(function (t) { return t.id === editingTokenId; })
+          || hitTokens.find(function (t) { return t.id === editingTokenId; })
+          || primaryToken
+          || null;
+      }
+
+      function getEditingItem() {
+        if (!editingItemId) return null;
+        return (state.items || []).find(function (it) { return it.id === editingItemId; })
+          || hitItems.find(function (it) { return it.id === editingItemId; })
+          || primaryItem
+          || null;
+      }
+
+      function getEditingFog() {
+        if (!editingFogId) return null;
+        return (state.fogItems || []).find(function (f) { return f.id === editingFogId; })
+          || hitFogs.find(function (f) { return f.id === editingFogId; })
+          || hitFogs[0]
+          || null;
+      }
+
+      function getOwnerLabel(tok) {
+        if (!tok || !tok.ownerPlayerId) return 'DM Controlled';
+        var p = (state.players || []).find(function (pl) { return pl.id === tok.ownerPlayerId; });
+        return p ? p.name : 'Assigned';
+      }
+
+      function close() {
+        cleanupCtxDrag();
+        ctxRoot.innerHTML = '';
+        board.update({ selectedItemId: null, selectedFogId: null });
+      }
+
+      function draw() {
+        cleanupCtxDrag();
+        var menuW = Math.min(view === 'menu' ? 310 : 380, window.innerWidth - 16);
+        var estH = view === 'menu' ? 420 : 520;
+        var initLeft = menuPos ? menuPos.left : ctx.clientX;
+        var initTop = menuPos ? menuPos.top : ctx.clientY;
+        var clamped = clampPopupToViewport(initLeft, initTop, menuW, estH);
+        menuPos = clamped;
+        var editTok = view === 'tokenEdit' ? getEditingToken() : null;
+        var editIt = view === 'itemEdit' ? getEditingItem() : null;
+        var targetFog = getEditingFog();
+        var editFog = view === 'fogEdit' ? targetFog : null;
+        var totalTargets = hitTokens.length + hitItems.length + hitFogs.length;
+        var hasTarget = Boolean(primaryToken || primaryItem || totalTargets);
+        var menuTargetLabel = fogMode && targetFog
+          ? (hitFogs.length > 1 ? targetFog.name + ' (+' + (hitFogs.length - 1) + ')' : targetFog.name)
+          : (primaryToken
+            ? (totalTargets > 1 ? primaryToken.name + ' (+' + (totalTargets - 1) + ')' : primaryToken.name)
+            : (primaryItem
+              ? (totalTargets > 1 ? primaryItem.name + ' (+' + (totalTargets - 1) + ')' : primaryItem.name)
+              : (hitFogs.length
+                ? (totalTargets > 1 ? hitFogs[0].name + ' (+' + (totalTargets - 1) + ')' : hitFogs[0].name)
+                : 'Square ' + coord)));
+        var title = view === 'menu'
+          ? menuTargetLabel
+          : view === 'tokenEdit' ? ('Edit Token' + (editTok ? ': ' + editTok.name : ''))
+          : view === 'itemEdit' ? ('Item Edit' + (editIt ? ': ' + editIt.name : ''))
+          : view === 'fogEdit' ? ('Edit Fog' + (editFog ? ': ' + editFog.name : ''))
+          : view === 'fogPickAdd' ? 'Add Rectangle to Fog Item'
+          : view === 'itemImport' ? 'Add Map Item at ' + coord
+          : view === 'import' ? 'Import Token at ' + coord
+          : view === 'conditions' ? ('Conditions' + (ctx.token ? ': ' + ctx.token.name : ''))
+          : 'Assign Token Control';
+
+        if (view === 'tokenEdit' && editTok) {
+          board.update({ selectedTokenId: editTok.id, selectedItemId: null, selectedFogId: null });
+        } else if (view === 'itemEdit' && editIt) {
+          board.update({ selectedItemId: editIt.id, selectedFogId: null });
+        } else if (view === 'fogEdit' && editFog) {
+          board.update({ selectedItemId: null, selectedFogId: editFog.id });
+        } else {
+          board.update({ selectedItemId: null, selectedFogId: null });
+        }
+
+        var body = '';
+        if (view === 'menu') {
+          var fogToggleButtons = hitFogs.map(function (fi) {
+            var liveFi = (state.fogItems || []).find(function (x) { return x.id === fi.id; }) || fi;
+            var statusLbl = liveFi.active ? 'Reveal (currently Hidden)' : 'Hide (currently Open)';
+            return (
+              '<button type="button" class="ctx-action js-fog-quick-toggle" data-fog-id="' + C.escapeHtml(liveFi.id) + '">' +
+              (liveFi.active ? SVG.eye : SVG.eyeOff) +
+              '<div><div style="font-size:12px;font-weight:700">Toggle Fog: ' + C.escapeHtml(liveFi.name) + '</div>' +
+              '<div class="muted-note">' + statusLbl + '</div></div></button>'
+            );
+          }).join('');
+
+          var tokenEditButtons = hitTokens.map(function (ht) {
+            var liveTok = (state.tokens || []).find(function (x) { return x.id === ht.id; }) || ht;
+            var typeLbl = liveTok.tokenType === 'monster' ? 'MONSTER' : 'PLAYER';
+            return (
+              '<button type="button" class="ctx-action js-token-edit" data-token-id="' + C.escapeHtml(liveTok.id) + '">' + SVG.sliders +
+              '<div><div style="font-size:12px;font-weight:700">Edit ' + C.escapeHtml(liveTok.name) + '</div>' +
+              '<div class="muted-note">' + typeLbl + ' · ' + (liveTok.sizeCells || 1) + '×' + (liveTok.sizeCells || 1) + ' · ' + C.escapeHtml(getOwnerLabel(liveTok)) + '</div></div></button>'
+            );
+          }).join('');
+
+          var itemEditButtons = hitItems.map(function (hi) {
+            var liveIt = (state.items || []).find(function (x) { return x.id === hi.id; }) || hi;
+            return (
+              '<button type="button" class="ctx-action js-item-edit" data-item-id="' + C.escapeHtml(liveIt.id) + '">' + SVG.sliders +
+              '<div><div style="font-size:12px;font-weight:700">Edit ' + C.escapeHtml(liveIt.name) + '</div>' +
+              '<div class="muted-note">' + (liveIt.layer === 'sky' ? 'SKY' : 'FLOOR') + ' · ' + (liveIt.widthCells || 1) + '×' + (liveIt.heightCells || 1) + (liveIt.rotation ? ' · ' + liveIt.rotation + '°' : '') + '</div></div></button>'
+            );
+          }).join('');
+
+          var fogEditButtons = hitFogs.map(function (fi) {
+            var liveFi = (state.fogItems || []).find(function (x) { return x.id === fi.id; }) || fi;
+            return (
+              '<button type="button" class="ctx-action js-fog-edit" data-fog-id="' + C.escapeHtml(liveFi.id) + '">' + SVG.sliders +
+              '<div><div style="font-size:12px;font-weight:700">Edit ' + C.escapeHtml(liveFi.name) + '</div>' +
+              '<div class="muted-note">FOG · ' + (liveFi.active ? 'Hidden' : 'Open') + ' · ' + (liveFi.rects || []).length + ' rect(s) · ' + C.escapeHtml(M.formatFogRects(liveFi.rects)) + '</div></div></button>'
+            );
+          }).join('');
+
+          if (fogMode) {
+            var primaryFog = targetFog;
+            var allFogs = state.fogItems || [];
+            var otherFogs = primaryFog ? allFogs.filter(function (f) { return f.id !== primaryFog.id; }) : allFogs;
+            var addToExistingBtn = '';
+            if (!primaryFog && allFogs.length === 1) {
+              addToExistingBtn =
+                '<button type="button" class="ctx-action js-fog-pick-add" data-fog-id="' + C.escapeHtml(allFogs[0].id) + '">' + SVG.rect +
+                '<div><div style="font-size:12px;font-weight:700">Add Rectangle to ' + C.escapeHtml(allFogs[0].name) + '</div>' +
+                '<div class="muted-note">Draw another area on the map</div></div></button>';
+            } else if ((!primaryFog && allFogs.length > 1) || (primaryFog && otherFogs.length > 0)) {
+              addToExistingBtn =
+                '<button type="button" class="ctx-action js-cv" data-v="fogPickAdd">' + SVG.rect +
+                '<div><div style="font-size:12px;font-weight:700">' + (primaryFog ? 'Add Rectangle to Another Fog Item' : 'Add Rectangle to Existing Fog Item') + '</div>' +
+                '<div class="muted-note">Choose a fog item and draw on the map</div></div></button>';
+            }
+            body = primaryFog
+              ? fogEditButtons +
+                tokenEditButtons +
+                itemEditButtons +
+                '<button type="button" id="ctx-fog-add-rect" class="ctx-action">' + SVG.rect + '<div><div style="font-size:12px;font-weight:700">Add Rectangle to ' + C.escapeHtml(primaryFog.name) + '</div><div class="muted-note">Draw another area on the map</div></div></button>' +
+                addToExistingBtn +
+                '<button type="button" id="ctx-fog-del" class="ctx-action danger">' + SVG.trash + '<span style="font-size:12px;font-weight:700">Delete ' + C.escapeHtml(primaryFog.name) + '</span></button>'
+              : tokenEditButtons +
+                itemEditButtons +
+                '<button type="button" id="ctx-fog-new-cell" class="ctx-action">' + SVG.fog + '<div><div style="font-size:12px;font-weight:700">New Fog Item at ' + coord + '</div><div class="muted-note">Or drag in Fog Mode to cover a room</div></div></button>' +
+                addToExistingBtn;
+          } else {
+            body =
+              fogToggleButtons +
+              (ctx.token
+                ? '<button type="button" class="ctx-action js-cv" data-v="conditions">' + SVG.shield + '<div><div style="font-size:12px;font-weight:700">Conditions (' + C.normalizeConditions(ctx.token.conditions).length + ')</div><div class="muted-note">Toggle status icons on ' + C.escapeHtml(ctx.token.name) + '</div></div></button>' +
+                  '<button type="button" id="ctx-clone-tok" class="ctx-action">' + SVG.copy + '<div><div style="font-size:12px;font-weight:700">Clone ' + C.escapeHtml(ctx.token.name) + '</div><div class="muted-note">Place copy on closest clear square</div></div></button>'
+                : '') +
+              (primaryItem
+                ? '<button type="button" id="ctx-move-item" class="ctx-action">' + SVG.move + '<div><div style="font-size:12px;font-weight:700">Move ' + C.escapeHtml(primaryItem.name) + '</div><div class="muted-note">Click a new square on the map to place</div></div></button>' +
+                  '<button type="button" id="ctx-rotate-item" class="ctx-action">' + SVG.rotate + '<div><div style="font-size:12px;font-weight:700">Rotate ' + C.escapeHtml(primaryItem.name) + '</div><div class="muted-note">Move mouse around item (22.5° steps)</div></div></button>' +
+                  '<button type="button" id="ctx-clone-item" class="ctx-action">' + SVG.copy + '<div><div style="font-size:12px;font-weight:700">Clone ' + C.escapeHtml(primaryItem.name) + '</div><div class="muted-note">Place copy on closest clear square</div></div></button>'
+                : '') +
+              tokenEditButtons +
+              itemEditButtons +
+              fogEditButtons +
+              (!hasTarget
+                ? '<button type="button" class="ctx-action js-cv" data-v="import">' + SVG.plus + '<div><div style="font-size:12px;font-weight:700">Import Token at ' + coord + '</div><div class="muted-note">Scaled to map DPI (' + state.room.cellSize + ' px/sq)</div></div></button>' +
+                  '<button type="button" class="ctx-action js-cv" data-v="itemImport">' + SVG.plus + '<div><div style="font-size:12px;font-weight:700">Add Map Item at ' + coord + '</div><div class="muted-note">Floor (behind) or Sky (over tokens)</div></div></button>'
+                : '') +
+              '<button type="button" class="ctx-action js-cv" data-v="assign">' + SVG.users + '<div><div style="font-size:12px;font-weight:700">Assign Token Control to Player</div><div class="muted-note">' + (ctx.token ? 'Target: ' + C.escapeHtml(ctx.token.name) : state.tokens.length + ' tokens on board') + '</div></div></button>' +
+              (ctx.token ? '<button type="button" id="ctx-del" class="ctx-action danger">' + SVG.trash + '<span style="font-size:12px;font-weight:700">Remove ' + C.escapeHtml(ctx.token.name) + '</span></button>' : '');
+          }
+        } else if (view === 'tokenEdit' && editTok) {
+          var teOwnerOpts =
+            '<option value="">DM Controlled</option>' +
+            state.players.map(function (p) {
+              return '<option value="' + C.escapeHtml(p.id) + '"' + (editTok.ownerPlayerId === p.id ? ' selected' : '') + '>' + C.escapeHtml(p.name) + (p.role === 'dm' ? ' (DM)' : '') + '</option>';
+            }).join('');
+          body =
+            '<form id="ctx-token-edit-form" class="stack-sm">' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted">Token Name</label><input id="cte-name" class="input sm" required value="' + C.escapeHtml(editTok.name) + '"></div>' +
+            '    <div><label class="field-label muted">Type</label><select id="cte-type" class="select sm"><option value="player"' + (editTok.tokenType !== 'monster' ? ' selected' : '') + '>Player</option><option value="monster"' + (editTok.tokenType === 'monster' ? ' selected' : '') + '>Monster</option></select></div>' +
+            '  </div>' +
+            '  <div><label class="field-label muted">Assigned Player</label><select id="cte-owner" class="select sm">' + teOwnerOpts + '</select></div>' +
+            '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label><span class="row">' + pasteLinkBtnHtml('cte-url-paste') + uploadLinkHtml('cte-url-upload', 'Upload') + '</span></div><input id="cte-url" class="input sm mono" required value="' + C.escapeHtml(editTok.imageUrl) + '"></div>' +
+            '  <div class="grid-3">' +
+            '    <div><label class="field-label muted">Cell</label><input id="cte-coord" class="input sm mono upper" required value="' + M.gridToChessCoord(editTok.gridX, editTok.gridY) + '"></div>' +
+            '    <div><label class="field-label muted">Size</label><select id="cte-size" class="select sm mono">' +
+                 [1, 2, 3, 4].map(function (n) { return '<option value="' + n + '"' + (editTok.sizeCells === n ? ' selected' : '') + '>' + n + '×' + n + '</option>'; }).join('') +
+            '    </select></div>' +
+            '    <div><label class="field-label muted">Init Mod</label><input id="cte-init" class="input sm mono" type="number" min="1" max="99" step="1" value="' + (M.normalizeInitiativeMod ? M.normalizeInitiativeMod(editTok.initiativeMod) : 1) + '" title="Initiative Modifier (positive integer)"></div>' +
+            '  </div>' +
+            '  <div class="row-between">' +
+            '    <div class="row" style="gap:8px">' +
+            '      <input id="cte-color" type="color" value="' + C.escapeHtml(editTok.ringColor || '#d97706') + '" style="width:40px;height:28px;border:none;background:none;cursor:pointer">' +
+            '      <button type="button" id="cte-del" class="btn danger sm">' + SVG.trash + '<span>Remove</span></button>' +
+            '    </div>' +
+            '    <button type="submit" class="btn primary sm">Save Changes</button>' +
+            '  </div>' +
+            '</form>';
+        } else if (view === 'fogPickAdd') {
+          var pickList = state.fogItems || [];
+          body = pickList.length
+            ? '<div class="stack-sm">' +
+                '<div class="muted-note">Select a FOGITEM, then drag on the map to add another rectangle to it.</div>' +
+                pickList.map(function (fi) {
+                  var rList = fi.rects || [];
+                  return (
+                    '<button type="button" class="ctx-action js-fog-pick-add" data-fog-id="' + C.escapeHtml(fi.id) + '">' +
+                    SVG.rect +
+                    '<div><div style="font-size:12px;font-weight:700">' + C.escapeHtml(fi.name) + '</div>' +
+                    '<div class="muted-note">' + (fi.active ? 'Hidden' : 'Open') + ' · ' + rList.length + ' rect(s) · ' + C.escapeHtml(M.formatFogRects(rList)) + '</div></div></button>'
+                  );
+                }).join('') +
+              '</div>'
+            : '<div class="muted-note">No fog items exist on this map yet.</div>';
+        } else if (view === 'fogEdit' && editFog) {
+          var fRects = editFog.rects || [];
+          body =
+            '<form id="ctx-fog-edit-form" class="stack-sm">' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted">Fog Name</label><input id="fe-name" class="input sm" maxlength="48" required value="' + C.escapeHtml(editFog.name) + '"></div>' +
+            '    <div><label class="field-label muted">Status</label><select id="fe-active" class="select sm"><option value="1"' + (editFog.active ? ' selected' : '') + '>Active (Hidden)</option><option value="0"' + (!editFog.active ? ' selected' : '') + '>Inactive (Revealed)</option></select></div>' +
+            '  </div>' +
+            '  <div>' +
+            '    <div class="row-between"><label class="field-label muted">Rectangles (' + fRects.length + ')</label><button type="button" id="fe-draw-more" class="link-accent" style="font-size:11px">+ Draw on map</button></div>' +
+            '    <div class="fog-rect-list">' +
+                  fRects.map(function (r, idx) {
+                    return '<div class="fog-rect-row"><span class="font-mono">' + C.escapeHtml(M.formatFogRect(r)) + '</span>' +
+                      (fRects.length > 1 ? '<button type="button" class="btn ghost icon js-fe-rm-rect" data-idx="' + idx + '" title="Remove rectangle" style="padding:2px">' + SVG.trash + '</button>' : '<span class="muted-note">min 1</span>') +
+                      '</div>';
+                  }).join('') +
+            '    </div>' +
+            '  </div>' +
+            '  <div>' +
+            '    <label class="field-label muted">Add Rectangles by Coords (e.g. A1:D4, E2:G5)</label>' +
+            '    <div class="row"><input id="fe-add-coords" class="input sm mono upper flex-1" placeholder="e.g. B2:E5">' +
+            '    <button type="button" id="fe-add-coords-btn" class="btn sm surface">Add</button></div>' +
+            '  </div>' +
+            '  <div class="row-between">' +
+            '    <button type="button" id="fe-del" class="btn danger sm">' + SVG.trash + '<span>Delete Fog</span></button>' +
+            '    <button type="submit" class="btn primary sm">Save Changes</button>' +
+            '  </div>' +
+            '</form>';
+        } else if (view === 'itemEdit' && editIt) {
+          body =
+            '<form id="ctx-item-edit-form" class="stack-sm">' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted">Item Name</label><input id="ie-name" class="input sm" required value="' + C.escapeHtml(editIt.name) + '"></div>' +
+            '    <div><label class="field-label muted">Layer</label><select id="ie-layer" class="select sm"><option value="floor"' + (editIt.layer !== 'sky' ? ' selected' : '') + '>Floor (behind tokens)</option><option value="sky"' + (editIt.layer === 'sky' ? ' selected' : '') + '>Sky (over tokens)</option></select></div>' +
+            '  </div>' +
+            '  <div><div class="row-between"><label class="field-label muted">Image URL</label><span class="row">' + pasteLinkBtnHtml('ie-url-paste') + uploadLinkHtml('ie-url-upload', 'Upload') + '</span></div><input id="ie-url" class="input sm mono" required value="' + C.escapeHtml(editIt.imageUrl) + '"></div>' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted">Location</label><input id="ie-coord" class="input sm mono upper" required value="' + M.gridToChessCoord(editIt.gridX, editIt.gridY) + '"></div>' +
+            '    <div><label class="field-label muted">Rotation (° CW, 0–360)</label><input id="ie-rot" class="input sm mono" type="number" min="0" max="360" step="any" value="' + (editIt.rotation || 0) + '"></div>' +
+            '  </div>' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted">Width (1–12)</label><input id="ie-w" class="input sm mono" type="number" min="1" max="12" value="' + (editIt.widthCells || 1) + '"></div>' +
+            '    <div><label class="field-label muted">Height (1–12)</label><input id="ie-h" class="input sm mono" type="number" min="1" max="12" value="' + (editIt.heightCells || 1) + '"></div>' +
+            '  </div>' +
+            '  <div class="row-between">' +
+            '    <span class="muted-note">Move item</span>' +
+            '    <div class="row" style="gap:4px">' +
+            '      <button type="button" class="btn sm surface js-ie-nudge" data-dx="-1" data-dy="0" title="Move left">&larr;</button>' +
+            '      <button type="button" class="btn sm surface js-ie-nudge" data-dx="0" data-dy="-1" title="Move up">&uarr;</button>' +
+            '      <button type="button" class="btn sm surface js-ie-nudge" data-dx="0" data-dy="1" title="Move down">&darr;</button>' +
+            '      <button type="button" class="btn sm surface js-ie-nudge" data-dx="1" data-dy="0" title="Move right">&rarr;</button>' +
+            '    </div>' +
+            '  </div>' +
+            '  <div><label class="field-label muted">Notes (optional)</label><input id="ie-notes" class="input sm" value="' + C.escapeHtml(editIt.notes || '') + '"></div>' +
+            '  <div class="row-between">' +
+            '    <button type="button" id="ie-del" class="btn danger sm">' + SVG.trash + '<span>Remove Item</span></button>' +
+            '    <button type="submit" class="btn primary sm">Save Changes</button>' +
+            '  </div>' +
+            '</form>';
+        } else if (view === 'itemImport') {
+          body =
+            '<form id="ctx-item-import-form" class="stack-sm">' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted">Item Name</label><input id="cii-name" class="input sm" required placeholder="e.g. Oak Canopy"></div>' +
+            '    <div><label class="field-label muted">Layer</label><select id="cii-layer" class="select sm"><option value="floor">Floor (behind tokens)</option><option value="sky">Sky (over tokens)</option></select></div>' +
+            '  </div>' +
+            '  <div><div class="row-between"><label class="field-label muted">Image URL</label><span class="row">' + pasteLinkBtnHtml('cii-url-paste') + uploadLinkHtml('cii-url-upload', 'Upload') + '</span></div><input id="cii-url" class="input sm mono" required placeholder="https://example.com/item.png or Upload"></div>' +
+            '  <div class="grid-3">' +
+            '    <div><label class="field-label muted">Width (1–12)</label><input id="cii-w" class="input sm mono" type="number" min="1" max="12" value="2"></div>' +
+            '    <div><label class="field-label muted">Height (1–12)</label><input id="cii-h" class="input sm mono" type="number" min="1" max="12" value="2"></div>' +
+            '    <div><label class="field-label muted">Rotation (°)</label><input id="cii-rot" class="input sm mono" type="number" min="0" max="360" step="any" value="0"></div>' +
+            '  </div>' +
+            '  <div><label class="field-label muted">Notes (optional)</label><input id="cii-notes" class="input sm" placeholder="e.g. Hides tokens underneath"></div>' +
+            '  <div class="row-between"><span class="muted-note font-mono">Cell ' + coord + '</span><button type="submit" class="btn primary sm">Place at ' + coord + '</button></div>' +
+            '</form>';
+        } else if (view === 'import') {
+          body =
+            '<form id="ctx-import-form" class="stack-sm">' +
+            (C.TOKEN_PRESETS.length
+              ? '  <div class="row-wrap">' + C.TOKEN_PRESETS.map(function (p, i) {
+                   return '<button type="button" class="preset-chip js-ctx-preset" data-idx="' + i + '"><img src="' + C.escapeHtml(C.resolveAssetUrl(p.url)) + '" alt=""><span>' + C.escapeHtml(p.label.split(' ')[0]) + '</span></button>';
+                 }).join('') + '</div>'
+              : '') +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted">Token Name</label><input id="ci-name" class="input sm" required placeholder="e.g. Goblin"></div>' +
+            '    <div><label class="field-label muted">Type</label><select id="ci-type" class="select sm"><option value="player">Player</option><option value="monster">Monster</option></select></div>' +
+            '  </div>' +
+            '  <div><label class="field-label muted">Assign Control</label><select id="ci-owner" class="select sm"><option value="">DM Controlled</option>' +
+                 state.players.map(function (p) { return '<option value="' + C.escapeHtml(p.id) + '">' + C.escapeHtml(p.name) + '</option>'; }).join('') + '</select></div>' +
+            '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label><span class="row">' + pasteLinkBtnHtml('ci-url-paste') + uploadLinkHtml('ci-url-upload', 'Upload') + '</span></div><input id="ci-url" class="input sm mono" required placeholder="https://example.com/token.png or Upload"></div>' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted">Size (@ ' + state.room.cellSize + ' DPI)</label><select id="ci-size" class="select sm mono"><option value="1">1×1</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option></select></div>' +
+            '    <div><label class="field-label muted">Init Mod</label><input id="ci-init" class="input sm mono" type="number" min="1" max="99" step="1" value="1" title="Initiative Modifier (positive integer)"></div>' +
+            '  </div>' +
+            '  <div class="row-between"><input id="ci-color" type="color" value="#f59e0b" style="width:40px;height:28px;border:none;background:none">' +
+            '  <button type="submit" class="btn primary sm">Place at ' + coord + '</button></div>' +
+            '</form>';
+        } else if (view === 'conditions' && ctx.token) {
+          var liveTok = state.tokens.find(function (t) { return t.id === ctx.token.id; }) || ctx.token;
+          var curLiveConds = C.normalizeConditions(liveTok.conditions);
+          body =
+            '<div id="ctx-cond-wrap" class="stack-sm">' +
+              condPickerHtml(curLiveConds) +
+            '  <div class="row-between" style="padding-top:4px">' +
+            '    <button type="button" id="ctx-cond-clear" class="btn sm surface"' + (curLiveConds.length ? '' : ' disabled') + '>Clear All</button>' +
+            '    <button type="button" id="ctx-cond-done" class="btn sm primary">Done</button>' +
+            '  </div>' +
+            '</div>';
+        } else if (view === 'assign') {
+          var target = state.tokens.find(function (t) { return t.id === assignTokenId; });
+          body = !state.tokens.length
+            ? '<div class="muted-note" style="padding:12px;text-align:center">No tokens on the board yet.</div>'
+            : '<div class="stack-sm"><select id="ca-tok" class="select sm">' +
+                state.tokens.map(function (t) { return '<option value="' + C.escapeHtml(t.id) + '"' + (t.id === assignTokenId ? ' selected' : '') + '>' + C.escapeHtml(t.name) + ' (' + M.gridToChessCoord(t.gridX, t.gridY) + ')</option>'; }).join('') +
+              '</select>' +
+              '<button type="button" class="assign-row js-assign' + (target && target.ownerPlayerId === null ? ' active' : '') + '" data-owner=""><span>DM Controlled (Default)</span>' + (target && target.ownerPlayerId === null ? SVG.check : '') + '</button>' +
+              state.players.map(function (p) {
+                var act = target && target.ownerPlayerId === p.id;
+                return '<button type="button" class="assign-row js-assign' + (act ? ' active' : '') + '" data-owner="' + C.escapeHtml(p.id) + '"><span class="row"><span class="roster-dot" style="background:' + C.escapeHtml(p.color) + '"></span>' + C.escapeHtml(p.name) + '</span>' + (act ? SVG.check : '') + '</button>';
+              }).join('') + '</div>';
+        }
+
+        ctxRoot.innerHTML =
+          '<div id="ctx-bg" class="ctx-backdrop">' +
+          '  <div id="ctx-menu" class="ctx-menu" style="left:' + clamped.left + 'px;top:' + clamped.top + 'px;width:' + menuW + 'px">' +
+          '    <div id="ctx-drag-head" class="ctx-head ctx-head-draggable" title="Drag to move">' +
+          '      <div class="row">' +
+                 (view !== 'menu' ? '<button id="ctx-back" type="button" class="btn ghost icon" style="padding:4px">' + SVG.left + '</button>' : '') +
+          '        <div><div style="font-size:12px;font-weight:700;color:var(--color-accent)">' + C.escapeHtml(title) + '</div>' +
+          '        <div class="muted-note font-mono">Cell ' + coord + ' · DPI ' + state.room.cellSize + 'px</div></div>' +
+          '      </div>' +
+          '      <button id="ctx-close" type="button" class="btn ghost icon" style="padding:4px">' + SVG.x + '</button>' +
+          '    </div>' +
+          '    <div class="ctx-body">' + body + '</div>' +
+          '  </div>' +
+          '</div>';
+
+        cleanupCtxDrag = wireDraggablePopup(
+          document.getElementById('ctx-menu'),
+          document.getElementById('ctx-drag-head'),
+          menuPos
+        );
+
+        document.getElementById('ctx-bg').addEventListener('click', function (e) { if (e.target.id === 'ctx-bg') close(); });
+        document.getElementById('ctx-close').addEventListener('click', close);
+        var back = document.getElementById('ctx-back');
+        if (back) back.addEventListener('click', function () { view = 'menu'; draw(); });
+
+        if (view === 'menu') {
+          ctxRoot.querySelectorAll('.js-cv').forEach(function (b) {
+            b.addEventListener('click', function () {
+              view = b.getAttribute('data-v');
+              draw();
+            });
+          });
+          ctxRoot.querySelectorAll('.js-token-edit').forEach(function (b) {
+            b.addEventListener('click', function () {
+              editingTokenId = b.getAttribute('data-token-id') || '';
+              view = 'tokenEdit';
+              draw();
+            });
+          });
+          ctxRoot.querySelectorAll('.js-item-edit').forEach(function (b) {
+            b.addEventListener('click', function () {
+              editingItemId = b.getAttribute('data-item-id') || '';
+              view = 'itemEdit';
+              draw();
+            });
+          });
+          ctxRoot.querySelectorAll('.js-fog-edit').forEach(function (b) {
+            b.addEventListener('click', function () {
+              editingFogId = b.getAttribute('data-fog-id') || '';
+              view = 'fogEdit';
+              draw();
+            });
+          });
+          ctxRoot.querySelectorAll('.js-fog-quick-toggle').forEach(function (fb) {
+            fb.addEventListener('click', function () {
+              var fid = fb.getAttribute('data-fog-id');
+              var target = (state.fogItems || []).find(function (f) { return f.id === fid; });
+              if (target) {
+                var nextAct = !target.active;
+                sendMsg({ type: 'fog:toggle', fogId: fid, active: nextAct });
+                showToast('Fog "' + target.name + '" ' + (nextAct ? 'hidden from players.' : 'revealed.'));
+              }
+              close();
+            });
+          });
+          var fogAddRectBtn = document.getElementById('ctx-fog-add-rect');
+          if (fogAddRectBtn && targetFog) {
+            fogAddRectBtn.addEventListener('click', function () {
+              var fid = targetFog.id;
+              var fname = targetFog.name;
+              close();
+              if (board.startAppendFogRect(fid)) {
+                showToast('Drag a rectangle to add to "' + fname + '" — right-click or Esc to cancel.');
+              }
+            });
+          }
+          ctxRoot.querySelectorAll('.js-fog-pick-add').forEach(function (pb) {
+            pb.addEventListener('click', function () {
+              var fid = pb.getAttribute('data-fog-id');
+              var target = (state.fogItems || []).find(function (f) { return f.id === fid; });
+              close();
+              if (target && board.startAppendFogRect(fid)) {
+                showToast('Drag a rectangle to add to "' + target.name + '" — right-click or Esc to cancel.');
+              }
+            });
+          });
+          var fogDelBtn = document.getElementById('ctx-fog-del');
+          if (fogDelBtn && targetFog) {
+            fogDelBtn.addEventListener('click', function () {
+              sendMsg({ type: 'fog:delete', fogId: targetFog.id });
+              showToast('Deleted fog "' + targetFog.name + '".');
+              close();
+            });
+          }
+          var fogNewCellBtn = document.getElementById('ctx-fog-new-cell');
+          if (fogNewCellBtn) {
+            fogNewCellBtn.addEventListener('click', function () {
+              var newRect = { x1: ctx.gridX, y1: ctx.gridY, x2: ctx.gridX, y2: ctx.gridY };
+              var cx = ctx.clientX, cy = ctx.clientY;
+              close();
+              openFogCreateModal(newRect, cx, cy);
+            });
+          }
+          var cloneTokBtn = document.getElementById('ctx-clone-tok');
+          if (cloneTokBtn && ctx.token) {
+            cloneTokBtn.addEventListener('click', function () {
+              var src = state.tokens.find(function (t) { return t.id === ctx.token.id; }) || ctx.token;
+              var sz = Math.max(1, Number(src.sizeCells) || 1);
+              var spot = findClosestClearSquare(src.gridX, src.gridY, sz, sz, 'token', null);
+              sendMsg({
+                type: 'token:create',
+                token: {
+                  name: src.name,
+                  tokenType: src.tokenType === 'monster' ? 'monster' : 'player',
+                  imageUrl: src.imageUrl,
+                  gridX: spot.gridX,
+                  gridY: spot.gridY,
+                  sizeCells: sz,
+                  ownerPlayerId: src.ownerPlayerId || null,
+                  ringColor: src.ringColor || '#d97706',
+                  conditions: C.normalizeConditions ? C.normalizeConditions(src.conditions) : [],
+                  initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(src.initiativeMod) : 1,
+                  notes: src.notes || '',
+                },
+              });
+              showToast('Cloned "' + src.name + '" to ' + M.gridToChessCoord(spot.gridX, spot.gridY) + '.');
+              close();
+            });
+          }
+          var moveItemBtn = document.getElementById('ctx-move-item');
+          if (moveItemBtn && ctx.item) {
+            moveItemBtn.addEventListener('click', function () {
+              var src = (state.items || []).find(function (it) { return it.id === ctx.item.id; }) || ctx.item;
+              close();
+              if (board.startMovingItem(src.id)) {
+                showToast('Moving "' + src.name + '" — click a square to place, right-click or Esc to cancel.');
+              }
+            });
+          }
+          var rotateItemBtn = document.getElementById('ctx-rotate-item');
+          if (rotateItemBtn && ctx.item) {
+            rotateItemBtn.addEventListener('click', function () {
+              var src = (state.items || []).find(function (it) { return it.id === ctx.item.id; }) || ctx.item;
+              close();
+              if (board.startRotatingItem(src.id)) {
+                showToast('Rotating "' + src.name + '" — move mouse around item (22.5° steps), click to save, right-click or Esc to cancel.');
+              }
+            });
+          }
+          var cloneItemBtn = document.getElementById('ctx-clone-item');
+          if (cloneItemBtn && ctx.item) {
+            cloneItemBtn.addEventListener('click', function () {
+              var src = (state.items || []).find(function (it) { return it.id === ctx.item.id; }) || ctx.item;
+              var iw = Math.max(1, Math.min(12, Number(src.widthCells) || 1));
+              var ih = Math.max(1, Math.min(12, Number(src.heightCells) || 1));
+              var layer = src.layer === 'sky' ? 'sky' : 'floor';
+              var spot = findClosestClearSquare(src.gridX, src.gridY, iw, ih, 'item', layer);
+              sendMsg({
+                type: 'item:create',
+                item: {
+                  name: src.name,
+                  layer: layer,
+                  imageUrl: src.imageUrl,
+                  gridX: spot.gridX,
+                  gridY: spot.gridY,
+                  widthCells: iw,
+                  heightCells: ih,
+                  rotation: M.normalizeRotation ? M.normalizeRotation(src.rotation || 0) : 0,
+                  notes: src.notes || '',
+                },
+              });
+              showToast('Cloned "' + src.name + '" to ' + M.gridToChessCoord(spot.gridX, spot.gridY) + '.');
+              close();
+            });
+          }
+          var del = document.getElementById('ctx-del');
+          if (del) del.addEventListener('click', function () { sendMsg({ type: 'token:delete', tokenId: ctx.token.id }); close(); });
+        } else if (view === 'fogPickAdd') {
+          ctxRoot.querySelectorAll('.js-fog-pick-add').forEach(function (pb) {
+            pb.addEventListener('click', function () {
+              var fid = pb.getAttribute('data-fog-id');
+              var target = (state.fogItems || []).find(function (f) { return f.id === fid; });
+              close();
+              if (target && board.startAppendFogRect(fid)) {
+                showToast('Drag a rectangle to add to "' + target.name + '" — right-click or Esc to cancel.');
+              }
+            });
+          });
+        } else if (view === 'fogEdit' && editFog) {
+          document.getElementById('fe-draw-more').addEventListener('click', function () {
+            var fid = editFog.id;
+            var fname = editFog.name;
+            close();
+            if (board.startAppendFogRect(fid)) {
+              showToast('Drag a rectangle to add to "' + fname + '" — right-click or Esc to cancel.');
+            }
+          });
+          ctxRoot.querySelectorAll('.js-fe-rm-rect').forEach(function (rb) {
+            rb.addEventListener('click', function () {
+              var idx = Number(rb.getAttribute('data-idx'));
+              var cur = getEditingFog();
+              if (!cur || !Array.isArray(cur.rects) || cur.rects.length <= 1) return;
+              var next = cur.rects.slice();
+              next.splice(idx, 1);
+              sendMsg({ type: 'fog:update', fogId: cur.id, patch: { rects: next } });
+              ctx.fogItems = (ctx.fogItems || []).map(function (f) { return f.id === cur.id ? Object.assign({}, f, { rects: next }) : f; });
+              draw();
+            });
+          });
+          document.getElementById('fe-add-coords-btn').addEventListener('click', function () {
+            var inp = document.getElementById('fe-add-coords');
+            var parsed = M.parseFogRects(inp.value, state.room.gridCols, state.room.gridRows);
+            if (!parsed.length) {
+              showToast('Enter valid grid bounds like A1:D4 or E2:G5.', true);
+              return;
+            }
+            var cur = getEditingFog();
+            if (!cur) return;
+            var next = (cur.rects || []).concat(parsed);
+            sendMsg({ type: 'fog:update', fogId: cur.id, patch: { rects: next } });
+            ctx.fogItems = (ctx.fogItems || []).map(function (f) { return f.id === cur.id ? Object.assign({}, f, { rects: next }) : f; });
+            inp.value = '';
+            draw();
+          });
+          document.getElementById('fe-del').addEventListener('click', function () {
+            sendMsg({ type: 'fog:delete', fogId: editFog.id });
+            showToast('Deleted fog "' + editFog.name + '".');
+            close();
+          });
+          document.getElementById('ctx-fog-edit-form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var nextName = document.getElementById('fe-name').value.trim() || editFog.name;
+            var nextActive = document.getElementById('fe-active').value === '1';
+            var extraRaw = document.getElementById('fe-add-coords').value.trim();
+            var cur = getEditingFog() || editFog;
+            var nextRects = (cur.rects || []).slice();
+            if (extraRaw) {
+              var extraParsed = M.parseFogRects(extraRaw, state.room.gridCols, state.room.gridRows);
+              if (extraParsed.length) nextRects = nextRects.concat(extraParsed);
+            }
+            sendMsg({
+              type: 'fog:update',
+              fogId: cur.id,
+              patch: { name: nextName, active: nextActive, rects: nextRects },
+            });
+            showToast('Saved fog "' + nextName + '".');
+            close();
+          });
+        } else if (view === 'tokenEdit' && editTok) {
+          bindImageUploadInput('cte-url-upload', 'cte-url', 'token', showToast);
+          bindPasteLinkButton('cte-url-paste', 'cte-url', showToast);
+          document.getElementById('cte-del').addEventListener('click', function () {
+            sendMsg({ type: 'token:delete', tokenId: editTok.id });
+            close();
+          });
+          document.getElementById('ctx-token-edit-form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var sz = Number(document.getElementById('cte-size').value) || 1;
+            var pos = M.chessCoordToGrid(document.getElementById('cte-coord').value, Math.max(1, state.room.gridCols - sz + 1), Math.max(1, state.room.gridRows - sz + 1));
+            sendMsg({
+              type: 'token:update',
+              tokenId: editTok.id,
+              patch: {
+                name: document.getElementById('cte-name').value.trim() || editTok.name,
+                tokenType: document.getElementById('cte-type').value === 'monster' ? 'monster' : 'player',
+                imageUrl: document.getElementById('cte-url').value.trim(),
+                ownerPlayerId: document.getElementById('cte-owner').value || null,
+                ringColor: document.getElementById('cte-color').value,
+                sizeCells: sz,
+                gridX: pos.gridX,
+                gridY: pos.gridY,
+                initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(document.getElementById('cte-init').value) : 1,
+              },
+            });
+            close();
+          });
+        } else if (view === 'itemEdit' && editIt) {
+          bindImageUploadInput('ie-url-upload', 'ie-url', 'item', showToast);
+          bindPasteLinkButton('ie-url-paste', 'ie-url', showToast);
+          ctxRoot.querySelectorAll('.js-ie-nudge').forEach(function (nb) {
+            nb.addEventListener('click', function () {
+              var cur = getEditingItem();
+              if (!cur) return;
+              var dx = Number(nb.getAttribute('data-dx')) || 0;
+              var dy = Number(nb.getAttribute('data-dy')) || 0;
+              var iw = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ie-w').value) || cur.widthCells || 1)));
+              var ih = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ie-h').value) || cur.heightCells || 1)));
+              var nx = Math.max(0, Math.min(Math.max(0, state.room.gridCols - iw), cur.gridX + dx));
+              var ny = Math.max(0, Math.min(Math.max(0, state.room.gridRows - ih), cur.gridY + dy));
+              document.getElementById('ie-coord').value = M.gridToChessCoord(nx, ny);
+              ctx.item = Object.assign({}, cur, { gridX: nx, gridY: ny, widthCells: iw, heightCells: ih });
+              sendMsg({ type: 'item:update', itemId: cur.id, patch: { gridX: nx, gridY: ny, widthCells: iw, heightCells: ih } });
+            });
+          });
+          document.getElementById('ie-del').addEventListener('click', function () {
+            sendMsg({ type: 'item:delete', itemId: editIt.id });
+            close();
+          });
+          document.getElementById('ctx-item-edit-form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var iw = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ie-w').value) || 1)));
+            var ih = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ie-h').value) || 1)));
+            var ipos = M.chessCoordToGrid(document.getElementById('ie-coord').value, Math.max(1, state.room.gridCols - iw + 1), Math.max(1, state.room.gridRows - ih + 1));
+            sendMsg({
+              type: 'item:update',
+              itemId: editIt.id,
+              patch: {
+                name: document.getElementById('ie-name').value.trim(),
+                layer: document.getElementById('ie-layer').value === 'sky' ? 'sky' : 'floor',
+                imageUrl: document.getElementById('ie-url').value.trim(),
+                gridX: ipos.gridX,
+                gridY: ipos.gridY,
+                widthCells: iw,
+                heightCells: ih,
+                rotation: M.normalizeRotation ? M.normalizeRotation(document.getElementById('ie-rot').value) : 0,
+                notes: document.getElementById('ie-notes').value.trim(),
+              },
+            });
+            close();
+          });
+        } else if (view === 'itemImport') {
+          bindImageUploadInput('cii-url-upload', 'cii-url', 'item', showToast);
+          bindPasteLinkButton('cii-url-paste', 'cii-url', showToast);
+          document.getElementById('ctx-item-import-form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var iw = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('cii-w').value) || 1)));
+            var ih = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('cii-h').value) || 1)));
+            sendMsg({
+              type: 'item:create',
+              item: {
+                name: document.getElementById('cii-name').value.trim() || 'Map Item',
+                layer: document.getElementById('cii-layer').value === 'sky' ? 'sky' : 'floor',
+                imageUrl: document.getElementById('cii-url').value.trim(),
+                gridX: Math.min(ctx.gridX, Math.max(0, state.room.gridCols - iw)),
+                gridY: Math.min(ctx.gridY, Math.max(0, state.room.gridRows - ih)),
+                widthCells: iw,
+                heightCells: ih,
+                rotation: M.normalizeRotation ? M.normalizeRotation(document.getElementById('cii-rot').value) : 0,
+                notes: document.getElementById('cii-notes').value.trim(),
+              },
+            });
+            close();
+          });
+        } else if (view === 'import') {
+          bindImageUploadInput('ci-url-upload', 'ci-url', 'token', showToast);
+          bindPasteLinkButton('ci-url-paste', 'ci-url', showToast);
+          ctxRoot.querySelectorAll('.js-ctx-preset').forEach(function (b) {
+            b.addEventListener('click', function () {
+              var p = C.TOKEN_PRESETS[Number(b.getAttribute('data-idx'))];
+              document.getElementById('ci-url').value = p.url;
+              document.getElementById('ci-color').value = p.defaultColor;
+              document.getElementById('ci-name').value = p.label;
+            });
+          });
+          document.getElementById('ctx-import-form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var sz = Number(document.getElementById('ci-size').value) || 1;
+            sendMsg({
+              type: 'token:create',
+              token: {
+                name: document.getElementById('ci-name').value.trim() || 'New Token',
+                tokenType: document.getElementById('ci-type').value === 'monster' ? 'monster' : 'player',
+                imageUrl: document.getElementById('ci-url').value.trim(),
+                gridX: Math.min(ctx.gridX, Math.max(0, state.room.gridCols - sz)),
+                gridY: Math.min(ctx.gridY, Math.max(0, state.room.gridRows - sz)),
+                sizeCells: sz,
+                ownerPlayerId: document.getElementById('ci-owner').value || null,
+                ringColor: document.getElementById('ci-color').value,
+                conditions: [],
+                initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(document.getElementById('ci-init').value) : 1,
+                notes: '',
+              },
+            });
+            close();
+          });
+        } else if (view === 'conditions' && ctx.token) {
+          var ccWrap = document.getElementById('ctx-cond-wrap');
+          bindCondPicker(ccWrap, function (next) {
+            ctx.token = Object.assign({}, ctx.token, { conditions: next });
+            sendMsg({ type: 'token:setConditions', tokenId: ctx.token.id, conditions: next });
+            var clr = document.getElementById('ctx-cond-clear');
+            if (clr) clr.disabled = next.length === 0;
+          });
+          document.getElementById('ctx-cond-clear').addEventListener('click', function () {
+            ctx.token = Object.assign({}, ctx.token, { conditions: [] });
+            sendMsg({ type: 'token:setConditions', tokenId: ctx.token.id, conditions: [] });
+            draw();
+          });
+          document.getElementById('ctx-cond-done').addEventListener('click', close);
+        } else if (view === 'assign') {
+          var selTok = document.getElementById('ca-tok');
+          if (selTok) selTok.addEventListener('change', function (e) { assignTokenId = e.target.value; draw(); });
+          ctxRoot.querySelectorAll('.js-assign').forEach(function (b) {
+            b.addEventListener('click', function () {
+              sendMsg({ type: 'token:update', tokenId: assignTokenId, patch: { ownerPlayerId: b.getAttribute('data-owner') || null } });
+              close();
+            });
+          });
+        }
+      }
+
+      draw();
+    }
+
+    var dropQueue = [];
+    var dropModalOpen = false;
+
+    function stripFileExtension(filename) {
+      return String(filename || 'Imported').replace(/\.[^./\\]+$/, '').trim() || 'Imported';
+    }
+
+    function nameFromImageUrl(rawUrl) {
+      var str = String(rawUrl || '').trim();
+      if (!str || /^data:image\//i.test(str)) return 'Imported Image';
+      try {
+        var parsed = new URL(str);
+        var parts = (parsed.pathname || '').split('/').filter(Boolean);
+        var last = parts.length ? parts[parts.length - 1] : '';
+        if (last) {
+          try { last = decodeURIComponent(last); } catch (e) {}
+          var cleaned = stripFileExtension(last).replace(/[_-]+/g, ' ').trim();
+          if (cleaned) return cleaned;
+        }
+      } catch (e) {}
+      return 'Imported Image';
+    }
+
+    function readRemoteImageMeta(url) {
+      return new Promise(function (resolve) {
+        var settled = false;
+        function finish(w, h) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve({ width: w || 0, height: h || 0, dataUrl: url });
+        }
+        var timer = setTimeout(function () { finish(0, 0); }, 3500);
+        try {
+          var img = new Image();
+          img.referrerPolicy = 'no-referrer';
+          img.onload = function () { finish(img.naturalWidth || img.width || 0, img.naturalHeight || img.height || 0); };
+          img.onerror = function () { finish(0, 0); };
+          img.src = url;
+        } catch (e) {
+          finish(0, 0);
+        }
+      });
+    }
+
+    function enqueueDroppedImages(info) {
+      if (!isDm || !info || !info.files || !info.files.length) return;
+      for (var i = 0; i < info.files.length; i++) {
+        dropQueue.push({
+          kind: 'file',
+          file: info.files[i],
+          gridX: info.gridX,
+          gridY: info.gridY,
+          clientX: info.clientX,
+          clientY: info.clientY,
+        });
+      }
+      if (!dropModalOpen) processNextDropImage();
+    }
+
+    function enqueueDroppedImageUrls(info) {
+      if (!isDm || !info || !info.urls || !info.urls.length) return;
+      for (var i = 0; i < info.urls.length; i++) {
+        if (!C.isValidImageUrl(info.urls[i])) continue;
+        dropQueue.push({
+          kind: 'url',
+          url: info.urls[i],
+          gridX: info.gridX,
+          gridY: info.gridY,
+          clientX: info.clientX,
+          clientY: info.clientY,
+        });
+      }
+      if (!dropModalOpen && dropQueue.length) processNextDropImage();
+    }
+
+    async function processNextDropImage() {
+      if (!dropQueue.length) { dropModalOpen = false; return; }
+      dropModalOpen = true;
+      var entry = dropQueue.shift();
+      var isUrlEntry = entry.kind === 'url';
+      var meta;
+      try {
+        meta = isUrlEntry ? await readRemoteImageMeta(entry.url) : await C.readImageMeta(entry.file);
+      } catch (err) {
+        showToast((err && err.message) || 'Could not read dropped image.', true);
+        processNextDropImage();
+        return;
+      }
+
+      var ctxRoot = document.getElementById('ctx-root');
+      var dpi = state.room.cellSize || 70;
+      var baseName = isUrlEntry ? nameFromImageUrl(entry.url) : stripFileExtension(entry.file.name);
+      var coord = M.gridToChessCoord(entry.gridX, entry.gridY);
+      var natW = meta.width || 0;
+      var natH = meta.height || 0;
+      var estCols = natW ? Math.max(4, Math.min(52, Math.round(natW / dpi))) : state.room.gridCols;
+      var estRows = natH ? Math.max(4, Math.min(40, Math.round(natH / dpi))) : state.room.gridRows;
+      var estItemW = natW ? Math.max(1, Math.min(12, Math.round(natW / dpi))) : 2;
+      var estItemH = natH ? Math.max(1, Math.min(12, Math.round(natH / dpi))) : 2;
+      var selectedType = (natW && natH && Math.min(natW, natH) >= dpi * 8) ? 'map' : 'player';
+      var draftName = baseName;
+      var tokSize = 1;
+      var itemW = estItemW;
+      var itemH = estItemH;
+      var itemRotation = 0;
+      var mapCols = estCols;
+      var mapRows = estRows;
+      var ownerId = '';
+      var tokInitMod = 1;
+      var itemNotes = '';
+      var tokColor = '#f59e0b';
+      var modalPos = null;
+      var activeDrag = null;
+
+      function getStageBounds() {
+        var stageEl = document.getElementById('board-stage');
+        if (stageEl) {
+          var r = stageEl.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) {
+            return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+          }
+        }
+        return { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight, width: window.innerWidth, height: window.innerHeight };
+      }
+
+      function clampToStage(left, top, elW, elH) {
+        var b = getStageBounds();
+        var pad = 8;
+        var minL = b.left + pad;
+        var maxL = Math.max(minL, b.right - elW - pad);
+        var minT = b.top + pad;
+        var maxT = Math.max(minT, b.bottom - elH - pad);
+        return {
+          left: Math.max(minL, Math.min(left, maxL)),
+          top: Math.max(minT, Math.min(top, maxT)),
+        };
+      }
+
+      function stopTitleDrag() {
+        if (!activeDrag) return;
+        window.removeEventListener('pointermove', onDragMove);
+        window.removeEventListener('pointerup', stopTitleDrag);
+        window.removeEventListener('pointercancel', stopTitleDrag);
+        activeDrag = null;
+      }
+
+      function onDragMove(ev) {
+        if (!activeDrag) return;
+        var menuEl = document.getElementById('di-menu');
+        if (!menuEl) return;
+        var clamped = clampToStage(
+          ev.clientX - activeDrag.offX,
+          ev.clientY - activeDrag.offY,
+          menuEl.offsetWidth || activeDrag.w,
+          menuEl.offsetHeight || activeDrag.h
+        );
+        modalPos = clamped;
+        menuEl.style.left = clamped.left + 'px';
+        menuEl.style.top = clamped.top + 'px';
+      }
+
+      var onKeyDown = function (ev) {
+        if (ev.key === 'Escape') closeModal(false);
+      };
+      window.addEventListener('keydown', onKeyDown);
+
+      function closeModal(keepQueue) {
+        stopTitleDrag();
+        window.removeEventListener('keydown', onKeyDown);
+        ctxRoot.innerHTML = '';
+        if (keepQueue) {
+          processNextDropImage();
+        } else {
+          dropQueue = [];
+          dropModalOpen = false;
+        }
+      }
+
+      function computeTargetDims() {
+        var sqW = selectedType === 'map' ? mapCols : (selectedType === 'floor' || selectedType === 'sky' ? itemW : tokSize);
+        var sqH = selectedType === 'map' ? mapRows : (selectedType === 'floor' || selectedType === 'sky' ? itemH : tokSize);
+        var rawW = sqW * dpi;
+        var rawH = sqH * dpi;
+        var cap = Math.min(1, 2048 / Math.max(rawW, rawH));
+        return { sqW: sqW, sqH: sqH, pxW: Math.max(1, Math.round(rawW * cap)), pxH: Math.max(1, Math.round(rawH * cap)), rawW: rawW, rawH: rawH };
+      }
+
+      function updateResReadout() {
+        var el = document.getElementById('di-res-readout');
+        if (!el) return;
+        var d = computeTargetDims();
+        if (isUrlEntry) {
+          el.textContent = d.sqW + '×' + d.sqH + ' sq @ ' + dpi + ' DPI (linked via external URL)';
+          return;
+        }
+        var note = (d.rawW !== d.pxW || d.rawH !== d.pxH) ? ' (capped to ' + d.pxW + '×' + d.pxH + ' px)' : '';
+        el.textContent = d.sqW + '×' + d.sqH + ' sq → ' + d.rawW + '×' + d.rawH + ' px @ ' + dpi + ' DPI' + note;
+      }
+
+      function renderModal() {
+        var stage = getStageBounds();
+        var menuW = Math.min(390, Math.max(260, stage.width - 16));
+        var estH = 380;
+        var desiredLeft = modalPos ? modalPos.left : (entry.clientX ? (entry.clientX - menuW / 2) : (stage.left + (stage.width - menuW) / 2));
+        var desiredTop = modalPos ? modalPos.top : (entry.clientY ? entry.clientY : (stage.top + Math.max(16, (stage.height - estH) / 2)));
+        var pos = clampToStage(desiredLeft, desiredTop, menuW, estH);
+        var maxH = Math.max(220, Math.floor(stage.height - 16));
+        var isToken = selectedType === 'player' || selectedType === 'monster';
+        var isItem = selectedType === 'floor' || selectedType === 'sky';
+        var isMap = selectedType === 'map';
+
+        var sizeFields = '';
+        if (isMap) {
+          sizeFields =
+            '<div class="grid-2">' +
+            '  <div><label class="field-label muted">Width (Columns, 4–52)</label><input id="di-map-w" class="input sm mono" type="number" min="4" max="52" value="' + mapCols + '"></div>' +
+            '  <div><label class="field-label muted">Height (Rows, 4–40)</label><input id="di-map-h" class="input sm mono" type="number" min="4" max="40" value="' + mapRows + '"></div>' +
+            '</div>';
+        } else if (isItem) {
+          sizeFields =
+            '<div class="grid-3">' +
+            '  <div><label class="field-label muted">Width (1–12)</label><input id="di-item-w" class="input sm mono" type="number" min="1" max="12" value="' + itemW + '"></div>' +
+            '  <div><label class="field-label muted">Height (1–12)</label><input id="di-item-h" class="input sm mono" type="number" min="1" max="12" value="' + itemH + '"></div>' +
+            '  <div><label class="field-label muted">Rotation (°)</label><input id="di-item-rot" class="input sm mono" type="number" min="0" max="360" step="any" value="' + itemRotation + '"></div>' +
+            '</div>' +
+            '<div><label class="field-label muted">Notes (optional)</label><input id="di-notes" class="input sm" value="' + C.escapeHtml(itemNotes) + '" placeholder="Optional description"></div>';
+        } else {
+          sizeFields =
+            '<div class="grid-3">' +
+            '  <div><label class="field-label muted">Size</label><select id="di-tok-size" class="select sm mono">' +
+                 [1, 2, 3, 4].map(function (n) { return '<option value="' + n + '"' + (tokSize === n ? ' selected' : '') + '>' + n + '×' + n + '</option>'; }).join('') +
+            '  </select></div>' +
+            '  <div><label class="field-label muted">Init Mod</label><input id="di-tok-init" class="input sm mono" type="number" min="1" max="99" step="1" value="' + tokInitMod + '" title="Initiative Modifier (positive integer)"></div>' +
+            '  <div><label class="field-label muted">Ring Color</label><input id="di-color" type="color" value="' + C.escapeHtml(tokColor) + '" style="width:100%;height:34px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input);cursor:pointer"></div>' +
+            '</div>' +
+            '<div><label class="field-label muted">Assign Control</label><select id="di-owner" class="select sm"><option value="">DM Controlled</option>' +
+                 state.players.map(function (p) { return '<option value="' + C.escapeHtml(p.id) + '"' + (ownerId === p.id ? ' selected' : '') + '>' + C.escapeHtml(p.name) + '</option>'; }).join('') +
+            '</select></div>';
+        }
+
+        var remaining = dropQueue.length;
+        ctxRoot.innerHTML =
+          '<div id="di-bg" class="ctx-backdrop">' +
+          '  <div id="di-menu" class="ctx-menu" style="left:' + pos.left + 'px;top:' + pos.top + 'px;width:' + menuW + 'px;max-height:' + maxH + 'px">' +
+          '    <div id="di-drag-head" class="ctx-head ctx-head-draggable" title="Drag to move">' +
+          '      <div>' +
+          '        <div style="font-size:12px;font-weight:700;color:var(--color-accent)">Import Dropped Image' + (remaining ? ' (+' + remaining + ' queued)' : '') + '</div>' +
+          '        <div class="muted-note font-mono">Cell ' + coord + ' · ' + (natW && natH ? 'Source ' + natW + '×' + natH + ' px' : (isUrlEntry ? 'External URL' : 'Source image')) + '</div>' +
+          '      </div>' +
+          '      <button id="di-close" type="button" class="btn ghost icon" style="padding:4px">' + SVG.x + '</button>' +
+          '    </div>' +
+          '    <div class="ctx-body">' +
+          '      <form id="di-form" class="stack-sm">' +
+          '        <div class="row" style="gap:10px;align-items:center">' +
+          '          <img src="' + C.escapeHtml(meta.dataUrl) + '"' + (isUrlEntry ? ' referrerpolicy="no-referrer"' : '') + ' alt="" style="width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--color-border);flex-shrink:0;background:var(--color-bg)">' +
+          '          <div class="flex-1" style="min-width:0">' +
+          '            <label class="field-label muted">Name (' + (isUrlEntry ? 'from URL' : 'from filename') + ')</label>' +
+          '            <input id="di-name" class="input sm" required maxlength="' + (isMap ? 60 : 48) + '" value="' + C.escapeHtml(draftName) + '">' +
+          '          </div>' +
+          '        </div>' +
+          '        <div>' +
+          '          <label class="field-label muted">Import As</label>' +
+          '          <select id="di-type" class="select sm">' +
+          '            <option value="map"' + (selectedType === 'map' ? ' selected' : '') + '>Map (Background)</option>' +
+          '            <option value="floor"' + (selectedType === 'floor' ? ' selected' : '') + '>Floor Item (behind tokens)</option>' +
+          '            <option value="sky"' + (selectedType === 'sky' ? ' selected' : '') + '>Sky Item (over tokens)</option>' +
+          '            <option value="player"' + (selectedType === 'player' ? ' selected' : '') + '>Player Token</option>' +
+          '            <option value="monster"' + (selectedType === 'monster' ? ' selected' : '') + '>Monster Token</option>' +
+          '          </select>' +
+          '        </div>' +
+                   sizeFields +
+          '        <div id="di-res-readout" class="surface-box font-mono muted-note" style="padding:8px 10px;font-size:11px"></div>' +
+          '        <div class="row-between" style="gap:8px;padding-top:4px">' +
+          '          <button id="di-cancel" type="button" class="btn sm surface">' + (remaining ? 'Skip' : 'Cancel') + '</button>' +
+          '          <button id="di-submit" type="submit" class="btn sm primary">Import ' + (isMap ? 'Map' : (isItem ? 'Item' : 'Token')) + '</button>' +
+          '        </div>' +
+          '      </form>' +
+          '    </div>' +
+          '  </div>' +
+          '</div>';
+
+        updateResReadout();
+
+        var menuEl = document.getElementById('di-menu');
+        if (menuEl) {
+          var settled = clampToStage(pos.left, pos.top, menuEl.offsetWidth || menuW, menuEl.offsetHeight || estH);
+          modalPos = settled;
+          menuEl.style.left = settled.left + 'px';
+          menuEl.style.top = settled.top + 'px';
+        }
+        var dragHead = document.getElementById('di-drag-head');
+        if (dragHead && menuEl) {
+          dragHead.addEventListener('pointerdown', function (ev) {
+            if (ev.button !== 0 && ev.pointerType === 'mouse') return;
+            if (ev.target && ev.target.closest && ev.target.closest('#di-close')) return;
+            var mr = menuEl.getBoundingClientRect();
+            activeDrag = {
+              offX: ev.clientX - mr.left,
+              offY: ev.clientY - mr.top,
+              w: mr.width,
+              h: mr.height,
+            };
+            window.addEventListener('pointermove', onDragMove);
+            window.addEventListener('pointerup', stopTitleDrag);
+            window.addEventListener('pointercancel', stopTitleDrag);
+            ev.preventDefault();
+          });
+        }
+
+        document.getElementById('di-bg').addEventListener('click', function (ev) { if (ev.target.id === 'di-bg') closeModal(false); });
+        document.getElementById('di-close').addEventListener('click', function () { closeModal(false); });
+        document.getElementById('di-cancel').addEventListener('click', function () { closeModal(remaining > 0); });
+        document.getElementById('di-name').addEventListener('input', function (ev) { draftName = ev.target.value; });
+        document.getElementById('di-type').addEventListener('change', function (ev) {
+          selectedType = ev.target.value;
+          renderModal();
+        });
+
+        if (isMap) {
+          document.getElementById('di-map-w').addEventListener('input', function (ev) {
+            mapCols = Math.max(4, Math.min(52, Math.round(Number(ev.target.value) || 4)));
+            updateResReadout();
+          });
+          document.getElementById('di-map-h').addEventListener('input', function (ev) {
+            mapRows = Math.max(4, Math.min(40, Math.round(Number(ev.target.value) || 4)));
+            updateResReadout();
+          });
+        } else if (isItem) {
+          document.getElementById('di-item-w').addEventListener('input', function (ev) {
+            itemW = Math.max(1, Math.min(12, Math.round(Number(ev.target.value) || 1)));
+            updateResReadout();
+          });
+          document.getElementById('di-item-h').addEventListener('input', function (ev) {
+            itemH = Math.max(1, Math.min(12, Math.round(Number(ev.target.value) || 1)));
+            updateResReadout();
+          });
+          document.getElementById('di-item-rot').addEventListener('input', function (ev) {
+            itemRotation = M.normalizeRotation ? M.normalizeRotation(ev.target.value) : 0;
+          });
+          document.getElementById('di-notes').addEventListener('input', function (ev) { itemNotes = ev.target.value; });
+        } else {
+          document.getElementById('di-tok-size').addEventListener('change', function (ev) {
+            tokSize = Math.max(1, Math.min(4, Number(ev.target.value) || 1));
+            updateResReadout();
+          });
+          document.getElementById('di-tok-init').addEventListener('input', function (ev) {
+            tokInitMod = M.normalizeInitiativeMod ? M.normalizeInitiativeMod(ev.target.value) : 1;
+          });
+          document.getElementById('di-owner').addEventListener('change', function (ev) { ownerId = ev.target.value; });
+          document.getElementById('di-color').addEventListener('input', function (ev) { tokColor = ev.target.value; });
+        }
+
+        document.getElementById('di-form').addEventListener('submit', async function (ev) {
+          ev.preventDefault();
+          var subBtn = document.getElementById('di-submit');
+          subBtn.disabled = true;
+          subBtn.textContent = 'Importing...';
+          var finalName = (document.getElementById('di-name').value || '').trim() || baseName;
+          var dims = computeTargetDims();
+          var kind = isMap ? 'bg' : (isItem ? 'item' : 'token');
+          try {
+            var finalUrl = isUrlEntry ? entry.url : await C.scaleImageFileToPixels(entry.file, dims.pxW, dims.pxH, kind);
+            if (isMap) {
+              sendMsg({
+                type: 'board:update',
+                patch: {
+                  name: finalName.slice(0, 60),
+                  bgImageUrl: finalUrl,
+                  gridCols: mapCols,
+                  gridRows: mapRows,
+                },
+              });
+              showToast('Imported map "' + finalName + '"' + (isUrlEntry ? ' (external URL)' : ' (' + dims.pxW + '×' + dims.pxH + ' px)'));
+            } else if (isItem) {
+              var gxI = Math.min(entry.gridX, Math.max(0, state.room.gridCols - itemW));
+              var gyI = Math.min(entry.gridY, Math.max(0, state.room.gridRows - itemH));
+              sendMsg({
+                type: 'item:create',
+                item: {
+                  name: finalName.slice(0, 48),
+                  layer: selectedType === 'sky' ? 'sky' : 'floor',
+                  imageUrl: finalUrl,
+                  gridX: gxI,
+                  gridY: gyI,
+                  widthCells: itemW,
+                  heightCells: itemH,
+                  rotation: M.normalizeRotation ? M.normalizeRotation(itemRotation) : 0,
+                  notes: itemNotes.trim().slice(0, 200),
+                },
+              });
+              if (!muted) S.playTokenMove();
+              showToast('Placed ' + (selectedType === 'sky' ? 'sky' : 'floor') + ' item "' + finalName + '"');
+            } else {
+              var gxT = Math.min(entry.gridX, Math.max(0, state.room.gridCols - tokSize));
+              var gyT = Math.min(entry.gridY, Math.max(0, state.room.gridRows - tokSize));
+              sendMsg({
+                type: 'token:create',
+                token: {
+                  name: finalName.slice(0, 48),
+                  tokenType: selectedType === 'monster' ? 'monster' : 'player',
+                  imageUrl: finalUrl,
+                  gridX: gxT,
+                  gridY: gyT,
+                  sizeCells: tokSize,
+                  ownerPlayerId: ownerId || null,
+                  ringColor: tokColor,
+                  conditions: [],
+                  initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(tokInitMod) : 1,
+                  notes: '',
+                },
+              });
+              if (!muted) S.playTokenMove();
+              showToast('Placed ' + (selectedType === 'monster' ? 'monster' : 'player') + ' token "' + finalName + '"');
+            }
+            closeModal(true);
+          } catch (err) {
+            showToast((err && err.message) || 'Could not import image.', true);
+            subBtn.disabled = false;
+            subBtn.textContent = 'Import ' + (isMap ? 'Map' : (isItem ? 'Item' : 'Token'));
+          }
+        });
+      }
+
+      renderModal();
+    }
+
+    // Wire header, tool, dice, chat events
+    document.getElementById('hdr-copy-code').addEventListener('click', function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(auth.roomId).catch(function () {});
+      document.getElementById('hdr-copy-icon').innerHTML = SVG.check;
+      setTimeout(function () {
+        var el = document.getElementById('hdr-copy-icon');
+        if (el) el.innerHTML = SVG.copy;
+      }, 1600);
+    });
+    document.getElementById('btn-next-turn').addEventListener('click', function () { sendMsg({ type: 'turn:next' }); });
+    document.getElementById('mob-next').addEventListener('click', function () { sendMsg({ type: 'turn:next' }); });
+    var prevBtn = document.getElementById('btn-prev-turn');
+    if (prevBtn) prevBtn.addEventListener('click', function () { sendMsg({ type: 'turn:prev' }); });
+    if (isDm) {
+      var centerActiveToken = function () {
+        var active = getActiveToken();
+        if (!active) return;
+        board.centerOnToken(active, getOpenTrayRects());
+      };
+      var hdrTurnBtn = document.getElementById('hdr-turn-name');
+      if (hdrTurnBtn) hdrTurnBtn.addEventListener('click', centerActiveToken);
+      var mobTurnBtn = document.getElementById('mob-turn');
+      if (mobTurnBtn) mobTurnBtn.addEventListener('click', centerActiveToken);
+
+      var wireRoundInput = function (el) {
+        if (!el) return;
+        var commitRound = function () {
+          var raw = Math.round(Number(el.value));
+          if (!Number.isFinite(raw) || raw < 1) {
+            el.value = String(state.room.roundNumber);
+            showToast(getRoundWord() + ' number must be 1 or greater.', true);
+            return;
+          }
+          var clamped = Math.min(9999, raw);
+          el.value = String(clamped);
+          if (clamped !== state.room.roundNumber) {
+            sendMsg({ type: 'turn:setRound', roundNumber: clamped });
+          }
+        };
+        el.addEventListener('change', commitRound);
+        el.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commitRound();
+            el.blur();
+          } else if (e.key === 'Escape') {
+            el.value = String(state.room.roundNumber);
+            el.blur();
+          }
+        });
+      };
+      wireRoundInput(document.getElementById('hdr-round-input'));
+      wireRoundInput(document.getElementById('mob-round-input'));
+    }
+    var tabToolsBtn = document.getElementById('dm-tab-tools');
+    if (tabToolsBtn) {
+      tabToolsBtn.addEventListener('click', function () {
+        setDmPanelOpen(!dmPanelOpen);
+      });
+    }
+    var tabInitBtn = document.getElementById('dm-tab-init');
+    if (tabInitBtn) {
+      tabInitBtn.addEventListener('click', function () {
+        setOrderDrawerOpen(!orderDrawerOpen, !orderDrawerOpen && !orderRows.length);
+      });
+    }
+    var tabAmbBtn = document.getElementById('dm-tab-ambience');
+    if (tabAmbBtn) {
+      tabAmbBtn.addEventListener('click', function () {
+        setAmbienceDrawerOpen(!ambienceDrawerOpen);
+      });
+    }
+    var lockBtn = document.getElementById('btn-turn-lock');
+    if (lockBtn) lockBtn.addEventListener('click', function () { sendMsg({ type: 'turn:toggleLock', turnLock: !state.room.turnLock }); });
+
+    document.getElementById('btn-roster').addEventListener('click', function () {
+      rosterOpen = !rosterOpen;
+      document.getElementById('roster-popover').classList.toggle('hidden', !rosterOpen);
+      if (rosterOpen) renderRoster();
+    });
+    var sidebarBtn = document.getElementById('btn-toggle-sidebar');
+    if (sidebarBtn) {
+      sidebarBtn.addEventListener('click', function () {
+        sidebarOpen = !sidebarOpen;
+        syncSidebar();
+      });
+    }
+    var onResizeSidebar = function () {
+      syncSidebar();
+      syncLeftDrawerRail();
+    };
+    window.addEventListener('resize', onResizeSidebar);
+    document.getElementById('btn-mute').addEventListener('click', function () {
+      muted = !muted;
+      if (!muted && S && typeof S.unlock === 'function') S.unlock();
+      document.getElementById('btn-mute').innerHTML = muted ? SVG.mute : SVG.vol;
+    });
+    var onPlayerUnlockAudioGesture = function () {
+      if (isDm || !ambienceCtrl) return;
+      var curSnap = ambienceCtrl.getSnapshot();
+      if (curSnap && curSnap.autoplayBlocked) {
+        ambienceCtrl.unlockAudio();
+        syncPlayerAmbienceToolbar();
+      }
+    };
+    if (!isDm) {
+      document.addEventListener('pointerdown', onPlayerUnlockAudioGesture, true);
+      document.addEventListener('keydown', onPlayerUnlockAudioGesture, true);
+    }
+    function leaveRoomNow() {
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      window.removeEventListener('resize', onResizeSidebar);
+      document.removeEventListener('click', onDocClickCloseDrawMenu);
+      document.removeEventListener('keydown', onDocKeyCloseDrawMenu);
+      if (!isDm) {
+        document.removeEventListener('pointerdown', onPlayerUnlockAudioGesture, true);
+        document.removeEventListener('keydown', onPlayerUnlockAudioGesture, true);
+      }
+      clearTimeout(initModalFadeTimer);
+      clearTimeout(ambienceVolTimer);
+      unsubConn();
+      unsubMsgs();
+      if (ambienceCtrl) { ambienceCtrl.destroy(); ambienceCtrl = null; }
+      board.destroy();
+      if (diceOverlay3D) diceOverlay3D.destroy();
+      transport.close();
+      try {
+        var u = new URL(window.location.href);
+        u.searchParams.delete('room');
+        window.history.replaceState({}, '', u.toString());
+      } catch (e) {}
+      if (!isDm && P2P.clearPlayerSession) P2P.clearPlayerSession();
+      if (isDm) renderDmEntry(); else renderPlayerEntry(true);
+    }
+    document.getElementById('btn-leave').addEventListener('click', function () {
+      if (isDm) {
+        confirmSaveBeforeAction(
+          'Save the current map setup as a .txt file before leaving the room?',
+          'Leave Without Saving',
+          leaveRoomNow
+        );
+      } else {
+        leaveRoomNow();
+      }
+    });
+
+    function setDrawMenuOpen(next) {
+      drawMenuOpen = Boolean(next);
+      var wrap = document.getElementById('draw-menu-wrap');
+      var pop = document.getElementById('draw-menu-popover');
+      var trigger = document.getElementById('tool-draw-menu');
+      if (wrap) wrap.classList.toggle('open', drawMenuOpen);
+      if (pop) pop.classList.toggle('hidden', !drawMenuOpen);
+      if (trigger) trigger.setAttribute('aria-expanded', drawMenuOpen ? 'true' : 'false');
+    }
+    var onDocClickCloseDrawMenu = function (e) {
+      if (!drawMenuOpen) return;
+      var wrap = document.getElementById('draw-menu-wrap');
+      if (wrap && !wrap.contains(e.target)) setDrawMenuOpen(false);
+    };
+    var onDocKeyCloseDrawMenu = function (e) {
+      if (drawMenuOpen && e.key === 'Escape') setDrawMenuOpen(false);
+    };
+    document.addEventListener('click', onDocClickCloseDrawMenu);
+    document.addEventListener('keydown', onDocKeyCloseDrawMenu);
+
+    function setActiveTool(mode) {
+      currentToolMode = mode;
+      if (mode !== 'fog') {
+        board.cancelAppendFogRect();
+        board.update({ selectedFogId: null });
+      }
+      board.setToolMode(mode);
+      ['move', 'pan', 'ping', 'fog'].forEach(function (t) {
+        var el = document.getElementById('tool-' + t);
+        if (el) el.className = 'btn sm ' + (mode === t ? 'active-chip' : 'ghost');
+      });
+      var isDrawTool = mode === 'line' || mode === 'circle' || mode === 'rect';
+      ['line', 'circle', 'rect'].forEach(function (t) {
+        var el = document.getElementById('tool-' + t);
+        if (el) el.className = 'btn sm draw-menu-item ' + (mode === t ? 'active-chip' : 'ghost');
+      });
+      var drawTrigger = document.getElementById('tool-draw-menu');
+      var drawIcon = document.getElementById('tool-draw-icon');
+      if (drawTrigger) drawTrigger.className = 'btn sm ' + (isDrawTool ? 'active-chip' : 'ghost');
+      if (drawIcon) drawIcon.innerHTML = isDrawTool ? SVG[mode] : SVG.pencil;
+    }
+    document.getElementById('tool-move').addEventListener('click', function () { setActiveTool('move'); setDrawMenuOpen(false); });
+    document.getElementById('tool-pan').addEventListener('click', function () { setActiveTool('pan'); setDrawMenuOpen(false); });
+    document.getElementById('tool-ping').addEventListener('click', function () { setActiveTool('ping'); setDrawMenuOpen(false); });
+    document.getElementById('tool-draw-menu').addEventListener('click', function (e) {
+      e.stopPropagation();
+      setDrawMenuOpen(!drawMenuOpen);
+    });
+    document.getElementById('tool-line').addEventListener('click', function () { setActiveTool('line'); setDrawMenuOpen(false); });
+    document.getElementById('tool-circle').addEventListener('click', function () { setActiveTool('circle'); setDrawMenuOpen(false); });
+    document.getElementById('tool-rect').addEventListener('click', function () { setActiveTool('rect'); setDrawMenuOpen(false); });
+    if (isDm) {
+      var fogToolBtn = document.getElementById('tool-fog');
+      if (fogToolBtn) {
+        fogToolBtn.addEventListener('click', function () {
+          setActiveTool(currentToolMode === 'fog' ? 'move' : 'fog');
+          setDrawMenuOpen(false);
+        });
+      }
+      var fogOpSlider = document.getElementById('fog-opacity-slider');
+      var fogOpVal = document.getElementById('fog-opacity-val');
+      if (fogOpSlider) {
+        fogOpSlider.addEventListener('input', function () {
+          dmFogOpacityPct = Math.max(0, Math.min(100, Math.round(Number(fogOpSlider.value) || 0)));
+          if (fogOpVal) fogOpVal.textContent = dmFogOpacityPct + '%';
+          board.update({ dmFogOpacity: dmFogOpacityPct / 100 });
+          try { localStorage.setItem('vtt_dm_fog_opacity', String(dmFogOpacityPct)); } catch (e) {}
+        });
+      }
+      var fogHideAllBtn = document.getElementById('fog-hide-all');
+      if (fogHideAllBtn) {
+        fogHideAllBtn.addEventListener('click', function () {
+          sendMsg({ type: 'fog:setAll', active: true });
+          showToast('All fog items hidden from players.');
+        });
+      }
+      var fogRevealAllBtn = document.getElementById('fog-reveal-all');
+      if (fogRevealAllBtn) {
+        fogRevealAllBtn.addEventListener('click', function () {
+          sendMsg({ type: 'fog:setAll', active: false });
+          showToast('All fog items revealed.');
+        });
+      }
+    }
+    document.getElementById('tool-clear-shapes').addEventListener('click', function () {
+      sendMsg({ type: 'shape:clear' });
+      setDrawMenuOpen(false);
+    });
+    if (!isDm && ambienceCtrl) {
+      var playerAmbMuteBtn = document.getElementById('player-ambience-mute');
+      var playerAmbVolEl = document.getElementById('player-ambience-vol');
+      if (playerAmbMuteBtn) {
+        playerAmbMuteBtn.addEventListener('click', function () {
+          var curSnap = ambienceCtrl.getSnapshot();
+          var decks = Array.isArray(curSnap.decks) ? curSnap.decks : [];
+          var isAmbPlaying = decks.some(function (d) {
+            return d && d.state && d.state.sourceType !== 'none' && Boolean(d.state.playing);
+          });
+          if (!isAmbPlaying) return;
+          if (curSnap.autoplayBlocked && !curSnap.localMuted) {
+            ambienceCtrl.unlockAudio();
+            syncPlayerAmbienceToolbar();
+            return;
+          }
+          ambienceCtrl.setLocalMuted(!curSnap.localMuted);
+          if (curSnap.autoplayBlocked) ambienceCtrl.unlockAudio();
+          syncPlayerAmbienceToolbar();
+        });
+      }
+      if (playerAmbVolEl) {
+        playerAmbVolEl.addEventListener('input', function () {
+          var val = AMB.clampVolume(playerAmbVolEl.value);
+          playerAmbVolEl.title = 'Master ambience volume: ' + val + '%';
+          ambienceCtrl.setLocalVolume(val);
+          if (ambienceCtrl.getSnapshot().autoplayBlocked) ambienceCtrl.unlockAudio();
+        });
+      }
+      syncPlayerAmbienceToolbar();
+    }
+    document.getElementById('zoom-out').addEventListener('click', function () { board.zoomBy(-0.15); });
+    document.getElementById('zoom-in').addEventListener('click', function () { board.zoomBy(0.15); });
+    document.getElementById('zoom-fit').addEventListener('click', function () { board.fitToViewport(); });
+
+    var anim3dBtn = document.getElementById('anim-3d');
+    var animOffBtn = document.getElementById('anim-off');
+    function syncAnimToggle() {
+      if (anim3dBtn) anim3dBtn.className = diceAnimMode === '3d' ? 'active' : '';
+      if (animOffBtn) animOffBtn.className = diceAnimMode === 'off' ? 'active' : '';
+    }
+    if (anim3dBtn) {
+      anim3dBtn.addEventListener('click', function () {
+        diceAnimMode = '3d';
+        try { localStorage.setItem('vtt_dice_anim_mode', diceAnimMode); } catch (e) {}
+        syncAnimToggle();
+      });
+    }
+    if (animOffBtn) {
+      animOffBtn.addEventListener('click', function () {
+        diceAnimMode = 'off';
+        try { localStorage.setItem('vtt_dice_anim_mode', diceAnimMode); } catch (e) {}
+        syncAnimToggle();
+        if (diceOverlay3D) diceOverlay3D.clear();
+      });
+    }
+    document.getElementById('vis-public').addEventListener('click', function () {
+      diceVisibility = 'public';
+      document.getElementById('vis-public').className = 'active';
+      document.getElementById('vis-secret').className = '';
+    });
+    document.getElementById('vis-secret').addEventListener('click', function () {
+      diceVisibility = 'dm_only';
+      document.getElementById('vis-public').className = '';
+      document.getElementById('vis-secret').className = 'active-secret';
+    });
+    if (isDm) {
+      var chatTargetSel = document.getElementById('chat-target-select');
+      if (chatTargetSel) {
+        chatTargetSel.addEventListener('change', function () {
+          chatTarget = chatTargetSel.value || 'public';
+          syncChatComposer();
+          var inp = document.getElementById('chat-input');
+          if (inp) inp.focus();
+        });
+      }
+    } else {
+      var chatToAll = document.getElementById('chat-to-all');
+      var chatToDm = document.getElementById('chat-to-dm');
+      if (chatToAll) {
+        chatToAll.addEventListener('click', function () {
+          chatTarget = 'public';
+          syncChatComposer();
+          var inp = document.getElementById('chat-input');
+          if (inp) inp.focus();
+        });
+      }
+      if (chatToDm) {
+        chatToDm.addEventListener('click', function () {
+          chatTarget = 'dm';
+          syncChatComposer();
+          var inp = document.getElementById('chat-input');
+          if (inp) inp.focus();
+        });
+      }
+    }
+    document.getElementById('dice-label').addEventListener('input', function (e) { diceLabel = e.target.value; });
+    document.getElementById('dice-reset').addEventListener('click', function () {
+      diceCounts = { 4: 0, 6: 0, 8: 0, 10: 0, 12: 0, 20: 0, 100: 0 };
+      diceMod = 0;
+      diceLabel = '';
+      document.getElementById('dice-label').value = '';
+      renderDiceTray();
+      if (diceOverlay3D) diceOverlay3D.clear();
+    });
+    document.getElementById('dice-roll').addEventListener('click', function () {
+      if (!muted && S && typeof S.unlock === 'function') S.unlock();
+      sendMsg({ type: 'dice:roll', counts: Object.assign({}, diceCounts), modifier: diceMod, visibility: diceVisibility, label: diceLabel, animMode: diceAnimMode });
+    });
+    document.getElementById('chat-feed').addEventListener('click', function (e) {
+      var whisperBtn = e.target.closest('.js-whisper-player');
+      if (whisperBtn) {
+        startWhisperToPlayer(whisperBtn.getAttribute('data-player-id'));
+        return;
+      }
+      var replyPlayerBtn = e.target.closest('.js-reply-whisper');
+      if (replyPlayerBtn && isDm) {
+        startWhisperToPlayer(replyPlayerBtn.getAttribute('data-player-id'));
+        return;
+      }
+      var replyBtn = e.target.closest('.js-reply-dm');
+      if (replyBtn && !isDm) {
+        chatTarget = 'dm';
+        syncChatComposer();
+        var chatInp = document.getElementById('chat-input');
+        if (chatInp) chatInp.focus();
+      }
+    });
+    document.getElementById('chat-input').addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && chatTarget !== 'public') {
+        chatTarget = 'public';
+        syncChatComposer();
+      }
+    });
+    document.getElementById('chat-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var inp = document.getElementById('chat-input');
+      var txt = inp.value.trim();
+      if (!txt) return;
+      if (chatTarget === 'dm') {
+        sendMsg({ type: 'chat:send', content: txt, visibility: 'dm_only' });
+      } else if (isDm && chatTarget !== 'public') {
+        sendMsg({ type: 'chat:send', content: txt, visibility: 'whisper', recipientPlayerId: chatTarget });
+      } else {
+        sendMsg({ type: 'chat:send', content: txt, visibility: 'public' });
+      }
+      inp.value = '';
+    });
+
+    // Transport subscriptions
+    var unsubConn = transport.onConnectionChange(function (c) {
+      peerConnected = c;
+      syncHeader();
+    });
+
+    var unsubMsgs = transport.subscribe(function (msg) {
+      switch (msg.type) {
+        case 'room:state':
+          state = msg.state;
+          state.tokens = P2P.sortTokensByTurnOrder(state.tokens || [], state.room && state.room.turnOrder);
+          if (isDm && orderDrawerOpen) syncOrderRowsWithTokens(false);
+          if (ambienceCtrl && msg.state && msg.state.ambience) ambienceCtrl.applyRemoteState(msg.state.ambience);
+          break;
+        case 'players:updated':
+          state.players = msg.players;
+          break;
+        case 'token:created':
+          if (!state.tokens.some(function (t) { return t.id === msg.token.id; })) {
+            state.tokens = P2P.sortTokensByTurnOrder(state.tokens.concat([msg.token]), state.room && state.room.turnOrder);
+          }
+          if (isDm && orderDrawerOpen) syncOrderRowsWithTokens(false);
+          break;
+        case 'token:updated':
+          state.tokens = P2P.sortTokensByTurnOrder(
+            state.tokens.map(function (t) { return t.id === msg.token.id ? msg.token : t; }),
+            state.room && state.room.turnOrder
+          );
+          if (isDm && orderDrawerOpen) syncOrderRowsWithTokens(false);
+          break;
+        case 'token:deleted':
+          state.tokens = state.tokens.filter(function (t) { return t.id !== msg.tokenId; });
+          if (selectedTokenId === msg.tokenId) selectedTokenId = null;
+          if (isDm && orderRows.length) {
+            orderRows = orderRows.filter(function (r) { return r.tokenId !== msg.tokenId; });
+          }
+          break;
+        case 'item:created':
+          state.items = state.items || [];
+          if (!state.items.some(function (it) { return it.id === msg.item.id; })) {
+            state.items = state.items.concat([msg.item]).sort(function (a, b) {
+              if (a.layer !== b.layer) return a.layer === 'floor' ? -1 : 1;
+              var nc = String(a.name || '').localeCompare(String(b.name || ''));
+              if (nc !== 0) return nc;
+              return String(a.id || '').localeCompare(String(b.id || ''));
+            });
+          }
+          break;
+        case 'item:updated':
+          state.items = (state.items || []).map(function (it) { return it.id === msg.item.id ? msg.item : it; }).sort(function (a, b) {
+            if (a.layer !== b.layer) return a.layer === 'floor' ? -1 : 1;
+            var nc = String(a.name || '').localeCompare(String(b.name || ''));
+            if (nc !== 0) return nc;
+            return String(a.id || '').localeCompare(String(b.id || ''));
+          });
+          break;
+        case 'item:deleted':
+          state.items = (state.items || []).filter(function (it) { return it.id !== msg.itemId; });
+          break;
+        case 'fog:created':
+          state.fogItems = state.fogItems || [];
+          if (!state.fogItems.some(function (f) { return f.id === msg.fogItem.id; })) {
+            state.fogItems = state.fogItems.concat([msg.fogItem]).sort(function (a, b) {
+              var nc = String(a.name || '').localeCompare(String(b.name || ''));
+              if (nc !== 0) return nc;
+              return String(a.id || '').localeCompare(String(b.id || ''));
+            });
+          }
+          break;
+        case 'fog:updated':
+          state.fogItems = (state.fogItems || []).map(function (f) { return f.id === msg.fogItem.id ? msg.fogItem : f; }).sort(function (a, b) {
+            var nc = String(a.name || '').localeCompare(String(b.name || ''));
+            if (nc !== 0) return nc;
+            return String(a.id || '').localeCompare(String(b.id || ''));
+          });
+          break;
+        case 'fog:deleted':
+          state.fogItems = (state.fogItems || []).filter(function (f) { return f.id !== msg.fogId; });
+          break;
+        case 'fog:replaced':
+          state.fogItems = Array.isArray(msg.fogItems) ? msg.fogItems : [];
+          break;
+        case 'board:updated':
+          if ((state.room.activeTurnIndex !== msg.room.activeTurnIndex || state.room.roundNumber !== msg.room.roundNumber) && !muted) {
+            S.playTurnAdvance();
+          }
+          state.room = msg.room;
+          state.tokens = P2P.sortTokensByTurnOrder(state.tokens || [], state.room && state.room.turnOrder);
+          if (isDm && msg.newRoundStarted) {
+            orderStatusText = 'New ' + getRoundWord() + ' ' + state.room.roundNumber + ' — roll initiative order.';
+            setOrderDrawerOpen(true, true);
+          }
+          break;
+        case 'init:prompt':
+          if (!isDm && Array.isArray(msg.tokens) && msg.tokens.length) {
+            initPrompt = {
+              sessionId: msg.sessionId,
+              mode: msg.mode === 'silent' ? 'silent' : 'public',
+              dieSides: msg.dieSides || getInitDieSides(),
+              roundLabel: msg.roundLabel || (getRoundWord() + ' ' + state.room.roundNumber),
+              tokens: msg.tokens.map(function (t) {
+                return {
+                  tokenId: t.tokenId,
+                  name: t.name,
+                  imageUrl: t.imageUrl || '',
+                  modifier: String(t.defaultModifier !== undefined ? t.defaultModifier : 0),
+                  done: false,
+                };
+              }),
+            };
+            renderInitModal();
+          }
+          return;
+        case 'init:cancelled':
+          if (!isDm) closeInitModal(true);
+          if (isDm) {
+            orderPendingIds = [];
+            orderStatusText = '';
+            if (orderDrawerOpen) renderOrderDrawer();
+          }
+          return;
+        case 'init:sessionStarted':
+          if (isDm) {
+            orderPendingIds = Array.isArray(msg.pendingTokenIds) ? msg.pendingTokenIds.slice() : [];
+            orderStatusText = orderPendingIds.length
+              ? ('Waiting for ' + orderPendingIds.length + ' player token' + (orderPendingIds.length === 1 ? '' : 's') + ' (' + (msg.mode === 'silent' ? 'Silent' : 'Public') + ')...')
+              : (msg.mode === 'silent' ? 'No online player tokens — rolled monsters.' : 'No online player tokens to prompt. Roll remaining rows.');
+            if (!orderDrawerOpen) setOrderDrawerOpen(true, false);
+            else renderOrderDrawer();
+          }
+          return;
+        case 'init:entry':
+          if (isDm) {
+            if (!orderRows.length) syncOrderRowsWithTokens(true);
+            var eRow = orderRows.find(function (r) { return r.tokenId === msg.tokenId; });
+            if (eRow) {
+              if (msg.modifier !== undefined && msg.modifier !== null) eRow.modifier = String(msg.modifier);
+              if (msg.roll !== undefined && msg.roll !== null) eRow.roll = String(msg.roll);
+            }
+            orderPendingIds = Array.isArray(msg.pendingTokenIds) ? msg.pendingTokenIds.slice() : [];
+            if (orderPendingIds.length) {
+              orderStatusText = 'Waiting for ' + orderPendingIds.length + ' player token' + (orderPendingIds.length === 1 ? '' : 's') + '...';
+            } else if (msg.mode === 'silent') {
+              orderStatusText = 'All players posted — rolling silently...';
+            } else if (orderStatusText) {
+              orderStatusText = '';
+            }
+            maybeAutoSortOrder();
+            if (orderDrawerOpen) renderOrderDrawer();
+          }
+          return;
+        case 'init:monsterResults':
+          if (isDm && Array.isArray(msg.results)) {
+            if (!orderRows.length) syncOrderRowsWithTokens(true);
+            msg.results.forEach(function (res) {
+              var mRow = orderRows.find(function (r) { return r.tokenId === res.tokenId; });
+              if (!mRow) return;
+              if (String(mRow.modifier).trim() === '') {
+                var mTok = state.tokens.find(function (t) { return t.id === res.tokenId; });
+                mRow.modifier = String(M.normalizeInitiativeMod ? M.normalizeInitiativeMod(mTok && mTok.initiativeMod) : 1);
+              }
+              mRow.roll = String(res.roll);
+            });
+            orderStatusText = 'Rolled d' + (msg.dieSides || getInitDieSides()) + ' for ' + msg.results.length + ' monster' + (msg.results.length === 1 ? '' : 's') + '.';
+            maybeAutoSortOrder();
+            if (orderDrawerOpen) renderOrderDrawer();
+          }
+          return;
+        case 'init:silentResults':
+          if (isDm && Array.isArray(msg.results)) {
+            if (!orderRows.length) syncOrderRowsWithTokens(true);
+            msg.results.forEach(function (res) {
+              var sRow = orderRows.find(function (r) { return r.tokenId === res.tokenId; });
+              if (!sRow) return;
+              if (res.modifier !== undefined && res.modifier !== null) sRow.modifier = String(res.modifier);
+              sRow.roll = String(res.roll);
+            });
+            orderPendingIds = [];
+            orderStatusText = 'Silent d' + (msg.dieSides || getInitDieSides()) + ' rolls complete.';
+            maybeAutoSortOrder();
+            if (orderDrawerOpen) renderOrderDrawer();
+          }
+          return;
+        case 'dice:roll3d': {
+          if (diceOverlay3D && msg.spec) {
+            var r3dRoller = state.players.find(function (p) { return p.id === msg.senderPlayerId; });
+            var r3dColor = msg.spec.senderColor ||
+              (r3dRoller && r3dRoller.color) ||
+              (msg.senderRole === 'dm' ? '#f59e0b' : '#3b82f6');
+            var r3dOwnerId = msg.senderPlayerId || msg.senderName || r3dColor;
+            diceOverlay3D.spawnSeededRoll(msg.spec, r3dColor, r3dOwnerId);
+          }
+          return;
+        }
+        case 'dice:rollSound': {
+          if (!muted && S && typeof S.playDiceRoll === 'function') {
+            S.playDiceRoll(msg.diceCount);
+          }
+          return;
+        }
+        case 'chat:message':
+          if (!state.messages.some(function (m) { return m.id === msg.message.id; })) {
+            if (msg.message.messageType === 'dice' && !msg.skipDiceAnim) {
+              var willSpawn3d = diceAnimMode === '3d' && diceOverlay3D && msg.message.dicePayload;
+              if (willSpawn3d) {
+                var roller = state.players.find(function (p) { return p.id === msg.message.senderPlayerId; });
+                var rollColor = msg.message.dicePayload.senderColor ||
+                  (roller && roller.color) ||
+                  (msg.message.senderRole === 'dm' ? '#f59e0b' : '#3b82f6');
+                var rollOwnerId = msg.message.senderPlayerId || msg.message.senderName || rollColor;
+                diceOverlay3D.spawnRoll(msg.message.dicePayload, rollColor, rollOwnerId);
+              } else if (!muted) {
+                S.playDiceRoll(msg.message.dicePayload);
+              }
+            }
+            state.messages = state.messages.concat([msg.message]);
+          }
+          break;
+        case 'map:ping':
+          board.addPing(msg.ping);
+          return;
+        case 'shape:added':
+          state.shapes = state.shapes || [];
+          if (!state.shapes.some(function (s) { return s.id === msg.shape.id; })) {
+            state.shapes = state.shapes.concat([msg.shape]);
+          }
+          board.update({ shapes: state.shapes });
+          return;
+        case 'shape:cleared':
+          if (msg.scope === 'all') {
+            state.shapes = [];
+          } else {
+            state.shapes = (state.shapes || []).filter(function (s) { return s.ownerPlayerId !== msg.ownerPlayerId; });
+          }
+          board.update({ shapes: state.shapes });
+          return;
+        case 'ambience:updated':
+          state.ambience = msg.ambience;
+          if (ambienceCtrl && msg.ambience) ambienceCtrl.applyRemoteState(msg.ambience);
+          return;
+        case 'error':
+          showToast(msg.message, true);
+          return;
+      }
+      if (selectedTokenId && !getSelectedToken()) selectedTokenId = null;
+      var act = getActiveToken();
+      board.update({ room: state.room, tokens: state.tokens, items: state.items || [], fogItems: state.fogItems || [], dmFogOpacity: dmFogOpacityPct / 100, players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act ? act.id : null, selectedTokenId: selectedTokenId });
+      syncHeader();
+      syncFogToolbar();
+      syncSelectedCard();
+      if (msg.type === 'players:updated' || msg.type === 'room:state') {
+        syncChatComposer();
+        if (auth.role === 'player') {
+          var meSaved = (state.players || []).find(function (p) { return p.id === auth.playerId; });
+          if (meSaved && meSaved.color) P2P.savePlayerSession(auth, meSaved.color);
+        }
+      }
+      renderMessages();
+      if (rosterOpen) renderRoster();
+      if (dmPanelOpen) renderDmDrawer();
+      if (isDm && orderDrawerOpen && (
+        msg.type === 'room:state' ||
+        msg.type === 'players:updated' ||
+        msg.type === 'token:created' ||
+        msg.type === 'token:updated' ||
+        msg.type === 'token:deleted' ||
+        (msg.type === 'board:updated' && !msg.newRoundStarted)
+      )) {
+        var ordEl = document.getElementById('order-drawer');
+        if (!ordEl || !ordEl.contains(document.activeElement) || !document.activeElement || document.activeElement.tagName !== 'INPUT') {
+          renderOrderDrawer();
+        }
+      }
+    });
+
+    // Initial paint
+    var act0 = getActiveToken();
+    board.update({ room: state.room, tokens: state.tokens, items: state.items || [], fogItems: state.fogItems || [], dmFogOpacity: dmFogOpacityPct / 100, players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act0 ? act0.id : null, selectedTokenId: null });
+    syncHeader();
+    syncFogToolbar();
+    syncSelectedCard();
+    syncChatComposer();
+    renderDiceTray();
+    renderMessages();
+    syncSidebar();
+    syncLeftDrawerRail();
+    if (ambienceCtrl && state.ambience) ambienceCtrl.applyRemoteState(state.ambience);
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    C.applyTheme(C.getTheme());
+    if (isDmMode()) renderDmEntry(); else renderPlayerEntry();
+  });
+})(window);

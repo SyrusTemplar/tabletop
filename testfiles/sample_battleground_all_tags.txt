@@ -1,0 +1,105 @@
+# Tabletop - Full Test Battleground Configuration File
+# Both '#' and "'" comment lines are supported by the parser.
+' This file demonstrates every supported tag and documents all accepted aliases.
+
+# --- Room & Map Title ---
+# Accepted aliases: ROOM_NAME, NAME (max 60 chars)
+ROOM_NAME=Sunken Citadel Courtyard
+
+# --- Game System ---
+# Accepted values: AD&D or D&D (default D&D)
+GAME=D&D
+
+# --- Grid Dimensions ---
+# Accepted aliases for columns: GRID_COLS, COLS, COLUMNS (range 4-52; labeled A, B, C...)
+GRID_COLS=32
+# Accepted aliases for rows: GRID_ROWS, ROWS, LINES (range 4-40; labeled 1, 2, 3...)
+GRID_ROWS=28
+
+# --- Grid Scale (DPI / Cell Size in Pixels) ---
+# Accepted aliases: SQUARE_DPI, MAP_DPI, CELL_SIZE, SQUARE_PX (range 28-160)
+SQUARE_DPI=70
+
+# --- Grid Overlay Appearance ---
+# GRID_COLOR: 6-digit hex color (#RRGGBB)
+GRID_COLOR=#f8fafc
+# GRID_OPACITY: decimal from 0 to 0.85
+GRID_OPACITY=0.32
+
+# --- Solid Background Color (used when no background image is set) ---
+# Accepted aliases: BG_COLOR, BACKGROUND_COLOR, BOARD_COLOR (6-digit hex color #RRGGBB)
+BG_COLOR=#18181b
+
+# --- Battleground Background Image (optional — leave blank for solid color + grid) ---
+# Accepted aliases: BATTLEMAP_URL, MAP_URL, BG_URL (https://, http://, or relative images/...)
+BATTLEMAP_URL=https://example.com/assets/maps/sunken_citadel_courtyard.jpg
+
+# --- Tokens (PLAYERTOKEN for players, MONSTERTOKEN for monsters; legacy TOKEN also supported) ---
+# Format:
+# PLAYERTOKEN=Name | PlayerName(optional) | ImageURL | Size | ChessLocation | RingColor | Conditions | InitiativeMod | Notes
+# MONSTERTOKEN=Name | ImageURL | Size | ChessLocation | RingColor | Conditions | InitiativeMod | Notes
+# - Name: up to 48 chars (avoid '|' characters)
+# - PlayerName: optional (PLAYERTOKEN only), auto-assigns control to the matching logged-in player (case-insensitive)
+# - ImageURL: remote https:// or http:// URL, or relative images/... path
+# - Size: 1 to 4 (also accepts NxN such as 2x2)
+# - ChessLocation: chessboard coordinate (e.g. A1, F6, AD24) or 1-based "col,row" (e.g. 12,10)
+# - RingColor: 6-digit hex color (#RRGGBB)
+# - Conditions: optional comma-separated list from:
+#   Bleeding, Blinded, Charmed, Deafened, Frightened, Grappled, Invisible, Paralyzed,
+#   Petrified, Poisoned, Prone, Restrained, Stunned, Unconscious, Exhausted, Dead
+# - InitiativeMod: positive integer (1 or greater, always included before Notes)
+# - Notes: optional text, up to 200 chars
+
+PLAYERTOKEN=Sir Rowan Vance | Rowan | https://example.com/assets/tokens/sir_rowan_knight.png | 1 | D7 | #3b82f6 | Bleeding,Prone | 1 | Human Paladin, Vanguard Shield
+PLAYERTOKEN=Mira Solis | Mira | https://example.com/assets/tokens/mira_solis_mage.png | 1 | B9 | #10b981 | Invisible | 2 | High Elf Evoker, Arcane Staff (50% opacity)
+PLAYERTOKEN=Kestrel Ash |  | https://example.com/assets/tokens/kestrel_ash_rogue.png | 1 | F5 | #f59e0b | Poisoned | 3 | Halfling Scout, Twin Daggers
+PLAYERTOKEN=Brother Orin |  | https://example.com/assets/tokens/brother_orin_cleric.png | 1 | 4,11 | #06b6d4 |  | 1 | Dwarf Cleric placed via col,row coordinate
+MONSTERTOKEN=Ironbound Golem | https://example.com/assets/tokens/ironbound_golem.png | 2x2 | N10 | #8b5cf6 | Restrained,Stunned | 5 | Large 2x2 construct
+MONSTERTOKEN=Citadel Siege Ram | https://example.com/assets/tokens/siege_ram.png | 3 | T14 | #ec4899 | Dead | 8 | Huge 3x3 fallen prop (black & white)
+MONSTERTOKEN=Ancient Tide Wyrm | https://example.com/assets/tokens/ancient_tide_wyrm.png | 4 | Z4 | #ef4444 | Blinded,Frightened,Exhausted | 10 | Gargantuan 4x4 boss encounter
+
+# --- Map Items (FLOORITEM lays behind tokens; SKYITEM / SKYITEMS lays over tokens and fades hidden tokens to 50% opacity) ---
+# Format:
+# FLOORITEM=Name | ImageURL | Size(W or WxH) | ChessLocation | Rotation(0-360) | Notes
+# SKYITEM=Name | ImageURL | Size(W or WxH) | ChessLocation | Rotation(0-360) | Notes
+# - Size: 1 to 12 (square e.g. 2, or rectangular e.g. 3x2)
+# - Rotation: clockwise degrees 0 to 360 (always included, even when 0)
+
+FLOORITEM=Banquet Table | https://example.com/assets/items/wooden_table.png | 3x2 | G8 | 0 | Solid oak table behind tokens
+FLOORITEM=Woven Carpet | https://example.com/assets/items/red_carpet.png | 4x6 | J4 | 0 | Courtyard carpet runner
+SKYITEM=Ancient Oak Canopy | https://example.com/assets/items/oak_canopy.png | 4x4 | D6 | 0 | Tree canopy covering tokens below
+SKYITEMS=Gatehouse Arch | https://example.com/assets/items/arch_roof.png | 5x2 | N2 | 0 | Roof overhang (SKYITEMS alias example)
+
+# --- Optional: Uncomment lines below to test alias tags ---
+' NAME=Alias Override Example
+' COLS=30
+' ROWS=30
+' MAP_DPI=70
+' CELL_SIZE=70
+' SQUARE_PX=70
+' BACKGROUND_COLOR=#1e293b
+' BOARD_COLOR=#0f172a
+' MAP_URL=https://example.com/assets/maps/alias_example_map.jpg
+' BG_URL=https://example.com/assets/maps/alias_example_bg.jpg
+' TOKEN=Legacy Alias Token | https://example.com/assets/tokens/legacy.png | 1 | A1 | #94a3b8 |  | 1 | Backward-compatible TOKEN alias
+
+# --- Fog of War (DM-controlled dark gray overlays; 0=revealed, 1=active) ---
+# FOGEXTEND: extend all FOGITEM edges on all sides in square units (0 to 4, clamped at map borders; default 0)
+FOGEXTEND=0
+# Format:
+# FOGITEM=Name | Status(0 or 1) | Rectangles(e.g. A1:D4, E2:G5)
+FOGITEM=North Keep Wing | 1 | A1:H8, I1:L4
+FOGITEM=East Vault | 0 | U8:AA14
+
+# --- Ambience Audio Players (AMBIENCE1, AMBIENCE2, AMBIENCE3; legacy AMBIENCE also supported) ---
+# Format:
+# AMBIENCE1=SourceURL | Volume(0-100) | Loop(1=on,0=off) | AutoPlay(1=play on load,0=wait) | Title
+# - SourceURL: YouTube URL or direct https:// / http:// audio stream URL
+# - Volume: 0 to 100 (default 65)
+# - Loop: 1 = loop on (default), 0 = loop off
+# - AutoPlay: 1 = play automatically once loaded, 0 = wait for DM to press Play (default)
+# - Title: optional display title (up to 120 chars)
+AMBIENCE1=https://www.youtube.com/watch?v=exampleTrack1 | 60 | 1 | 1 | Courtyard Rain & Wind
+AMBIENCE2=https://example.com/assets/audio/citadel_hearth.mp3 | 45 | 1 | 0 | Distant Brazier Crackle
+AMBIENCE3=https://www.youtube.com/watch?v=exampleTrack3 | 35 | 0 | 0 | Boss Encounter Horn Cue
+
