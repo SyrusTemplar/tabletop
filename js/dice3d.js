@@ -1157,14 +1157,18 @@
       }
     }
 
-    function getInsets() {
-      var insets = {
+    function getDefaultInsets() {
+      return {
         left: 16,
         right: 16,
         top: viewW < 640 ? 52 : 22,
         bottom: viewW < 640 ? 68 : 78,
         blocked: false,
       };
+    }
+
+    function getInsets() {
+      var insets = getDefaultInsets();
       if (!getObstacles) return insets;
       var obs;
       try { obs = getObstacles(); } catch (e) { obs = null; }
@@ -1430,23 +1434,46 @@
       }
     }
 
+    function resolveDieInsets(d) {
+      if (!d || !d.spawnInsets) return getDefaultInsets();
+      var base = d.spawnInsets;
+      var sw = d.spawnViewW || viewW;
+      var sh = d.spawnViewH || viewH;
+      if (Math.abs(sw - viewW) < 0.5 && Math.abs(sh - viewH) < 0.5) {
+        return base;
+      }
+      var sx = sw > 0 ? viewW / sw : 1;
+      var sy = sh > 0 ? viewH / sh : 1;
+      return {
+        left: base.left * sx,
+        right: base.right * sx,
+        top: base.top * sy,
+        bottom: base.bottom * sy,
+        blocked: false,
+      };
+    }
+
     function renderFrame() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, viewW, viewH);
       if (!world || !world.dice.length) return;
 
-      var insets = getInsets();
-      if (insets.blocked) return;
-
-      var mapR = computeRenderRadius(1, insets);
       var visible = [];
       for (var i = 0; i < world.dice.length; i++) {
         var d = world.dice[i];
         if (!d.active) continue;
         var a = d.alpha === undefined ? 1 : d.alpha;
         if (a <= 0.005) continue;
-        var r = computeRenderRadius(d.batchCount || 1, insets);
-        visible.push({ die: d, pos: mapWorldToScreen(d.x, d.y, mapR, insets), r: r, alpha: a });
+        var dieInsets = resolveDieInsets(d);
+        var mapR = computeRenderRadius(1, dieInsets);
+        var r = computeRenderRadius(d.batchCount || 1, dieInsets);
+        visible.push({
+          die: d,
+          pos: mapWorldToScreen(d.x, d.y, mapR, dieInsets),
+          r: r,
+          alpha: a,
+          insets: dieInsets,
+        });
       }
       if (!visible.length) return;
 
@@ -1465,7 +1492,7 @@
       for (var j = 0; j < visible.length; j++) {
         ctx.save();
         ctx.globalAlpha = visible[j].alpha;
-        drawDie3D(visible[j].die, visible[j].pos, visible[j].r, insets, visible[j].alpha);
+        drawDie3D(visible[j].die, visible[j].pos, visible[j].r, visible[j].insets, visible[j].alpha);
         ctx.restore();
       }
     }
@@ -1570,6 +1597,22 @@
       });
       var fresh = createWorld(specCopy, colorHex);
       if (!fresh.dice.length) return;
+
+      var curInsets = getInsets();
+      var frozenInsets = curInsets.blocked
+        ? getDefaultInsets()
+        : {
+            left: curInsets.left,
+            right: curInsets.right,
+            top: curInsets.top,
+            bottom: curInsets.bottom,
+            blocked: false,
+          };
+      for (var fi = 0; fi < fresh.dice.length; fi++) {
+        fresh.dice[fi].spawnInsets = frozenInsets;
+        fresh.dice[fi].spawnViewW = viewW;
+        fresh.dice[fi].spawnViewH = viewH;
+      }
 
       if (!world) {
         world = fresh;
