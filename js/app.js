@@ -7,6 +7,7 @@
   var BOARD = global.VTT_BOARD;
   var DICE_3D = global.VTT_DICE_3D;
   var AMB = global.VTT_AMBIENCE;
+  var document = global.document;
 
   var SVG = {
     shield: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
@@ -667,6 +668,7 @@
     var muted = false;
     var dmPanelOpen = false;
     var dmPanelTab = 'tokens';
+    var soundPanelTab = 'file';
     var rosterOpen = false;
     var drawMenuOpen = false;
     var sidebarOpen = window.innerWidth > 1024;
@@ -703,6 +705,28 @@
     var ambienceScrubbing = false;
     var ambienceVolTimer = null;
     var ambienceCtrl = null;
+    var DEFAULT_SCAN_URLS = [
+      'https://syrustemplar.github.io/vtt/docs/audio_01.html',
+      'https://syrustemplar.github.io/vtt/docs/audio_02.html',
+      'https://syrustemplar.github.io/vtt/docs/audio_03.html',
+      'https://syrustemplar.github.io/vtt/docs/audio_04.html'
+    ].join('\n') + '\n\n\n\n';
+    var ambienceCatalog = [];
+    try {
+      var savedCat = localStorage.getItem('vtt_ambience_catalog');
+      if (savedCat) {
+        var parsedCat = JSON.parse(savedCat);
+        if (Array.isArray(parsedCat)) ambienceCatalog = parsedCat;
+      }
+    } catch (e) {}
+    var ambienceScanUrls = DEFAULT_SCAN_URLS;
+    try {
+      var savedUrls = localStorage.getItem('vtt_ambience_scan_urls');
+      if (savedUrls && savedUrls.trim()) ambienceScanUrls = savedUrls;
+    } catch (e) {}
+    var ambienceSearchQuery = '';
+    var ambienceCategoryFilter = 'all';
+    var isAmbienceScanning = false;
 
     var onBeforeUnload = function (e) {
       e.preventDefault();
@@ -882,8 +906,8 @@
         buildVerticalTrapezoidTab('dm-tab-init', 'Initiative', 'Toggle Initiative drawer', 176) +
         buildVerticalTrapezoidTab(
           'dm-tab-ambience',
-          'Ambience',
-          'Toggle Ambience audio drawer',
+          'Sound',
+          'Toggle Sound drawer',
           152,
           '<span class="edge-tab-amb-syms" aria-hidden="true">' +
           '  <span id="dm-tab-amb-sym-0" class="edge-tab-amb-sym">&#9834;</span>' +
@@ -1864,6 +1888,7 @@
         }
         if (ambienceDrawerOpen) {
           ambienceDrawerOpen = false;
+          closePlayerSelectMenu();
           var ambEl = document.getElementById('ambience-drawer');
           if (ambEl) ambEl.classList.add('hidden');
         }
@@ -1883,6 +1908,7 @@
         }
         if (ambienceDrawerOpen) {
           ambienceDrawerOpen = false;
+          closePlayerSelectMenu();
           var ambEl = document.getElementById('ambience-drawer');
           if (ambEl) ambEl.classList.add('hidden');
         }
@@ -1923,8 +1949,17 @@
       };
     }
 
+    function getAmbienceTabRuntime(snap, idx) {
+      if (snap && Array.isArray(snap.tabs) && snap.tabs[idx]) return snap.tabs[idx];
+      var empty = AMB && AMB.createEmptyTabDeck ? AMB.createEmptyTabDeck(idx) : {
+        slot: idx, bound: false, title: '', playing: false, volume: 65,
+      };
+      return { slot: idx, state: empty, statusText: '', errorText: '' };
+    }
+
     function getAmbienceModeSubtitle(snap) {
       var decks = (snap && Array.isArray(snap.decks)) ? snap.decks : [];
+      var tabs = (snap && Array.isArray(snap.tabs)) ? snap.tabs : [];
       var activeCount = 0;
       var playingCount = 0;
       var streamCount = 0;
@@ -1939,6 +1974,15 @@
         if (st.sourceType === 'remote') remoteCount += 1;
         if (st.sourceType === 'youtube') ytCount += 1;
       }
+      var tabBoundCount = 0;
+      for (var j = 0; j < tabs.length; j++) {
+        var tst = tabs[j] && tabs[j].state;
+        if (!tst || !tst.bound) continue;
+        activeCount += 1;
+        tabBoundCount += 1;
+        streamCount += 1;
+        if (tst.playing) playingCount += 1;
+      }
       if (!isDm) {
         if (!activeCount) return 'Status: No track loaded';
         return 'Status: ' + (playingCount ? ('Playing (' + playingCount + ')') : 'Paused');
@@ -1948,6 +1992,7 @@
       if (activeModes > 1) return 'Mode: Mixed (' + activeCount + ')';
       if (ytCount) return 'Mode: YouTube Sync';
       if (remoteCount) return 'Mode: Remote Sync';
+      if (tabBoundCount && streamCount === tabBoundCount) return 'Mode: Tab Stream (' + tabBoundCount + ')';
       return 'Mode: WebRTC Mix';
     }
 
@@ -1977,8 +2022,11 @@
       if (isDm || !AMB) return;
       var snap = optSnap || (ambienceCtrl ? ambienceCtrl.getSnapshot() : null);
       var decks = (snap && Array.isArray(snap.decks)) ? snap.decks : [];
+      var tabs = (snap && Array.isArray(snap.tabs)) ? snap.tabs : [];
       var hasPlayingAmbience = decks.some(function (d) {
         return d && d.state && d.state.sourceType !== 'none' && Boolean(d.state.playing);
+      }) || tabs.some(function (t) {
+        return t && t.state && Boolean(t.state.bound) && Boolean(t.state.playing);
       });
       var lVol = snap ? AMB.clampVolume(snap.localVolume) : 100;
       var lMuted = Boolean(snap && snap.localMuted);
@@ -2034,6 +2082,7 @@
       var el = document.getElementById('ambience-drawer');
       if (el) el.classList.toggle('hidden', !ambienceDrawerOpen);
       if (ambienceDrawerOpen) renderAmbienceDrawer();
+      else closePlayerSelectMenu();
       syncLeftDrawerRail();
       if (diceOverlay3D && typeof diceOverlay3D.refreshLayout === 'function') {
         diceOverlay3D.refreshLayout();
@@ -2046,12 +2095,18 @@
       var decks = snap && Array.isArray(snap.decks)
         ? snap.decks
         : (state && state.ambience && Array.isArray(state.ambience.decks) ? state.ambience.decks : []);
+      var tabs = snap && Array.isArray(snap.tabs)
+        ? snap.tabs
+        : (state && state.ambience && Array.isArray(state.ambience.tabs) ? state.ambience.tabs : []);
       for (var t = 0; t < 3; t++) {
         var entry = decks[t];
         var dObj = entry && entry.state ? entry.state : entry;
+        var tEntry = tabs[t];
+        var tObj = tEntry && tEntry.state ? tEntry.state : tEntry;
+        var isLit = Boolean((dObj && dObj.sourceType !== 'none' && dObj.playing) || (tObj && tObj.bound && tObj.playing));
         var sym = document.getElementById('dm-tab-amb-sym-' + t);
         if (sym) {
-          sym.classList.toggle('is-playing', Boolean(dObj && dObj.sourceType !== 'none' && dObj.playing));
+          sym.classList.toggle('is-playing', isLit);
         }
       }
     }
@@ -2069,12 +2124,8 @@
       if (subEl) subEl.textContent = getAmbienceModeSubtitle(snap);
 
       var decks = Array.isArray(snap.decks) ? snap.decks : [];
-      var idx = Math.max(0, Math.min(2, ambienceActiveDeck));
-      var deckRt = getAmbienceDeckRuntime(snap, idx);
-      var st = deckRt.state;
 
       if (isDm) {
-        // Common header bitrate slider
         var brEl = document.getElementById('amb-bitrate');
         var brVal = document.getElementById('amb-bitrate-val');
         if (brEl && document.activeElement !== brEl) {
@@ -2085,108 +2136,135 @@
           if (brVal) brVal.textContent = kbps + ' kbps';
         }
 
-        // Playing indicator dots on sub-drawer tabs
-        for (var t = 0; t < 3; t++) {
-          var dObj = decks[t] && decks[t].state;
-          var dot = document.getElementById('amb-tab-dot-' + t);
-          if (dot) dot.classList.toggle('is-playing', Boolean(dObj && dObj.playing));
-        }
-
-        var hasTrack = st.sourceType !== 'none';
-        var titleEl = document.getElementById('amb-track-title');
-        if (titleEl) titleEl.textContent = hasTrack ? (st.title || 'Ambient Audio') : 'No active track';
-
-        var badgeEl = document.getElementById('amb-mode-badge');
-        if (badgeEl) badgeEl.textContent = getAmbienceModeBadge(st);
-
-        // Fixed-height buffering/status slot — never alters player card shape
-        var slotEl = document.getElementById('amb-status-slot');
-        if (slotEl) {
-          slotEl.textContent = getAmbienceStatusSlotText(deckRt, snap.activePeerCount);
-          slotEl.classList.toggle('is-buffering', Boolean(deckRt.isBuffering));
-        }
-
-        var alertEl = document.getElementById('amb-alert-box');
-        if (alertEl) {
-          if (deckRt.errorText) {
-            alertEl.className = 'ambience-alert is-error';
-            alertEl.innerHTML = '<span>' + C.escapeHtml(deckRt.errorText) + '</span>';
-          } else if (deckRt.autoplayBlocked) {
-            alertEl.className = 'ambience-alert';
-            alertEl.innerHTML = '<span>Browser paused audio autoplay.</span><button id="amb-unlock-btn" type="button" class="btn primary sm">Enable Audio</button>';
-            var uBtn = document.getElementById('amb-unlock-btn');
-            if (uBtn && ambienceCtrl) {
-              uBtn.addEventListener('click', function () { ambienceCtrl.unlockAudio(); });
-            }
-          } else {
-            alertEl.className = 'ambience-alert hidden';
-            alertEl.innerHTML = '';
-          }
-        }
-
-        var dur = Math.max(0, Number(st.durationSec) || 0);
-        var cur = ambienceCtrl ? ambienceCtrl.getCurrentPosition(idx) : (Number(st.positionSec) || 0);
-        if (dur > 0 && cur > dur) cur = dur;
-        var pct = dur > 0 ? Math.max(0, Math.min(100, (cur / dur) * 100)) : 0;
-
-        if (!ambienceScrubbing) {
-          var scrubEl = document.getElementById('amb-scrubber');
-          if (scrubEl) {
-            scrubEl.disabled = !hasTrack || dur <= 0;
-            scrubEl.max = dur > 0 ? String(Math.round(dur * 10) / 10) : '100';
-            scrubEl.value = dur > 0 ? String(Math.round(cur * 10) / 10) : '0';
-            scrubEl.style.setProperty('--pct', pct.toFixed(2) + '%');
-          }
-          var curEl = document.getElementById('amb-time-cur');
-          if (curEl) curEl.textContent = AMB.formatTime(cur);
-          var durEl = document.getElementById('amb-time-dur');
-          if (durEl) durEl.textContent = dur > 0 ? AMB.formatTime(dur) : '--:--';
-        }
-
-        var playBtn = document.getElementById('amb-play-btn');
-        if (playBtn) {
-          playBtn.disabled = !hasTrack;
-          playBtn.className = 'btn ' + (st.playing ? 'surface' : 'primary') + ' sm';
-          playBtn.innerHTML = (st.playing ? AMB_SVG.pause : AMB_SVG.play) + '<span>' + (st.playing ? 'Pause' : 'Play') + '</span>';
-        }
-        // Loop button is NEVER highlighted — always neutral surface style
-        var loopBtn = document.getElementById('amb-loop-btn');
-        if (loopBtn) {
-          loopBtn.className = 'btn sm surface';
-          loopBtn.setAttribute('aria-pressed', st.loop ? 'true' : 'false');
-          loopBtn.innerHTML = AMB_SVG.loop + '<span>Loop ' + (st.loop ? 'On' : 'Off') + '</span>';
-        }
-        var stopBtn = document.getElementById('amb-stop-btn');
-        if (stopBtn) stopBtn.disabled = !hasTrack;
-
-        var dvEl = document.getElementById('amb-deck-vol');
-        var dvVal = document.getElementById('amb-deck-vol-val');
-        if (dvEl && document.activeElement !== dvEl) {
+        for (var tIdx = 0; tIdx < 3; tIdx++) {
+          var deckRt = getAmbienceDeckRuntime(snap, tIdx);
+          var st = deckRt.state;
+          var hasTrack = st.sourceType !== 'none';
+          var dur = Math.max(0, Number(st.durationSec) || 0);
+          var cur = ambienceCtrl ? ambienceCtrl.getCurrentPosition(tIdx) : (Number(st.positionSec) || 0);
+          if (dur > 0 && cur > dur) cur = dur;
+          var scrubPct = dur > 0 ? Math.max(0, Math.min(100, (cur / dur) * 100)) : 0;
           var vPct = AMB.clampVolume(st.volume);
-          dvEl.value = String(vPct);
-          dvEl.style.setProperty('--pct', vPct + '%');
-          if (dvVal) dvVal.textContent = vPct + '%';
+
+          var pill = document.getElementById('amb-tab-dot-' + tIdx);
+          if (pill) {
+            pill.textContent = Boolean(st.playing) ? 'Playing' : 'Paused';
+            pill.style.background = Boolean(st.playing) ? 'var(--color-accent)' : 'var(--color-surface)';
+            pill.style.color = Boolean(st.playing) ? 'var(--color-accent-contrast)' : 'var(--color-font-muted)';
+          }
+
+          var titleEl = document.getElementById('amb-track-title-' + tIdx);
+          if (titleEl) titleEl.textContent = hasTrack ? (st.title || 'Ambient Audio') : 'No active track';
+
+          var badgeEl = document.getElementById('amb-mode-badge-' + tIdx);
+          if (badgeEl) badgeEl.textContent = getAmbienceModeBadge(st);
+
+          var slotEl = document.getElementById('amb-status-slot-' + tIdx);
+          if (slotEl) {
+            slotEl.textContent = getAmbienceStatusSlotText(deckRt, snap.activePeerCount);
+            slotEl.classList.toggle('is-buffering', Boolean(deckRt.isBuffering));
+          }
+
+          if (!ambienceScrubbing) {
+            var scrubEl = document.getElementById('amb-scrubber-' + tIdx);
+            if (scrubEl && document.activeElement !== scrubEl) {
+              scrubEl.disabled = !hasTrack || dur <= 0;
+              scrubEl.max = dur > 0 ? String(Math.round(dur * 10) / 10) : '100';
+              scrubEl.value = dur > 0 ? String(Math.round(cur * 10) / 10) : '0';
+              scrubEl.style.setProperty('--pct', scrubPct.toFixed(2) + '%');
+            }
+            var curEl = document.getElementById('amb-time-cur-' + tIdx);
+            if (curEl) curEl.textContent = AMB.formatTime(cur);
+            var durEl = document.getElementById('amb-time-dur-' + tIdx);
+            if (durEl) durEl.textContent = dur > 0 ? AMB.formatTime(dur) : '--:--';
+          }
+
+          var playBtn = document.getElementById('amb-play-btn-' + tIdx);
+          if (playBtn) {
+            playBtn.disabled = !hasTrack;
+            playBtn.className = 'btn ' + (st.playing ? 'surface' : 'primary') + ' sm js-amb-play';
+            playBtn.innerHTML = (st.playing ? AMB_SVG.pause : AMB_SVG.play) + '<span>' + (st.playing ? 'Pause' : 'Play') + '</span>';
+          }
+
+          var loopBtn = document.getElementById('amb-loop-btn-' + tIdx);
+          if (loopBtn) {
+            loopBtn.className = 'btn sm surface js-amb-loop';
+            loopBtn.setAttribute('aria-pressed', st.loop ? 'true' : 'false');
+            loopBtn.innerHTML = AMB_SVG.loop + '<span>Loop ' + (st.loop ? 'On' : 'Off') + '</span>';
+          }
+
+          var stopBtn = document.getElementById('amb-stop-btn-' + tIdx);
+          if (stopBtn) stopBtn.disabled = !hasTrack;
+
+          var dvEl = document.getElementById('amb-deck-vol-' + tIdx);
+          var dvVal = document.getElementById('amb-deck-vol-val-' + tIdx);
+          if (dvEl && document.activeElement !== dvEl) {
+            dvEl.value = String(vPct);
+            dvEl.style.setProperty('--pct', vPct + '%');
+            if (dvVal) dvVal.textContent = vPct + '%';
+          }
         }
 
-        var brNoteEl = document.getElementById('amb-bitrate-note');
-        if (brNoteEl) {
-          if (st.sourceType === 'youtube') {
-            brNoteEl.textContent = 'YouTube manages bitrate adaptively. The header bitrate slider caps streamed audio files.';
-          } else if (st.sourceType === 'remote') {
-            brNoteEl.textContent = 'Players load this remote audio file directly in sync with your playback and fades.';
-          } else {
-            brNoteEl.textContent = 'All 3 players mix into one DM audio stream capped by the header bitrate slider (default 32 kbps).';
+        for (var tabIdx = 0; tabIdx < 3; tabIdx++) {
+          var tabRt = getAmbienceTabRuntime(snap, tabIdx);
+          var tst = tabRt.state;
+          var isBound = Boolean(tst.bound);
+          var isStreaming = isBound && Boolean(tst.playing);
+          var tvPct = AMB.clampVolume(tst.volume);
+
+          var tBadge = document.getElementById('amb-tab-badge-' + tabIdx);
+          if (tBadge) {
+            tBadge.textContent = isStreaming ? 'Streaming' : (isBound ? 'Paused' : 'Unbound');
+            tBadge.style.background = isStreaming ? 'var(--color-accent)' : 'var(--color-surface)';
+            tBadge.style.color = isStreaming ? 'var(--color-accent-contrast)' : 'var(--color-font-muted)';
+          }
+          var tTitle = document.getElementById('amb-tab-title-' + tabIdx);
+          if (tTitle) tTitle.textContent = isBound ? (tst.title || ('Browser Tab ' + (tabIdx + 1))) : 'No tab selected';
+          var tStatus = document.getElementById('amb-tab-status-' + tabIdx);
+          if (tStatus) {
+            tStatus.textContent = isBound
+              ? (isStreaming ? (snap.activePeerCount > 0 ? ('Sending to ' + snap.activePeerCount + ' player' + (snap.activePeerCount === 1 ? '' : 's')) : 'Ready to stream') : 'Paused')
+              : (tabRt.statusText || 'No browser tab bound');
+          }
+          var tErr = document.getElementById('amb-tab-error-' + tabIdx);
+          if (tErr) {
+            tErr.textContent = tabRt.errorText || '';
+            tErr.className = tabRt.errorText ? 'amb-tab-error' : 'amb-tab-error hidden';
+          }
+          var tBindBtn = document.getElementById('amb-tab-bind-btn-' + tabIdx);
+          if (tBindBtn) {
+            tBindBtn.className = 'btn ' + (isBound ? 'surface' : 'primary') + ' sm js-tab-bind';
+            tBindBtn.textContent = isBound ? 'Change Tab' : 'Select Tab';
+          }
+          var tPlayBtn = document.getElementById('amb-tab-play-btn-' + tabIdx);
+          if (tPlayBtn) {
+            tPlayBtn.disabled = !isBound;
+            tPlayBtn.className = 'btn ' + (isStreaming ? 'surface' : 'primary') + ' sm js-tab-play';
+            tPlayBtn.innerHTML = (isStreaming ? AMB_SVG.pause : AMB_SVG.play) + '<span>' + (isStreaming ? 'Pause' : 'Play') + '</span>';
+          }
+          var tClearBtn = document.getElementById('amb-tab-clear-btn-' + tabIdx);
+          if (tClearBtn) tClearBtn.disabled = !isBound;
+          var tvEl = document.getElementById('amb-tab-vol-' + tabIdx);
+          var tvVal = document.getElementById('amb-tab-vol-val-' + tabIdx);
+          if (tvEl && document.activeElement !== tvEl) {
+            tvEl.value = String(tvPct);
+            tvEl.style.setProperty('--pct', tvPct + '%');
+            if (tvVal) tvVal.textContent = tvPct + '%';
           }
         }
       } else {
         var anyBuf = decks.some(function (d) { return d && d.isBuffering; });
         var pSlotEl = document.getElementById('amb-player-status-slot');
         if (pSlotEl) {
+          var tabsArr = Array.isArray(snap.tabs) ? snap.tabs : [];
           var activeNames = decks.filter(function (d) { return d && d.state && d.state.sourceType !== 'none'; });
-          var playingNames = activeNames.filter(function (d) { return d.state.playing; });
+          var boundTabArr = tabsArr.filter(function (t) { return t && t.state && t.state.bound; });
+          var totalActive = activeNames.length + boundTabArr.length;
+          var totalPlaying = activeNames.filter(function (d) { return d.state.playing; }).length +
+            boundTabArr.filter(function (t) { return t.state.playing; }).length;
           pSlotEl.textContent = anyBuf
             ? 'Buffering...'
-            : (playingNames.length ? ('Playing ' + playingNames.length + ' track' + (playingNames.length === 1 ? '' : 's')) : (activeNames.length ? 'Paused' : 'Waiting for DM'));
+            : (totalPlaying ? ('Playing ' + totalPlaying + ' stream' + (totalPlaying === 1 ? '' : 's')) : (totalActive ? 'Paused' : 'Waiting for DM'));
           pSlotEl.classList.toggle('is-buffering', anyBuf);
         }
 
@@ -2207,17 +2285,29 @@
 
         var listEl = document.getElementById('amb-player-track-list');
         if (listEl) {
+          var tabs = Array.isArray(snap.tabs) ? snap.tabs : [];
           var loaded = decks.filter(function (d) { return d && d.state && d.state.sourceType !== 'none'; });
-          if (!loaded.length) {
+          var boundTabs = tabs.filter(function (t) { return t && t.state && t.state.bound; });
+          if (!loaded.length && !boundTabs.length) {
             listEl.innerHTML = '<div class="muted-note">No tracks loaded by the DM yet.</div>';
           } else {
-            listEl.innerHTML = loaded.map(function (d) {
+            var rows = loaded.map(function (d) {
               var dst = d.state;
               return '<div class="ambience-player-item">' +
                 '<span class="ambience-player-item-title">' + C.escapeHtml(dst.title || ('Player ' + (d.slot + 1))) + '</span>' +
                 '<span class="ambience-badge">' + C.escapeHtml(dst.playing ? (d.isBuffering ? 'Buffering' : 'Playing') : 'Paused') + '</span>' +
                 '</div>';
-            }).join('');
+            });
+            boundTabs.forEach(function (t) {
+              var tst = t.state;
+              rows.push(
+                '<div class="ambience-player-item">' +
+                '<span class="ambience-player-item-title">' + C.escapeHtml('Tab ' + (t.slot + 1) + (tst.title ? ' · ' + tst.title : '')) + '</span>' +
+                '<span class="ambience-badge">' + C.escapeHtml(tst.playing ? 'Streaming' : 'Paused') + '</span>' +
+                '</div>'
+              );
+            });
+            listEl.innerHTML = rows.join('');
           }
         }
 
@@ -2239,49 +2329,594 @@
       }
     }
 
+    var activePlayerMenuEl = null;
+    var activePlayerMenuCleanup = null;
+
+    function closePlayerSelectMenu() {
+      if (activePlayerMenuCleanup) {
+        activePlayerMenuCleanup();
+        activePlayerMenuCleanup = null;
+      }
+      if (activePlayerMenuEl && activePlayerMenuEl.parentNode) {
+        activePlayerMenuEl.parentNode.removeChild(activePlayerMenuEl);
+      }
+      activePlayerMenuEl = null;
+    }
+
+    function openPlayerSelectMenu(targetEl, track) {
+      closePlayerSelectMenu();
+      if (!targetEl || !track) return;
+      var snap = ambienceCtrl ? ambienceCtrl.getSnapshot() : null;
+      var menu = document.createElement('div');
+      menu.className = 'sound-player-menu';
+      menu.setAttribute('role', 'menu');
+      menu.setAttribute('aria-label', 'Choose player for ' + (track.title || 'track'));
+
+      var head = document.createElement('div');
+      head.className = 'sound-player-menu-head';
+      head.textContent = track.title || 'Track';
+      head.title = track.title || 'Track';
+      menu.appendChild(head);
+
+      [0, 1, 2].forEach(function (deckIdx) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('role', 'menuitem');
+        var dRt = snap ? getAmbienceDeckRuntime(snap, deckIdx) : null;
+        var st = dRt && dRt.state ? dRt.state : null;
+        var isPlaying = Boolean(st && st.playing && st.sourceType !== 'none');
+        var hasTrack = Boolean(st && st.sourceType !== 'none');
+        var statusLabel = isPlaying ? 'Playing' : (hasTrack ? 'Paused' : 'Empty');
+        btn.innerHTML =
+          '<span>Play on Player ' + (deckIdx + 1) + '</span>' +
+          '<span class="sound-player-menu-state' + (isPlaying ? ' is-playing' : '') + '">' + statusLabel + '</span>';
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          ambienceDraftUrls[deckIdx] = track.url;
+          var urlInputEl = document.getElementById('amb-url-input-' + deckIdx);
+          if (urlInputEl) urlInputEl.value = track.url;
+          if (ambienceCtrl) {
+            ambienceCtrl.loadUrl(deckIdx, track.url, true);
+            if (typeof ambienceCtrl.setLoop === 'function') {
+              ambienceCtrl.setLoop(deckIdx, true);
+            }
+          }
+          showToast('Playing "' + (track.title || 'Track') + '" on Player ' + (deckIdx + 1) + ' (Loop On)');
+          closePlayerSelectMenu();
+        });
+        menu.appendChild(btn);
+      });
+
+      document.body.appendChild(menu);
+      activePlayerMenuEl = menu;
+
+      var rect = targetEl.getBoundingClientRect();
+      var menuRect = menu.getBoundingClientRect();
+      var pad = 8;
+      var left = rect.left;
+      var top = rect.bottom + 4;
+      if (left + menuRect.width > window.innerWidth - pad) {
+        left = Math.max(pad, window.innerWidth - menuRect.width - pad);
+      }
+      if (top + menuRect.height > window.innerHeight - pad) {
+        top = Math.max(pad, rect.top - menuRect.height - 4);
+      }
+      menu.style.left = Math.round(Math.max(pad, left)) + 'px';
+      menu.style.top = Math.round(Math.max(pad, top)) + 'px';
+
+      var onDocClick = function (ev) {
+        if (!menu.contains(ev.target) && !targetEl.contains(ev.target)) {
+          closePlayerSelectMenu();
+        }
+      };
+      var onKeyDown = function (ev) {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          closePlayerSelectMenu();
+        }
+      };
+      var onScroll = function () {
+        closePlayerSelectMenu();
+      };
+      var drawerBody = document.querySelector('#ambience-drawer .ambience-drawer-body');
+      setTimeout(function () {
+        document.addEventListener('mousedown', onDocClick);
+        window.addEventListener('keydown', onKeyDown);
+        window.addEventListener('resize', onScroll);
+        if (drawerBody) drawerBody.addEventListener('scroll', onScroll, { passive: true });
+      }, 0);
+      activePlayerMenuCleanup = function () {
+        document.removeEventListener('mousedown', onDocClick);
+        window.removeEventListener('keydown', onKeyDown);
+        window.removeEventListener('resize', onScroll);
+        if (drawerBody) drawerBody.removeEventListener('scroll', onScroll);
+      };
+    }
+
+    function extractScanYouTubeId(rawUrl) {
+      if (!rawUrl) return '';
+      try {
+        var u = new URL(rawUrl);
+        var host = u.hostname.replace(/^www\./, '').toLowerCase();
+        if (host === 'youtu.be') {
+          var shortId = u.pathname.replace(/^\/+/, '').split('/')[0];
+          return /^[A-Za-z0-9_-]{6,15}$/.test(shortId) ? shortId : '';
+        }
+        if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com' || host === 'music.youtube.com') {
+          var v = u.searchParams.get('v');
+          if (v && /^[A-Za-z0-9_-]{6,15}$/.test(v)) return v;
+          var m = u.pathname.match(/^\/(?:embed|shorts|live|v)\/([A-Za-z0-9_-]{6,15})/);
+          if (m && m[1]) return m[1];
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    function isDirectAudioUrl(rawUrl, anchorEl) {
+      if (!rawUrl) return false;
+      try {
+        var u = new URL(rawUrl);
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+        var host = u.hostname.toLowerCase();
+        var pathLower = u.pathname.toLowerCase();
+        if (/\.(mp3|ogg|wav|m4a|webm|flac|aac|opus)$/.test(pathLower)) return true;
+        if (host === 'audio.jukehost.co.uk' || host.endsWith('.jukehost.co.uk')) return true;
+        if (anchorEl && anchorEl.classList && anchorEl.classList.contains('track') && !/\.html?$/.test(pathLower)) {
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    function cleanScanLabel(text, fallback) {
+      var cleaned = String(text || '')
+        .replace(/[\u266A\u266B\u266C\u2669\u{1F3B5}\u{1F3B6}\u{1F50A}]/gu, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return cleaned || fallback || 'Untitled';
+    }
+
+    function deriveGroupNameFromPage(doc, pageUrl) {
+      var titleEl = doc.querySelector('title');
+      var t = titleEl ? cleanScanLabel(titleEl.textContent, '') : '';
+      if (t) return t;
+      var headingEl = doc.querySelector('h1, h2');
+      var h = headingEl ? cleanScanLabel(headingEl.textContent, '') : '';
+      if (h) return h;
+      try {
+        var u = new URL(pageUrl);
+        var seg = u.pathname.split('/').filter(Boolean).pop() || u.hostname;
+        return seg.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || u.hostname;
+      } catch (e) {
+        return 'Website';
+      }
+    }
+
+    function deriveCategoryForElement(el, groupName) {
+      var ul = el.closest ? el.closest('ul') : null;
+      if (ul) {
+        var firstLi = ul.querySelector('li');
+        if (firstLi) {
+          var labelEl = firstLi.querySelector('span, strong, b');
+          if (labelEl && !firstLi.querySelector('a')) {
+            var catText = cleanScanLabel(labelEl.textContent, '').replace(/[:\-–—]+$/, '').trim();
+            if (catText) return catText;
+          } else if (!firstLi.querySelector('a')) {
+            var rawLi = cleanScanLabel(firstLi.textContent, '');
+            if (rawLi && /:\s*$/.test(rawLi)) {
+              return rawLi.replace(/[:\s]+$/, '').trim() || groupName;
+            }
+          }
+        }
+        var prev = ul.previousElementSibling;
+        while (prev) {
+          if (/^H[1-6]$/.test(prev.tagName)) {
+            var hText = cleanScanLabel(prev.textContent, '');
+            if (hText) return hText;
+            break;
+          }
+          prev = prev.previousElementSibling;
+        }
+      }
+      var section = el.closest ? el.closest('section, article, div') : null;
+      if (section) {
+        var secHead = section.querySelector(':scope > h2, :scope > h3, :scope > h4');
+        if (secHead) {
+          var shText = cleanScanLabel(secHead.textContent, '');
+          if (shText) return shText;
+        }
+      }
+      return groupName;
+    }
+
+    function deriveTitleFromUrl(rawUrl, sourceType, ytId) {
+      if (sourceType === 'youtube' && ytId) return 'YouTube (' + ytId + ')';
+      try {
+        var u = new URL(rawUrl);
+        var last = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() || '');
+        last = last.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+        return last || u.hostname;
+      } catch (e) {
+        return 'Audio Track';
+      }
+    }
+
+    async function scanWebsitesForAudio(urlList, onProgress) {
+      var tracks = [];
+      var seenUrls = Object.create(null);
+      var summary = [];
+      var errors = [];
+      var total = urlList.length;
+
+      for (var i = 0; i < total; i++) {
+        var pageUrl = urlList[i];
+        if (typeof onProgress === 'function') {
+          onProgress('Scanning ' + (i + 1) + ' of ' + total + ': ' + pageUrl);
+        }
+        var pageCount = 0;
+        var groupName = '';
+        try {
+          var resp = await fetch(pageUrl, { mode: 'cors' });
+          if (!resp.ok) {
+            throw new Error('HTTP ' + resp.status);
+          }
+          var htmlText = await resp.text();
+          var parser = new DOMParser();
+          var doc = parser.parseFromString(htmlText, 'text/html');
+          groupName = deriveGroupNameFromPage(doc, pageUrl);
+
+          var registerTrack = function (rawHref, labelText, el, fallbackType) {
+            if (!rawHref) return;
+            var absUrl = '';
+            try {
+              absUrl = new URL(rawHref.trim(), pageUrl).toString();
+            } catch (e) {
+              return;
+            }
+            var ytId = extractScanYouTubeId(absUrl);
+            var sourceType = '';
+            var canonicalUrl = absUrl;
+            if (ytId) {
+              sourceType = 'youtube';
+              canonicalUrl = 'https://www.youtube.com/watch?v=' + ytId;
+            } else if (fallbackType === 'audio' || isDirectAudioUrl(absUrl, el)) {
+              sourceType = 'audio';
+            } else {
+              return;
+            }
+            var dedupeKey = canonicalUrl.toLowerCase();
+            if (seenUrls[dedupeKey]) return;
+            seenUrls[dedupeKey] = true;
+            var title = cleanScanLabel(labelText, deriveTitleFromUrl(canonicalUrl, sourceType, ytId));
+            var category = deriveCategoryForElement(el, groupName);
+            tracks.push({
+              id: 'trk_' + tracks.length + '_' + Date.now().toString(36),
+              title: title,
+              url: canonicalUrl,
+              sourceType: sourceType,
+              category: category,
+              groupName: groupName,
+              pageUrl: pageUrl,
+            });
+            pageCount++;
+          };
+
+          doc.querySelectorAll('a[href]').forEach(function (a) {
+            var href = a.getAttribute('href') || '';
+            registerTrack(href, a.textContent || a.getAttribute('title') || '', a, '');
+          });
+
+          doc.querySelectorAll('audio').forEach(function (aud) {
+            var directSrc = aud.getAttribute('src') || '';
+            var label = aud.getAttribute('title') || aud.getAttribute('aria-label') || '';
+            if (directSrc) registerTrack(directSrc, label, aud, 'audio');
+            aud.querySelectorAll('source[src]').forEach(function (srcEl) {
+              registerTrack(srcEl.getAttribute('src') || '', srcEl.getAttribute('title') || label, aud, 'audio');
+            });
+          });
+
+          doc.querySelectorAll('iframe[src]').forEach(function (ifr) {
+            var src = ifr.getAttribute('src') || '';
+            if (extractScanYouTubeId(src)) {
+              registerTrack(src, ifr.getAttribute('title') || '', ifr, 'youtube');
+            }
+          });
+
+          summary.push({ url: pageUrl, groupName: groupName, count: pageCount, error: '' });
+        } catch (err) {
+          var errMsg = (err && err.message) ? err.message : 'Failed to fetch';
+          errors.push({ url: pageUrl, message: errMsg });
+          summary.push({ url: pageUrl, groupName: groupName || pageUrl, count: 0, error: errMsg });
+        }
+      }
+
+      return { tracks: tracks, summary: summary, errors: errors };
+    }
+
+    function openAmbienceScanModal() {
+      closePlayerSelectMenu();
+      var modalRoot = document.getElementById('amb-scan-modal-root');
+      if (!modalRoot) {
+        modalRoot = document.createElement('div');
+        modalRoot.id = 'amb-scan-modal-root';
+        root.appendChild(modalRoot);
+      }
+
+      function closeModal() {
+        if (isAmbienceScanning) return;
+        window.removeEventListener('keydown', onModalKey);
+        modalRoot.innerHTML = '';
+      }
+      function onModalKey(ev) {
+        if (ev.key === 'Escape' && !isAmbienceScanning) {
+          ev.preventDefault();
+          closeModal();
+        }
+      }
+      window.addEventListener('keydown', onModalKey);
+
+      modalRoot.innerHTML =
+        '<div id="amb-scan-bg" class="init-modal-backdrop">' +
+        '  <div class="init-modal amb-scan-modal" role="dialog" aria-modal="true" aria-label="Populate Ambience List">' +
+        '    <div class="init-modal-head">' +
+        '      <div>' +
+        '        <div style="font-size:14px;font-weight:700;color:var(--color-accent)">Populate List</div>' +
+        '        <div class="muted-note" style="font-size:11px">Enter one website URL per line to scan for audio and YouTube links.</div>' +
+        '      </div>' +
+        '      <button id="amb-scan-close" type="button" class="btn ghost icon sm" title="Close" aria-label="Close">' + SVG.x + '</button>' +
+        '    </div>' +
+        '    <form id="amb-scan-form" class="init-modal-body">' +
+        '      <textarea id="amb-scan-urls-input" class="amb-scan-textarea" rows="10" spellcheck="false" placeholder="https://example.com/audio-page.html"></textarea>' +
+        '      <div id="amb-scan-status" class="amb-scan-status"></div>' +
+        '      <div class="row-between" style="gap:8px;padding-top:4px;flex-wrap:wrap">' +
+        '        <button id="amb-scan-reset" type="button" class="btn sm surface">Reset Defaults</button>' +
+        '        <div class="row" style="gap:6px">' +
+        '          <button id="amb-scan-cancel" type="button" class="btn sm surface">Cancel</button>' +
+        '          <button id="amb-scan-submit" type="submit" class="btn sm primary">Scan</button>' +
+        '        </div>' +
+        '      </div>' +
+        '    </form>' +
+        '  </div>' +
+        '</div>';
+
+      var textarea = document.getElementById('amb-scan-urls-input');
+      var statusEl = document.getElementById('amb-scan-status');
+      var closeBtn = document.getElementById('amb-scan-close');
+      var cancelBtn = document.getElementById('amb-scan-cancel');
+      var resetBtn = document.getElementById('amb-scan-reset');
+      var submitBtn = document.getElementById('amb-scan-submit');
+      var formEl = document.getElementById('amb-scan-form');
+      var bgEl = document.getElementById('amb-scan-bg');
+
+      if (textarea) {
+        textarea.value = ambienceScanUrls || DEFAULT_SCAN_URLS;
+        textarea.focus();
+      }
+
+      if (bgEl) {
+        bgEl.addEventListener('click', function (ev) {
+          if (ev.target === bgEl) closeModal();
+        });
+      }
+      if (closeBtn) closeBtn.addEventListener('click', closeModal);
+      if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+      if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+          if (isAmbienceScanning) return;
+          if (textarea) textarea.value = DEFAULT_SCAN_URLS;
+          ambienceScanUrls = DEFAULT_SCAN_URLS;
+          try { localStorage.setItem('vtt_ambience_scan_urls', DEFAULT_SCAN_URLS); } catch (e) {}
+          if (statusEl) {
+            statusEl.className = 'amb-scan-status';
+            statusEl.textContent = 'Default website URLs restored.';
+          }
+        });
+      }
+
+      if (formEl) {
+        formEl.addEventListener('submit', async function (ev) {
+          ev.preventDefault();
+          if (isAmbienceScanning) return;
+          var rawText = textarea ? textarea.value : '';
+          ambienceScanUrls = rawText;
+          try { localStorage.setItem('vtt_ambience_scan_urls', rawText); } catch (e) {}
+
+          var urlLines = rawText
+            .split(/\r?\n/)
+            .map(function (line) { return line.trim(); })
+            .filter(function (line) { return line.length > 0; });
+          var validUrls = [];
+          var seen = Object.create(null);
+          urlLines.forEach(function (line) {
+            if (/^https?:\/\//i.test(line) && !seen[line]) {
+              seen[line] = true;
+              validUrls.push(line);
+            }
+          });
+
+          if (!validUrls.length) {
+            if (statusEl) {
+              statusEl.className = 'amb-scan-status is-error';
+              statusEl.textContent = 'Please enter at least one valid http:// or https:// URL.';
+            }
+            return;
+          }
+
+          isAmbienceScanning = true;
+          if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Scanning...'; }
+          if (cancelBtn) cancelBtn.disabled = true;
+          if (resetBtn) resetBtn.disabled = true;
+          if (closeBtn) closeBtn.disabled = true;
+          if (textarea) textarea.disabled = true;
+          if (statusEl) statusEl.className = 'amb-scan-status';
+
+          try {
+            var res = await scanWebsitesForAudio(validUrls, function (msg) {
+              if (statusEl) statusEl.textContent = msg;
+            });
+            ambienceCatalog = res.tracks;
+            ambienceCategoryFilter = 'all';
+            try { localStorage.setItem('vtt_ambience_catalog', JSON.stringify(ambienceCatalog)); } catch (e) {}
+
+            isAmbienceScanning = false;
+            window.removeEventListener('keydown', onModalKey);
+            modalRoot.innerHTML = '';
+            renderAmbienceDrawer();
+
+            var emptyPages = res.summary.filter(function (s) { return !s.error && s.count === 0; }).length;
+            var msg = 'Found ' + res.tracks.length + ' track' + (res.tracks.length === 1 ? '' : 's') +
+              ' across ' + validUrls.length + ' site' + (validUrls.length === 1 ? '' : 's');
+            if (res.errors.length) {
+              msg += ' (' + res.errors.length + ' failed)';
+            } else if (emptyPages) {
+              msg += ' (' + emptyPages + ' had no active links)';
+            }
+            showToast(msg, res.tracks.length === 0 && res.errors.length > 0);
+          } catch (err) {
+            isAmbienceScanning = false;
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Scan'; }
+            if (cancelBtn) cancelBtn.disabled = false;
+            if (resetBtn) resetBtn.disabled = false;
+            if (closeBtn) closeBtn.disabled = false;
+            if (textarea) textarea.disabled = false;
+            if (statusEl) {
+              statusEl.className = 'amb-scan-status is-error';
+              statusEl.textContent = 'Scan failed: ' + ((err && err.message) ? err.message : 'Unknown error');
+            }
+          }
+        });
+      }
+    }
+
+    function getFilteredAmbienceCatalog() {
+      var q = String(ambienceSearchQuery || '').trim().toLowerCase();
+      var filterVal = ambienceCategoryFilter || 'all';
+      return ambienceCatalog.filter(function (trk) {
+        if (!trk) return false;
+        if (filterVal !== 'all') {
+          if (filterVal.indexOf('grp:') === 0) {
+            if (trk.groupName !== filterVal.slice(4)) return false;
+          } else if (filterVal.indexOf('cat:') === 0) {
+            if (trk.category !== filterVal.slice(4)) return false;
+          }
+        }
+        if (q) {
+          var hay = ((trk.title || '') + ' ' + (trk.category || '') + ' ' + (trk.groupName || '') + ' ' + (trk.sourceType || '')).toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+    }
+
+    function buildAmbienceCatalogResultsHtml() {
+      if (!ambienceCatalog.length) {
+        return (
+          '<div class="ambience-empty-state">' +
+          '  <span style="color:var(--color-accent)">' + AMB_SVG.music + '</span>' +
+          '  <div style="font-size:13px;font-weight:600;color:var(--color-font)">No tracks loaded yet</div>' +
+          '  <div class="muted-note" style="font-size:11px;max-width:260px">Click "Populate List" to scan websites for YouTube and direct audio links.</div>' +
+          '</div>'
+        );
+      }
+
+      var filtered = getFilteredAmbienceCatalog();
+      if (!filtered.length) {
+        return (
+          '<div class="ambience-empty-state">' +
+          '  <div style="font-size:12px;font-weight:600;color:var(--color-font)">No matching tracks</div>' +
+          '  <div class="muted-note" style="font-size:11px">Try clearing your search or selecting All categories.</div>' +
+          '</div>'
+        );
+      }
+
+      var groups = [];
+      var groupMap = Object.create(null);
+      filtered.forEach(function (trk) {
+        var gName = trk.groupName || 'Scanned Tracks';
+        if (!groupMap[gName]) {
+          groupMap[gName] = { name: gName, items: [] };
+          groups.push(groupMap[gName]);
+        }
+        groupMap[gName].items.push(trk);
+      });
+
+      return groups.map(function (grp) {
+        var cards = grp.items.map(function (trk) {
+          var isYt = trk.sourceType === 'youtube';
+          return (
+            '<button type="button" class="ambience-track-card js-amb-catalog-track" data-track-id="' + C.escapeHtml(trk.id) + '" title="' + C.escapeHtml((trk.title || '') + ' · ' + (trk.category || '')) + '">' +
+            '  <div class="ambience-track-name">' + C.escapeHtml(trk.title || 'Track') + '</div>' +
+            '  <div class="ambience-track-meta">' +
+            '    <span class="ambience-track-tag">' + C.escapeHtml(trk.category || grp.name) + '</span>' +
+            '    <span class="ambience-track-source' + (isYt ? ' is-yt' : '') + '">' + (isYt ? 'YT' : 'Audio') + '</span>' +
+            '  </div>' +
+            '</button>'
+          );
+        }).join('');
+        return (
+          '<div class="ambience-group-block">' +
+          '  <div class="ambience-group-head">' +
+          '    <span>' + C.escapeHtml(grp.name) + '</span>' +
+          '    <span class="ambience-group-count font-mono">' + grp.items.length + '</span>' +
+          '  </div>' +
+          '  <div class="ambience-catalog-grid">' + cards + '</div>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    function bindAmbienceCatalogTrackButtons(container) {
+      if (!container) return;
+      var byId = Object.create(null);
+      ambienceCatalog.forEach(function (t) { if (t && t.id) byId[t.id] = t; });
+      container.querySelectorAll('.js-amb-catalog-track').forEach(function (btn) {
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var id = btn.getAttribute('data-track-id') || '';
+          var trk = byId[id];
+          if (trk) openPlayerSelectMenu(btn, trk);
+        });
+      });
+    }
+
     function renderAmbienceDrawer() {
       if (!isDm) return;
       var el = document.getElementById('ambience-drawer');
       if (!el || !AMB) return;
       el.classList.toggle('hidden', !ambienceDrawerOpen);
-      if (!ambienceDrawerOpen) return;
+      if (!ambienceDrawerOpen) {
+        closePlayerSelectMenu();
+        return;
+      }
 
       var snap = ambienceCtrl ? ambienceCtrl.getSnapshot() : {
         state: AMB.createDefaultState(),
         decks: [0, 1, 2].map(function (k) { return getAmbienceDeckRuntime(null, k); }),
+        tabs: [0, 1, 2].map(function (k) { return getAmbienceTabRuntime(null, k); }),
         localVolume: 100,
         localMuted: false,
         autoplayBlocked: false,
         activePeerCount: 0,
       };
-      var idx = Math.max(0, Math.min(2, ambienceActiveDeck));
-      var deckRt = getAmbienceDeckRuntime(snap, idx);
-      var st = deckRt.state;
-      var hasTrack = st.sourceType !== 'none';
-      var dur = Math.max(0, Number(st.durationSec) || 0);
-      var cur = ambienceCtrl ? ambienceCtrl.getCurrentPosition(idx) : (Number(st.positionSec) || 0);
-      var scrubPct = dur > 0 ? Math.max(0, Math.min(100, (cur / dur) * 100)) : 0;
-      var vPct = AMB.clampVolume(st.volume);
       var kbps = AMB.clampBitrate(snap.state.bitrateKbps);
       var brPct = ((kbps - 16) / (192 - 16)) * 100;
       var lVol = AMB.clampVolume(snap.localVolume);
       var lMuted = Boolean(snap.localMuted);
-      var initialDraft = ambienceDraftUrls[idx] || (st.sourceUrl && st.sourceUrl.indexOf('local:') !== 0 ? st.sourceUrl : '');
 
       var html =
         '<div class="ambience-drawer-head">' +
         '  <div class="ambience-head-left">' +
         '    <div style="min-width:0;flex-shrink:0">' +
-        '      <div class="font-display" style="font-size:17px;font-weight:700;color:var(--color-accent)">Ambience</div>' +
+        '      <div class="font-display" style="font-size:17px;font-weight:700;color:var(--color-accent)">Sound</div>' +
         '      <div id="amb-head-sub" class="muted-note font-mono">' + C.escapeHtml(getAmbienceModeSubtitle(snap)) + '</div>' +
         '    </div>' +
         (isDm
-          ? '    <div class="ambience-head-bitrate" title="Shared Opus audio-only stream bitrate across all 3 players (default 32 kbps)">' +
+          ? '    <div class="ambience-head-bitrate">' +
             '      <div class="ambience-head-bitrate-row">' +
             '        <label for="amb-bitrate">Bitrate</label>' +
             '        <span id="amb-bitrate-val" class="ambience-head-bitrate-val font-mono">' + kbps + ' kbps</span>' +
             '      </div>' +
-            '      <input id="amb-bitrate" class="ambience-range is-compact" type="range" min="16" max="192" step="8" value="' + kbps + '" style="--pct:' + brPct.toFixed(2) + '%" aria-label="Common transmission bitrate in kbps">' +
+            '      <input id="amb-bitrate" class="ambience-range is-compact" type="range" min="16" max="192" step="8" value="' + kbps + '" style="--pct:' + brPct.toFixed(2) + '%" aria-label="Stream transmission bitrate in kbps">' +
             '    </div>'
           : '') +
         '  </div>' +
@@ -2290,70 +2925,162 @@
 
       if (isDm) {
         html +=
-          '<div class="dm-drawer-tabs"><div class="ambience-tabs-grid" role="tablist" aria-label="Ambience players">' +
-          [0, 1, 2].map(function (tIdx) {
-            var dRt = getAmbienceDeckRuntime(snap, tIdx);
-            var isAct = idx === tIdx;
-            var isPlaying = Boolean(dRt.state && dRt.state.playing);
-            return '<button type="button" class="tab-btn amb-tab-btn js-amb-tab' + (isAct ? ' active' : '') + '" data-deck="' + tIdx + '" role="tab" aria-selected="' + (isAct ? 'true' : 'false') + '">' +
-              '<span>Player ' + (tIdx + 1) + '</span>' +
-              '<span id="amb-tab-dot-' + tIdx + '" class="amb-tab-dot' + (isPlaying ? ' is-playing' : '') + '" aria-hidden="true"></span>' +
-              '</button>';
-          }).join('') +
+          '<div class="dm-drawer-tabs"><div class="tabs-grid" style="grid-template-columns: repeat(2, 1fr);">' +
+          '  <button type="button" class="tab-btn js-sound-tab' + (soundPanelTab === 'file' ? ' active' : '') + '" data-tab="file">Stream File</button>' +
+          '  <button type="button" class="tab-btn js-sound-tab' + (soundPanelTab === 'tab' ? ' active' : '') + '" data-tab="tab">Stream Tab</button>' +
           '</div></div>' +
-          '<div class="ambience-drawer-body">' +
-          '  <div class="ambience-card">' +
-          '    <div class="label" style="margin:0">Player ' + (idx + 1) + ' Track Source</div>' +
-          '    <div class="row" style="gap:6px">' +
-          '      <input id="amb-url-input" class="input sm flex-1" type="text" placeholder="YouTube or remote audio file URL..." value="' + C.escapeHtml(initialDraft) + '" aria-label="YouTube or remote audio file URL">' +
-          '      <button id="amb-load-btn" type="button" class="btn primary sm">Load</button>' +
-          '    </div>' +
-          '    <div class="row-between" style="gap:8px;flex-wrap:wrap">' +
-          '      <label class="btn surface sm ambience-file-btn" for="amb-file-input">' + SVG.upload + '<span>Pick Audio File</span></label>' +
-          '      <input id="amb-file-input" type="file" accept="audio/*" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">' +
-          '      <span class="muted-note">MP3, OGG, WAV, M4A, WebM</span>' +
-          '    </div>' +
-          '  </div>' +
-          '  <div class="ambience-card">' +
-          '    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">' +
-          '      <div style="min-width:0;flex:1">' +
-          '        <div id="amb-track-title" class="ambience-track-title">' + C.escapeHtml(hasTrack ? (st.title || 'Ambient Audio') : 'No active track') + '</div>' +
-          '        <div class="ambience-track-sub" style="margin-top:4px">' +
-          '          <span id="amb-mode-badge" class="ambience-badge">' + C.escapeHtml(getAmbienceModeBadge(st)) + '</span>' +
-          '          <span id="amb-status-slot" class="ambience-status-slot' + (deckRt.isBuffering ? ' is-buffering' : '') + '">' + C.escapeHtml(getAmbienceStatusSlotText(deckRt, snap.activePeerCount)) + '</span>' +
-          '        </div>' +
-          '      </div>' +
-          '      <span style="color:var(--color-accent);flex-shrink:0;margin-top:2px">' + AMB_SVG.music + '</span>' +
-          '    </div>' +
-          '    <div class="ambience-scrubber-wrap">' +
-          '      <input id="amb-scrubber" class="ambience-range is-scrubber" type="range" min="0" max="' + (dur > 0 ? Math.round(dur * 10) / 10 : 100) + '" step="0.5" value="' + (dur > 0 ? Math.round(cur * 10) / 10 : 0) + '" style="--pct:' + scrubPct.toFixed(2) + '%" aria-label="Track progress" ' + ((!hasTrack || dur <= 0) ? 'disabled' : '') + '>' +
-          '      <div class="ambience-time-row font-mono">' +
-          '        <span id="amb-time-cur">' + AMB.formatTime(cur) + '</span>' +
-          '        <span id="amb-time-dur">' + (dur > 0 ? AMB.formatTime(dur) : '--:--') + '</span>' +
-          '      </div>' +
-          '    </div>' +
-          '    <div class="ambience-transport-row">' +
-          '      <button id="amb-play-btn" type="button" class="btn ' + (st.playing ? 'surface' : 'primary') + ' sm" ' + (hasTrack ? '' : 'disabled') + '>' + (st.playing ? AMB_SVG.pause : AMB_SVG.play) + '<span>' + (st.playing ? 'Pause' : 'Play') + '</span></button>' +
-          '      <button id="amb-loop-btn" type="button" class="btn sm surface" aria-pressed="' + (st.loop ? 'true' : 'false') + '">' + AMB_SVG.loop + '<span>Loop ' + (st.loop ? 'On' : 'Off') + '</span></button>' +
-          '      <button id="amb-stop-btn" type="button" class="btn surface sm" style="margin-left:auto" title="Stop and clear track" ' + (hasTrack ? '' : 'disabled') + '>' + AMB_SVG.stop + '<span>Clear</span></button>' +
-          '    </div>' +
-          '  </div>' +
-          '  <div class="ambience-card">' +
-          '    <div class="ambience-slider-block">' +
-          '      <div class="ambience-slider-head">' +
-          '        <label for="amb-deck-vol">Player ' + (idx + 1) + ' Volume</label>' +
-          '        <span id="amb-deck-vol-val" class="font-mono" style="color:var(--color-accent)">' + vPct + '%</span>' +
-          '      </div>' +
-          '      <input id="amb-deck-vol" class="ambience-range" type="range" min="0" max="100" step="1" value="' + vPct + '" style="--pct:' + vPct + '%" aria-label="Player ' + (idx + 1) + ' volume">' +
-          '    </div>' +
-          '    <div id="amb-bitrate-note" class="ambience-note">' +
-          (st.sourceType === 'youtube'
-            ? 'YouTube manages bitrate adaptively. The header bitrate slider caps streamed audio files.'
-            : (st.sourceType === 'remote'
-                ? 'Players load this remote audio file directly in sync with your playback and fades.'
-                : 'All 3 players mix into one DM audio stream capped by the header bitrate slider (default 32 kbps).')) +
-          '    </div>' +
-          '  </div>' +
+          '<div class="ambience-drawer-body">';
+
+        if (soundPanelTab === 'file') {
+          for (var tIdx = 0; tIdx < 3; tIdx++) {
+            var dRt = getAmbienceDeckRuntime(snap, tIdx);
+            var st = dRt.state;
+            var hasTrack = st.sourceType !== 'none';
+            var dur = Math.max(0, Number(st.durationSec) || 0);
+            var cur = ambienceCtrl ? ambienceCtrl.getCurrentPosition(tIdx) : (Number(st.positionSec) || 0);
+            if (dur > 0 && cur > dur) cur = dur;
+            var scrubPct = dur > 0 ? Math.max(0, Math.min(100, (cur / dur) * 100)) : 0;
+            var vPct = AMB.clampVolume(st.volume);
+            var initialDraft = ambienceDraftUrls[tIdx] || (st.sourceUrl && st.sourceUrl.indexOf('local:') !== 0 ? st.sourceUrl : '');
+
+            html +=
+              '  <div class="ambience-card" data-deck="' + tIdx + '" style="margin-bottom:12px">' +
+              '    <div class="label" style="margin:0;display:flex;align-items:center;justify-content:space-between">' +
+              '      <span>Player ' + (tIdx + 1) + '</span>' +
+              '      <span id="amb-tab-dot-' + tIdx + '" class="ambience-badge" style="background:' + (Boolean(st.playing) ? 'var(--color-accent)' : 'var(--color-surface)') + ';color:' + (Boolean(st.playing) ? 'var(--color-accent-contrast)' : 'var(--color-font-muted)') + '">' + (Boolean(st.playing) ? 'Playing' : 'Paused') + '</span>' +
+              '    </div>' +
+              '    <div class="row" style="gap:6px;margin-top:6px">' +
+              '      <input id="amb-url-input-' + tIdx + '" class="input sm flex-1 js-amb-url" type="text" placeholder="YouTube or remote audio file URL..." value="' + C.escapeHtml(initialDraft) + '" data-deck="' + tIdx + '" aria-label="Player ' + (tIdx + 1) + ' URL">' +
+              '      <button id="amb-load-btn-' + tIdx + '" type="button" class="btn primary sm js-amb-load" data-deck="' + tIdx + '">Load</button>' +
+              '    </div>' +
+              '    <div class="row-between" style="gap:8px;flex-wrap:wrap;margin-top:6px">' +
+              '      <label class="btn surface sm ambience-file-btn" for="amb-file-input-' + tIdx + '">' + SVG.upload + '<span>Pick Audio File</span></label>' +
+              '      <input id="amb-file-input-' + tIdx + '" type="file" accept="audio/*" class="js-amb-file" data-deck="' + tIdx + '" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">' +
+              '      <span class="muted-note">MP3, OGG, WAV, M4A, WebM</span>' +
+              '    </div>' +
+              '    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-top:10px">' +
+              '      <div style="min-width:0;flex:1">' +
+              '        <div id="amb-track-title-' + tIdx + '" class="ambience-track-title">' + C.escapeHtml(hasTrack ? (st.title || 'Ambient Audio') : 'No active track') + '</div>' +
+              '        <div class="ambience-track-sub" style="margin-top:4px">' +
+              '          <span id="amb-mode-badge-' + tIdx + '" class="ambience-badge">' + C.escapeHtml(getAmbienceModeBadge(st)) + '</span>' +
+              '          <span id="amb-status-slot-' + tIdx + '" class="ambience-status-slot' + (dRt.isBuffering ? ' is-buffering' : '') + '">' + C.escapeHtml(getAmbienceStatusSlotText(dRt, snap.activePeerCount)) + '</span>' +
+              '        </div>' +
+              '      </div>' +
+              '      <span style="color:var(--color-accent);flex-shrink:0;margin-top:2px">' + AMB_SVG.music + '</span>' +
+              '    </div>' +
+              '    <div class="ambience-scrubber-wrap">' +
+              '      <input id="amb-scrubber-' + tIdx + '" class="ambience-range is-scrubber js-amb-scrub" type="range" min="0" max="' + (dur > 0 ? Math.round(dur * 10) / 10 : 100) + '" step="0.5" value="' + (dur > 0 ? Math.round(cur * 10) / 10 : 0) + '" style="--pct:' + scrubPct.toFixed(2) + '%" data-deck="' + tIdx + '" aria-label="Player ' + (tIdx + 1) + ' track progress" ' + ((!hasTrack || dur <= 0) ? 'disabled' : '') + '>' +
+              '      <div class="ambience-time-row font-mono">' +
+              '        <span id="amb-time-cur-' + tIdx + '">' + AMB.formatTime(cur) + '</span>' +
+              '        <span id="amb-time-dur-' + tIdx + '">' + (dur > 0 ? AMB.formatTime(dur) : '--:--') + '</span>' +
+              '      </div>' +
+              '    </div>' +
+              '    <div class="ambience-transport-row">' +
+              '      <button id="amb-play-btn-' + tIdx + '" type="button" class="btn ' + (st.playing ? 'surface' : 'primary') + ' sm js-amb-play" data-deck="' + tIdx + '" ' + (hasTrack ? '' : 'disabled') + '>' + (st.playing ? AMB_SVG.pause : AMB_SVG.play) + '<span>' + (st.playing ? 'Pause' : 'Play') + '</span></button>' +
+              '      <button id="amb-loop-btn-' + tIdx + '" type="button" class="btn sm surface js-amb-loop" data-deck="' + tIdx + '" aria-pressed="' + (st.loop ? 'true' : 'false') + '">' + AMB_SVG.loop + '<span>Loop ' + (st.loop ? 'On' : 'Off') + '</span></button>' +
+              '      <button id="amb-stop-btn-' + tIdx + '" type="button" class="btn surface sm js-amb-stop" data-deck="' + tIdx + '" style="margin-left:auto" title="Stop and clear track" ' + (hasTrack ? '' : 'disabled') + '>' + AMB_SVG.stop + '<span>Clear</span></button>' +
+              '    </div>' +
+              '    <div class="ambience-slider-block" style="margin-top:10px">' +
+              '      <div class="ambience-slider-head">' +
+              '        <label for="amb-deck-vol-' + tIdx + '">Volume</label>' +
+              '        <span id="amb-deck-vol-val-' + tIdx + '" class="font-mono" style="color:var(--color-accent)">' + vPct + '%</span>' +
+              '      </div>' +
+              '      <input id="amb-deck-vol-' + tIdx + '" class="ambience-range js-amb-vol" type="range" min="0" max="100" step="1" value="' + vPct + '" style="--pct:' + vPct + '%" data-deck="' + tIdx + '" aria-label="Player ' + (tIdx + 1) + ' volume">' +
+              '    </div>' +
+              '  </div>';
+          }
+
+          var filteredCount = getFilteredAmbienceCatalog().length;
+          var uniqueGroups = [];
+          var uniqueCats = [];
+          var gSeen = Object.create(null);
+          var cSeen = Object.create(null);
+          ambienceCatalog.forEach(function (trk) {
+            if (!trk) return;
+            var g = trk.groupName || '';
+            var c = trk.category || '';
+            if (g && !gSeen[g]) { gSeen[g] = true; uniqueGroups.push(g); }
+            if (c && !cSeen[c]) { cSeen[c] = true; uniqueCats.push(c); }
+          });
+
+          var chipsHtml = '';
+          if (ambienceCatalog.length) {
+            chipsHtml = '<div class="ambience-cat-filter" role="tablist" aria-label="Filter tracks by group or category">';
+            chipsHtml += '<button type="button" class="ambience-cat-chip js-amb-cat-chip' + (ambienceCategoryFilter === 'all' ? ' active' : '') + '" data-filter="all">All</button>';
+            if (uniqueGroups.length > 1) {
+              uniqueGroups.forEach(function (gName) {
+                var val = 'grp:' + gName;
+                chipsHtml += '<button type="button" class="ambience-cat-chip js-amb-cat-chip' + (ambienceCategoryFilter === val ? ' active' : '') + '" data-filter="' + C.escapeHtml(val) + '">' + C.escapeHtml(gName) + '</button>';
+              });
+            }
+            uniqueCats.forEach(function (cName) {
+              if (gSeen[cName] && uniqueGroups.length > 1) return;
+              var val = 'cat:' + cName;
+              chipsHtml += '<button type="button" class="ambience-cat-chip js-amb-cat-chip' + (ambienceCategoryFilter === val ? ' active' : '') + '" data-filter="' + C.escapeHtml(val) + '">' + C.escapeHtml(cName) + '</button>';
+            });
+            chipsHtml += '</div>';
+          }
+
+          html +=
+            '<div id="sound-tab-catalog" class="ambience-catalog-wrap ambience-catalog-section">' +
+            '  <div class="ambience-toolbar">' +
+            '    <span class="ambience-catalog-heading">Track Library</span>' +
+            '    <span id="amb-catalog-count" class="muted-note font-mono" style="margin-left:auto;font-size:11px">' + (ambienceCatalog.length ? (filteredCount + ' / ' + ambienceCatalog.length) : '') + '</span>' +
+            (ambienceCatalog.length ? '    <button id="amb-catalog-clear-btn" type="button" class="btn ghost sm" title="Clear scanned list">Clear</button>' : '') +
+            '    <button id="amb-populate-btn" type="button" class="btn primary sm">Populate List</button>' +
+            '  </div>' +
+            (ambienceCatalog.length
+              ? '  <input id="amb-catalog-search" class="input sm" type="search" placeholder="Search tracks, categories, or groups..." value="' + C.escapeHtml(ambienceSearchQuery) + '" aria-label="Search ambience tracks">'
+              : '') +
+            chipsHtml +
+            '  <div id="amb-catalog-results" class="ambience-catalog-results">' + buildAmbienceCatalogResultsHtml() + '</div>' +
+            '</div>';
+        } else if (soundPanelTab === 'tab') {
+          for (var tabIdx = 0; tabIdx < 3; tabIdx++) {
+            var tabRt = getAmbienceTabRuntime(snap, tabIdx);
+            var tst = tabRt.state;
+            var isBound = Boolean(tst.bound);
+            var isStreaming = isBound && Boolean(tst.playing);
+            var tvPct = AMB.clampVolume(tst.volume);
+            var badgeText = isStreaming ? 'Streaming' : (isBound ? 'Paused' : 'Unbound');
+            var peerText = isBound
+              ? (isStreaming ? (snap.activePeerCount > 0 ? ('Sending to ' + snap.activePeerCount + ' player' + (snap.activePeerCount === 1 ? '' : 's')) : 'Ready to stream') : 'Paused')
+              : (tabRt.statusText || 'No browser tab bound');
+
+            html +=
+              '  <div class="ambience-card" data-tab-deck="' + tabIdx + '" style="margin-bottom:12px">' +
+              '    <div class="label" style="margin:0;display:flex;align-items:center;justify-content:space-between">' +
+              '      <span>Tab ' + (tabIdx + 1) + '</span>' +
+              '      <span id="amb-tab-badge-' + tabIdx + '" class="ambience-badge" style="background:' + (isStreaming ? 'var(--color-accent)' : 'var(--color-surface)') + ';color:' + (isStreaming ? 'var(--color-accent-contrast)' : 'var(--color-font-muted)') + '">' + badgeText + '</span>' +
+              '    </div>' +
+              '    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-top:8px">' +
+              '      <div style="min-width:0;flex:1">' +
+              '        <div id="amb-tab-title-' + tabIdx + '" class="ambience-track-title">' + C.escapeHtml(isBound ? (tst.title || ('Browser Tab ' + (tabIdx + 1))) : 'No tab selected') + '</div>' +
+              '        <div id="amb-tab-status-' + tabIdx + '" class="muted-note" style="font-size:11px;margin-top:2px">' + C.escapeHtml(peerText) + '</div>' +
+              (tabRt.errorText ? '        <div id="amb-tab-error-' + tabIdx + '" class="amb-tab-error">' + C.escapeHtml(tabRt.errorText) + '</div>' : '        <div id="amb-tab-error-' + tabIdx + '" class="amb-tab-error hidden"></div>') +
+              '      </div>' +
+              '      <span style="color:var(--color-accent);flex-shrink:0;margin-top:2px">' + AMB_SVG.music + '</span>' +
+              '    </div>' +
+              '    <div class="ambience-transport-row" style="margin-top:10px;flex-wrap:wrap">' +
+              '      <button id="amb-tab-bind-btn-' + tabIdx + '" type="button" class="btn ' + (isBound ? 'surface' : 'primary') + ' sm js-tab-bind" data-tab-deck="' + tabIdx + '">' + (isBound ? 'Change Tab' : 'Select Tab') + '</button>' +
+              '      <button id="amb-tab-play-btn-' + tabIdx + '" type="button" class="btn ' + (isStreaming ? 'surface' : 'primary') + ' sm js-tab-play" data-tab-deck="' + tabIdx + '" ' + (isBound ? '' : 'disabled') + '>' + (isStreaming ? AMB_SVG.pause : AMB_SVG.play) + '<span>' + (isStreaming ? 'Pause' : 'Play') + '</span></button>' +
+              '      <button id="amb-tab-clear-btn-' + tabIdx + '" type="button" class="btn surface sm js-tab-clear" data-tab-deck="' + tabIdx + '" style="margin-left:auto" title="Stop and unbind browser tab" ' + (isBound ? '' : 'disabled') + '>' + AMB_SVG.stop + '<span>Clear</span></button>' +
+              '    </div>' +
+              '    <div class="ambience-slider-block" style="margin-top:10px">' +
+              '      <div class="ambience-slider-head">' +
+              '        <label for="amb-tab-vol-' + tabIdx + '">Volume</label>' +
+              '        <span id="amb-tab-vol-val-' + tabIdx + '" class="font-mono" style="color:var(--color-accent)">' + tvPct + '%</span>' +
+              '      </div>' +
+              '      <input id="amb-tab-vol-' + tabIdx + '" class="ambience-range js-tab-vol" type="range" min="0" max="100" step="1" value="' + tvPct + '" style="--pct:' + tvPct + '%" data-tab-deck="' + tabIdx + '" aria-label="Tab ' + (tabIdx + 1) + ' volume">' +
+              '    </div>' +
+              '  </div>';
+          }
+
+          html +=
+            '  <div class="ambience-note">Requires a desktop Chromium browser (Chrome or Edge). Choose a browser tab in the prompt and enable <strong>Share tab audio</strong>. Audio streams live through the shared Opus WebRTC mix using the bitrate slider in the header.</div>';
+        }
+
+        html +=
           '  <div id="amb-alert-box" class="ambience-alert hidden"></div>' +
           '</div>';
       } else {
@@ -2362,7 +3089,7 @@
           '  <div id="amb-alert-box" class="ambience-alert hidden"></div>' +
           '  <div class="ambience-card">' +
           '    <div class="ambience-track-sub">' +
-          '      <span class="ambience-badge">Ambience</span>' +
+          '      <span class="ambience-badge">Sound</span>' +
           '      <span id="amb-player-status-slot" class="ambience-status-slot">Waiting for DM</span>' +
           '    </div>' +
           '    <div id="amb-player-track-list" class="ambience-player-list"></div>' +
@@ -2384,17 +3111,118 @@
       el.innerHTML = html;
 
       var closeBtn = document.getElementById('amb-close-btn');
-      if (closeBtn) closeBtn.addEventListener('click', function () { setAmbienceDrawerOpen(false); });
+      if (closeBtn) closeBtn.addEventListener('click', function () {
+        closePlayerSelectMenu();
+        setAmbienceDrawerOpen(false);
+      });
 
-      if (isDm && ambienceCtrl) {
-        el.querySelectorAll('.js-amb-tab').forEach(function (tb) {
+      if (isDm) {
+        el.querySelectorAll('.js-sound-tab').forEach(function (tb) {
           tb.addEventListener('click', function () {
-            ambienceActiveDeck = Number(tb.getAttribute('data-deck')) || 0;
-            ambienceScrubbing = false;
+            closePlayerSelectMenu();
+            soundPanelTab = tb.getAttribute('data-tab') || 'file';
             renderAmbienceDrawer();
           });
         });
 
+        if (soundPanelTab === 'file') {
+          var popBtn = document.getElementById('amb-populate-btn');
+          if (popBtn) popBtn.addEventListener('click', openAmbienceScanModal);
+
+          var clrBtn = document.getElementById('amb-catalog-clear-btn');
+          if (clrBtn) {
+            clrBtn.addEventListener('click', function () {
+              closePlayerSelectMenu();
+              ambienceCatalog = [];
+              ambienceSearchQuery = '';
+              ambienceCategoryFilter = 'all';
+              try { localStorage.removeItem('vtt_ambience_catalog'); } catch (e) {}
+              renderAmbienceDrawer();
+              showToast('Track list cleared.');
+            });
+          }
+
+          var resultsEl = document.getElementById('amb-catalog-results');
+          var countEl = document.getElementById('amb-catalog-count');
+          var refreshResults = function () {
+            closePlayerSelectMenu();
+            if (resultsEl) {
+              resultsEl.innerHTML = buildAmbienceCatalogResultsHtml();
+              bindAmbienceCatalogTrackButtons(resultsEl);
+            }
+            if (countEl && ambienceCatalog.length) {
+              countEl.textContent = getFilteredAmbienceCatalog().length + ' / ' + ambienceCatalog.length;
+            }
+          };
+
+          var searchEl = document.getElementById('amb-catalog-search');
+          if (searchEl) {
+            searchEl.addEventListener('input', function () {
+              ambienceSearchQuery = searchEl.value || '';
+              refreshResults();
+            });
+          }
+
+          el.querySelectorAll('.js-amb-cat-chip').forEach(function (chip) {
+            chip.addEventListener('click', function () {
+              ambienceCategoryFilter = chip.getAttribute('data-filter') || 'all';
+              el.querySelectorAll('.js-amb-cat-chip').forEach(function (c) {
+                c.classList.toggle('active', c === chip);
+              });
+              refreshResults();
+            });
+          });
+
+          bindAmbienceCatalogTrackButtons(resultsEl);
+        } else if (soundPanelTab === 'tab' && ambienceCtrl) {
+          el.querySelectorAll('.js-tab-bind').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var idx = Number(btn.getAttribute('data-tab-deck')) || 0;
+              var res = ambienceCtrl.bindTabStream(idx);
+              if (res && typeof res.then === 'function') {
+                res.then(function (ok) {
+                  if (ok) return;
+                  var curSnap = ambienceCtrl ? ambienceCtrl.getSnapshot() : null;
+                  var curTabRt = curSnap ? getAmbienceTabRuntime(curSnap, idx) : null;
+                  if (curTabRt && curTabRt.errorText) showToast(curTabRt.errorText, true);
+                });
+              }
+            });
+          });
+          el.querySelectorAll('.js-tab-play').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var idx = Number(btn.getAttribute('data-tab-deck')) || 0;
+              ambienceCtrl.toggleTabPlay(idx);
+            });
+          });
+          el.querySelectorAll('.js-tab-clear').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var idx = Number(btn.getAttribute('data-tab-deck')) || 0;
+              ambienceCtrl.clearTabStream(idx);
+            });
+          });
+          el.querySelectorAll('.js-tab-vol').forEach(function (volEl) {
+            var idx = Number(volEl.getAttribute('data-tab-deck')) || 0;
+            volEl.addEventListener('input', function () {
+              var val = AMB.clampVolume(volEl.value);
+              volEl.style.setProperty('--pct', val + '%');
+              var valEl = document.getElementById('amb-tab-vol-val-' + idx);
+              if (valEl) valEl.textContent = val + '%';
+              if (ambienceCtrl) ambienceCtrl.setTabVolume(idx, val, true);
+              clearTimeout(ambienceVolTimer);
+              ambienceVolTimer = setTimeout(function () {
+                if (ambienceCtrl) ambienceCtrl.setTabVolume(idx, val);
+              }, 90);
+            });
+            volEl.addEventListener('change', function () {
+              clearTimeout(ambienceVolTimer);
+              if (ambienceCtrl) ambienceCtrl.setTabVolume(idx, AMB.clampVolume(volEl.value));
+            });
+          });
+        }
+      }
+
+      if (isDm && ambienceCtrl) {
         var brEl = document.getElementById('amb-bitrate');
         var brVal = document.getElementById('amb-bitrate-val');
         if (brEl) {
@@ -2409,49 +3237,94 @@
           });
         }
 
-        var urlInp = document.getElementById('amb-url-input');
-        var loadBtn = document.getElementById('amb-load-btn');
-        var fileInp = document.getElementById('amb-file-input');
-        var scrubEl = document.getElementById('amb-scrubber');
-        var playBtn = document.getElementById('amb-play-btn');
-        var loopBtn = document.getElementById('amb-loop-btn');
-        var stopBtn = document.getElementById('amb-stop-btn');
-        var dvEl = document.getElementById('amb-deck-vol');
-        var dvVal = document.getElementById('amb-deck-vol-val');
+        el.querySelectorAll('.js-amb-load').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var idx = Number(btn.getAttribute('data-deck')) || 0;
+            var inp = document.getElementById('amb-url-input-' + idx);
+            var v = inp ? inp.value.trim() : '';
+            ambienceDraftUrls[idx] = v;
+            ambienceCtrl.loadUrl(idx, v, true);
+          });
+        });
 
-        var triggerLoadUrl = function () {
-          var v = urlInp ? urlInp.value.trim() : '';
-          ambienceDraftUrls[idx] = v;
-          ambienceCtrl.loadUrl(idx, v, true);
-        };
-        if (urlInp) {
-          urlInp.addEventListener('input', function () { ambienceDraftUrls[idx] = urlInp.value; });
-          urlInp.addEventListener('keydown', function (e) {
+        el.querySelectorAll('.js-amb-url').forEach(function (inp) {
+          var idx = Number(inp.getAttribute('data-deck')) || 0;
+          inp.addEventListener('input', function () { ambienceDraftUrls[idx] = inp.value; });
+          inp.addEventListener('keydown', function (e) {
             if (e.key === 'Enter') {
               e.preventDefault();
-              triggerLoadUrl();
+              var v = inp.value.trim();
+              ambienceDraftUrls[idx] = v;
+              ambienceCtrl.loadUrl(idx, v, true);
             }
           });
-        }
-        if (loadBtn) loadBtn.addEventListener('click', triggerLoadUrl);
-        if (fileInp) {
-          fileInp.addEventListener('change', function () {
-            var file = fileInp.files && fileInp.files[0];
+        });
+
+        el.querySelectorAll('.js-amb-file').forEach(function (finp) {
+          var idx = Number(finp.getAttribute('data-deck')) || 0;
+          finp.addEventListener('change', function () {
+            var file = finp.files && finp.files[0];
             if (file) {
               ambienceDraftUrls[idx] = '';
               ambienceCtrl.loadLocalFile(idx, file);
             }
-            fileInp.value = '';
+            finp.value = '';
           });
-        }
-        if (scrubEl) {
+        });
+
+        el.querySelectorAll('.js-amb-play').forEach(function (pbtn) {
+          pbtn.addEventListener('click', function () {
+            var idx = Number(pbtn.getAttribute('data-deck')) || 0;
+            var curSnap = ambienceCtrl.getSnapshot();
+            var curDeck = getAmbienceDeckRuntime(curSnap, idx);
+            if (curDeck.state.playing) ambienceCtrl.pause(idx);
+            else ambienceCtrl.play(idx);
+          });
+        });
+
+        el.querySelectorAll('.js-amb-loop').forEach(function (lbtn) {
+          lbtn.addEventListener('click', function () {
+            var idx = Number(lbtn.getAttribute('data-deck')) || 0;
+            ambienceCtrl.toggleLoop(idx);
+          });
+        });
+
+        el.querySelectorAll('.js-amb-stop').forEach(function (sbtn) {
+          sbtn.addEventListener('click', function () {
+            var idx = Number(sbtn.getAttribute('data-deck')) || 0;
+            ambienceDraftUrls[idx] = '';
+            ambienceCtrl.stopAndClear(idx);
+          });
+        });
+
+        el.querySelectorAll('.js-amb-vol').forEach(function (volEl) {
+          var idx = Number(volEl.getAttribute('data-deck')) || 0;
+          volEl.addEventListener('input', function () {
+            var val = AMB.clampVolume(volEl.value);
+            volEl.style.setProperty('--pct', val + '%');
+            var valEl = document.getElementById('amb-deck-vol-val-' + idx);
+            if (valEl) valEl.textContent = val + '%';
+            if (ambienceCtrl) ambienceCtrl.setDeckVolume(idx, val, true);
+            clearTimeout(ambienceVolTimer);
+            ambienceVolTimer = setTimeout(function () {
+              if (ambienceCtrl) ambienceCtrl.setDeckVolume(idx, val);
+            }, 90);
+          });
+          volEl.addEventListener('change', function () {
+            clearTimeout(ambienceVolTimer);
+            ambienceCtrl.setDeckVolume(idx, AMB.clampVolume(volEl.value));
+          });
+        });
+
+        el.querySelectorAll('.js-amb-scrub').forEach(function (scrubEl) {
+          var idx = Number(scrubEl.getAttribute('data-deck')) || 0;
           scrubEl.addEventListener('input', function () {
             ambienceScrubbing = true;
             var maxVal = Number(scrubEl.max) || 0;
             var val = Number(scrubEl.value) || 0;
             var pct = maxVal > 0 ? Math.max(0, Math.min(100, (val / maxVal) * 100)) : 0;
             scrubEl.style.setProperty('--pct', pct.toFixed(2) + '%');
-            var curEl = document.getElementById('amb-time-cur');
+            var curEl = document.getElementById('amb-time-cur-' + idx);
             if (curEl) curEl.textContent = AMB.formatTime(val);
           });
           var commitSeek = function () {
@@ -2463,38 +3336,7 @@
           scrubEl.addEventListener('pointerup', function () {
             if (ambienceScrubbing) commitSeek();
           });
-        }
-        if (playBtn) {
-          playBtn.addEventListener('click', function () {
-            var curSnap = ambienceCtrl.getSnapshot();
-            var curDeck = getAmbienceDeckRuntime(curSnap, idx);
-            if (curDeck.state.playing) ambienceCtrl.pause(idx);
-            else ambienceCtrl.play(idx);
-          });
-        }
-        if (loopBtn) loopBtn.addEventListener('click', function () { ambienceCtrl.toggleLoop(idx); });
-        if (stopBtn) {
-          stopBtn.addEventListener('click', function () {
-            ambienceDraftUrls[idx] = '';
-            ambienceCtrl.stopAndClear(idx);
-          });
-        }
-        if (dvEl) {
-          dvEl.addEventListener('input', function () {
-            var val = AMB.clampVolume(dvEl.value);
-            dvEl.style.setProperty('--pct', val + '%');
-            if (dvVal) dvVal.textContent = val + '%';
-            if (ambienceCtrl) ambienceCtrl.setDeckVolume(idx, val, true);
-            clearTimeout(ambienceVolTimer);
-            ambienceVolTimer = setTimeout(function () {
-              if (ambienceCtrl) ambienceCtrl.setDeckVolume(idx, val);
-            }, 90);
-          });
-          dvEl.addEventListener('change', function () {
-            clearTimeout(ambienceVolTimer);
-            ambienceCtrl.setDeckVolume(idx, AMB.clampVolume(dvEl.value));
-          });
-        }
+        });
       } else if (ambienceCtrl) {
         var pVolEl = document.getElementById('amb-local-vol');
         var pVolVal = document.getElementById('amb-local-vol-val');
@@ -2513,7 +3355,13 @@
             var curSnap = ambienceCtrl.getSnapshot();
             var nextMuted = !curSnap.localMuted;
             ambienceCtrl.setLocalMuted(nextMuted);
-            if (pVolVal) pVolVal.textContent = nextMuted ? 'Muted' : (AMB.clampVolume(curSnap.localVolume) + '%');
+            var pMuteVal = document.getElementById('amb-local-mute-btn');
+            if (pMuteVal) {
+              pMuteVal.className = 'btn sm ' + (nextMuted ? 'danger' : 'surface');
+              pMuteVal.setAttribute('aria-pressed', nextMuted ? 'true' : 'false');
+              pMuteVal.innerHTML = (nextMuted ? SVG.mute : SVG.vol) + '<span>' + (nextMuted ? 'Muted' : 'Mute') + '</span>';
+            }
+            if (pVolVal) pVolVal.textContent = nextMuted ? 'Muted' : (curSnap.localVolume + '%');
           });
         }
       }
@@ -2536,8 +3384,12 @@
           }
           syncAmbienceRailIndicators(snap);
           if (!ambienceDrawerOpen) return;
-          if (snap && snap.metaOnly) updateAmbienceLiveElements(snap);
-          else renderAmbienceDrawer();
+          var activeId = document.activeElement ? document.activeElement.id : '';
+          if ((snap && snap.metaOnly) || activeId === 'amb-catalog-search' || soundPanelTab === 'file') {
+            updateAmbienceLiveElements(snap);
+          } else {
+            renderAmbienceDrawer();
+          }
         },
       });
     }
@@ -4977,7 +5829,7 @@
         ? e.target
         : (e.target && e.target.parentElement ? e.target.parentElement : null);
       if (targetEl && typeof targetEl.closest === 'function' &&
-          targetEl.closest('#dm-drawer, #order-drawer, #ambience-drawer, #dm-left-tab-rail')) {
+          targetEl.closest('#dm-drawer, #order-drawer, #ambience-drawer, #dm-left-tab-rail, .sound-player-menu, #amb-scan-modal-root')) {
         return;
       }
       if (dmPanelOpen) setDmPanelOpen(false);
@@ -5504,8 +6356,6 @@
     if (ambienceCtrl && state.ambience) ambienceCtrl.applyRemoteState(state.ambience);
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
-    C.applyTheme(C.getTheme());
-    if (isDmMode()) renderDmEntry(); else renderPlayerEntry();
-  });
+  C.applyTheme(C.getTheme());
+  if (isDmMode()) renderDmEntry(); else renderPlayerEntry();
 })(window);

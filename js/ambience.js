@@ -11,6 +11,7 @@
   var LS_LOCAL_VOL = 'vtt_ambience_local_vol';
   var LS_LOCAL_MUTE = 'vtt_ambience_muted';
   var DECK_COUNT = 3;
+  var TAB_DECK_COUNT = 3;
   var FADE_IN_SEC = 1.6;
   var FADE_OUT_SEC = 1.8;
   var ACTION_FADE_MS = 450;
@@ -268,26 +269,56 @@
     };
   }
 
+  function createEmptyTabDeck(idx) {
+    return {
+      slot: clampDeckIndex(idx),
+      bound: false,
+      title: '',
+      playing: false,
+      volume: 65,
+      updatedAt: Date.now(),
+    };
+  }
+
+  function normalizeTabDeck(raw, idx) {
+    var slot = clampDeckIndex(idx);
+    if (!raw || typeof raw !== 'object') return createEmptyTabDeck(slot);
+    var bound = Boolean(raw.bound);
+    return {
+      slot: slot,
+      bound: bound,
+      title: String(raw.title || ''),
+      playing: bound ? Boolean(raw.playing) : false,
+      volume: clampVolume(raw.volume),
+      updatedAt: Number(raw.updatedAt) || Date.now(),
+    };
+  }
+
   function createDefaultState() {
     return {
       bitrateKbps: 32,
       decks: [createEmptyDeck(0), createEmptyDeck(1), createEmptyDeck(2)],
+      tabs: [createEmptyTabDeck(0), createEmptyTabDeck(1), createEmptyTabDeck(2)],
     };
   }
 
   function normalizeAmbienceState(raw) {
     if (!raw || typeof raw !== 'object') return createDefaultState();
     var br = clampBitrate(raw.bitrateKbps);
+    var tabs = [];
+    for (var t = 0; t < TAB_DECK_COUNT; t++) {
+      tabs.push(normalizeTabDeck(Array.isArray(raw.tabs) ? raw.tabs[t] : null, t));
+    }
     if (Array.isArray(raw.decks)) {
       var decks = [];
       for (var i = 0; i < DECK_COUNT; i++) {
         decks.push(normalizeDeck(raw.decks[i], i));
       }
-      return { bitrateKbps: br, decks: decks };
+      return { bitrateKbps: br, decks: decks, tabs: tabs };
     }
     // Legacy single-track migration support
     var first = normalizeDeck(raw, 0);
-    return { bitrateKbps: br, decks: [first, createEmptyDeck(1), createEmptyDeck(2)] };
+    return { bitrateKbps: br, decks: [first, createEmptyDeck(1), createEmptyDeck(2)], tabs: tabs };
   }
 
   function loadLocalPrefs() {
@@ -433,12 +464,26 @@
         remoteFadeTimer: null,
       });
     }
+    /* Per-tab runtime state (3 independent browser tab capture streams) */
+    var tabRuntimes = [];
+    for (var ti = 0; ti < TAB_DECK_COUNT; ti++) {
+      tabRuntimes.push({
+        slot: ti,
+        mediaStream: null,
+        audioTrack: null,
+        sourceNode: null,
+        gainNode: null,
+        statusText: '',
+        errorText: '',
+      });
+    }
     var activeBgFadeOuts = 0;
 
     function cloneState() {
       return {
         bitrateKbps: clampBitrate(state.bitrateKbps),
         decks: state.decks.map(function (d) { return Object.assign({}, d); }),
+        tabs: state.tabs.map(function (t) { return Object.assign({}, t); }),
       };
     }
 
@@ -457,11 +502,24 @@
       });
     }
 
+    function getTabSnapshots() {
+      return state.tabs.map(function (t, idx) {
+        var trt = tabRuntimes[idx];
+        return {
+          slot: idx,
+          state: Object.assign({}, t),
+          statusText: trt ? trt.statusText : '',
+          errorText: trt ? trt.errorText : '',
+        };
+      });
+    }
+
     function getSnapshot() {
       var anyBlocked = runtimes.some(function (rt) { return rt.autoplayBlocked; });
       return {
         state: cloneState(),
         decks: getDeckSnapshots(),
+        tabs: getTabSnapshots(),
         localVolume: localVolume,
         localMuted: localMuted,
         autoplayBlocked: anyBlocked,
@@ -483,7 +541,8 @@
     }
 
     function hasAnyStreamDeck() {
-      return state.decks.some(function (d) { return d.sourceType === 'stream'; });
+      return state.decks.some(function (d) { return d.sourceType === 'stream'; }) ||
+        state.tabs.some(function (t) { return Boolean(t && t.bound); });
     }
 
     function buildYouTubeEmbedUrl(videoId, autoplay, startSec, loc) {
@@ -820,6 +879,243 @@
       var deck = state.decks[idx];
       if (!rt || !deck || !rt.deckGain) return;
       rt.deckGain.gain.value = clampVolume(deck.volume) / 100;
+    }
+
+    function applyTabGain(tabIdx) {
+      var idx = clampDeckIndex(tabIdx);
+      var trt = tabRuntimes[idx];
+      var tab = state.tabs[idx];
+      if (!trt || !tab || !trt.gainNode) return;
+      var target = (tab.bound && tab.playing) ? (clampVolume(tab.volume) / 100) : 0;
+      try {
+        if (audioCtx && typeof trt.gainNode.gain.setTargetAtTime === 'function') {
+          trt.gainNode.gain.setTargetAtTime(target, audioCtx.currentTime, 0.03);
+          return;
+        }
+      } catch (e) {}
+      trt.gainNode.gain.value = target;
+    }
+
+    function teardownTabStream(tabIdx, skipCloseCalls) {
+      var idx = clampDeckIndex(tabIdx);
+      var trt = tabRuntimes[idx];
+      var tab = state.tabs[idx];
+      if (trt) {
+        if (trt.audioTrack && trt.onEnded) {
+          try { trt.audioTrack.removeEventListener('ended', trt.onEnded); } catch (e) {}
+        }
+        trt.onEnded = null;
+        if (trt.sourceNode) {
+          try { trt.sourceNode.disconnect(); } catch (e) {}
+          trt.sourceNode = null;
+        }
+        if (trt.gainNode) {
+          try { trt.gainNode.disconnect(); } catch (e) {}
+          trt.gainNode = null;
+        }
+        if (trt.mediaStream) {
+          try {
+            trt.mediaStream.getTracks().forEach(function (track) {
+              try { track.stop(); } catch (e) {}
+            });
+          } catch (e) {}
+          trt.mediaStream = null;
+        }
+        trt.audioTrack = null;
+        trt.statusText = '';
+      }
+      if (tab) {
+        tab.bound = false;
+        tab.playing = false;
+        tab.title = '';
+        tab.updatedAt = Date.now();
+      }
+      if (!skipCloseCalls && !hasAnyStreamDeck() && activeBgFadeOuts === 0) {
+        closeAllMediaCalls();
+      }
+    }
+
+    function bindTabStream(tabIdx) {
+      if (!isDm) return Promise.resolve(false);
+      var idx = clampDeckIndex(tabIdx);
+      var trt = tabRuntimes[idx];
+      var tab = state.tabs[idx];
+      if (!trt || !tab) return Promise.resolve(false);
+
+      if (!global.navigator || !global.navigator.mediaDevices || typeof global.navigator.mediaDevices.getDisplayMedia !== 'function') {
+        trt.errorText = 'Tab audio capture requires a desktop Chromium browser (Chrome or Edge).';
+        notify(true, idx);
+        return Promise.resolve(false);
+      }
+
+      trt.errorText = '';
+      trt.statusText = 'Opening tab picker...';
+
+      var requestStream = function () {
+        return global.navigator.mediaDevices.getDisplayMedia({
+          video: { displaySurface: 'browser' },
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+          },
+          preferCurrentTab: false,
+          selfBrowserSurface: 'exclude',
+          monitorTypeSurfaces: 'exclude',
+          surfaceSwitching: 'include',
+        }).catch(function (firstErr) {
+          if (firstErr && (firstErr.name === 'TypeError' || firstErr.name === 'OverconstrainedError')) {
+            return global.navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+          }
+          throw firstErr;
+        });
+      };
+
+      var mediaPromise;
+      try {
+        mediaPromise = requestStream();
+      } catch (syncErr) {
+        mediaPromise = Promise.reject(syncErr);
+      }
+      notify(true, idx);
+
+      return mediaPromise.then(function (stream) {
+        if (destroyed) {
+          try { stream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
+          return false;
+        }
+        // Discard captured video tracks immediately — we only stream audio
+        stream.getVideoTracks().forEach(function (vt) {
+          try { vt.stop(); } catch (e) {}
+          try { stream.removeTrack(vt); } catch (e) {}
+        });
+        var audioTracks = stream.getAudioTracks();
+        if (!audioTracks || !audioTracks.length) {
+          try { stream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
+          trt.statusText = '';
+          trt.errorText = 'No audio track shared. Enable "Share tab audio" when selecting the tab.';
+          notify(true, idx);
+          return false;
+        }
+
+        teardownTabStream(idx, true);
+        ensureAudioGraph();
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(function () {});
+        }
+
+        var audioTrack = audioTracks[0];
+        var sourceNode = audioCtx.createMediaStreamSource(stream);
+        var gainNode = audioCtx.createGain();
+        gainNode.gain.value = clampVolume(tab.volume) / 100;
+        // Connect straight to streamDest (not monitorGain) to avoid double-audio echo on the DM's speakers
+        sourceNode.connect(gainNode);
+        gainNode.connect(streamDest);
+
+        var onEnded = function () {
+          if (destroyed || trt.audioTrack !== audioTrack) return;
+          teardownTabStream(idx, false);
+          trt.errorText = '';
+          emitState();
+          notify(false, idx);
+        };
+        audioTrack.addEventListener('ended', onEnded);
+
+        trt.mediaStream = stream;
+        trt.audioTrack = audioTrack;
+        trt.onEnded = onEnded;
+        trt.sourceNode = sourceNode;
+        trt.gainNode = gainNode;
+        trt.statusText = '';
+        trt.errorText = '';
+
+        var cleanLabel = String(audioTrack.label || '').trim() || ('Browser Tab ' + (idx + 1));
+        tab.bound = true;
+        tab.playing = true;
+        tab.title = cleanLabel;
+        tab.updatedAt = Date.now();
+
+        applyTabGain(idx);
+        syncCallsToAllRemotePeers();
+        emitState();
+        notify(false, idx);
+        return true;
+      }).catch(function (err) {
+        if (destroyed) return false;
+        trt.statusText = '';
+        var errName = (err && err.name) ? String(err.name) : '';
+        var errMsg = (err && err.message) ? String(err.message) : '';
+        var msgLower = errMsg.toLowerCase();
+        var isPolicyBlocked = msgLower.indexOf('policy') !== -1 ||
+          msgLower.indexOf('disallowed') !== -1 ||
+          msgLower.indexOf('display-capture') !== -1;
+        if (isPolicyBlocked) {
+          trt.errorText = 'Tab capture is blocked inside this embedded preview frame. Open the app directly in its own Chrome or Edge tab to pick and stream browser tab audio.';
+        } else if (errName === 'AbortError' || (errName === 'NotAllowedError' && msgLower.indexOf('permission denied') !== -1)) {
+          trt.errorText = '';
+        } else {
+          trt.errorText = errMsg || 'Unable to capture tab audio.';
+        }
+        notify(true, idx);
+        return false;
+      });
+    }
+
+    function playTab(tabIdx) {
+      if (!isDm) return;
+      var idx = clampDeckIndex(tabIdx);
+      var tab = state.tabs[idx];
+      var trt = tabRuntimes[idx];
+      if (!tab || !tab.bound || !trt || !trt.mediaStream) return;
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(function () {});
+      }
+      tab.playing = true;
+      tab.updatedAt = Date.now();
+      applyTabGain(idx);
+      emitState();
+      notify(true, idx);
+    }
+
+    function pauseTab(tabIdx) {
+      if (!isDm) return;
+      var idx = clampDeckIndex(tabIdx);
+      var tab = state.tabs[idx];
+      if (!tab || !tab.bound) return;
+      tab.playing = false;
+      tab.updatedAt = Date.now();
+      applyTabGain(idx);
+      emitState();
+      notify(true, idx);
+    }
+
+    function toggleTabPlay(tabIdx) {
+      var idx = clampDeckIndex(tabIdx);
+      var tab = state.tabs[idx];
+      if (!tab || !tab.bound) return;
+      if (tab.playing) pauseTab(idx);
+      else playTab(idx);
+    }
+
+    function setTabVolume(tabIdx, vol, localOnly) {
+      if (!isDm) return;
+      var idx = clampDeckIndex(tabIdx);
+      var tab = state.tabs[idx];
+      if (!tab) return;
+      tab.volume = clampVolume(vol);
+      tab.updatedAt = Date.now();
+      applyTabGain(idx);
+      if (!localOnly) emitState();
+    }
+
+    function clearTabStream(tabIdx) {
+      if (!isDm) return;
+      var idx = clampDeckIndex(tabIdx);
+      var trt = tabRuntimes[idx];
+      if (trt) trt.errorText = '';
+      teardownTabStream(idx, false);
+      emitState();
+      notify(false, idx);
     }
 
     function scheduleStreamFadeIn(idx, customSec) {
@@ -1798,6 +2094,18 @@
       notify(true, idx);
     }
 
+    function setLoop(deckIdx, isLoop) {
+      var idx = clampDeckIndex(deckIdx);
+      var deck = state.decks[idx];
+      if (!isDm) return;
+      var next = Boolean(isLoop);
+      if (deck.loop === next) return;
+      deck.loop = next;
+      syncPlayingDeckPosition(idx);
+      emitState();
+      notify(true, idx);
+    }
+
     function seekTo(deckIdx, sec) {
       var idx = clampDeckIndex(deckIdx);
       var deck = state.decks[idx];
@@ -1998,6 +2306,9 @@
       var normalized = normalizeAmbienceState(nextAmb);
       var prevDecks = state.decks;
       state.bitrateKbps = normalized.bitrateKbps;
+      if (!isDm && Array.isArray(normalized.tabs)) {
+        state.tabs = normalized.tabs;
+      }
 
       var structuralChange = false;
       for (var i = 0; i < DECK_COUNT; i++) {
@@ -2141,6 +2452,9 @@
         destroyRemoteDirectAudio(i);
         teardownDeckStream(i);
       }
+      for (var j = 0; j < TAB_DECK_COUNT; j++) {
+        teardownTabStream(j, true);
+      }
       closeAllMediaCalls();
       teardownRemoteAudio();
       if (audioCtx) {
@@ -2155,10 +2469,17 @@
       play: play,
       pause: pause,
       toggleLoop: toggleLoop,
+      setLoop: setLoop,
       seekTo: seekTo,
       setDeckVolume: setDeckVolume,
       setBitrate: setBitrate,
       stopAndClear: stopAndClear,
+      bindTabStream: bindTabStream,
+      playTab: playTab,
+      pauseTab: pauseTab,
+      toggleTabPlay: toggleTabPlay,
+      setTabVolume: setTabVolume,
+      clearTabStream: clearTabStream,
       setLocalVolume: setLocalVolume,
       setLocalMuted: setLocalMuted,
       unlockAudio: unlockAudio,
@@ -2171,6 +2492,7 @@
 
   global.VTT_AMBIENCE = {
     DECK_COUNT: DECK_COUNT,
+    TAB_DECK_COUNT: TAB_DECK_COUNT,
     FADE_IN_SEC: FADE_IN_SEC,
     FADE_OUT_SEC: FADE_OUT_SEC,
     ACTION_FADE_MS: ACTION_FADE_MS,
@@ -2184,8 +2506,10 @@
     computeFadeMultiplier: computeFadeMultiplier,
     applyOpusBitrateSdp: applyOpusBitrateSdp,
     createEmptyDeck: createEmptyDeck,
+    createEmptyTabDeck: createEmptyTabDeck,
     createDefaultState: createDefaultState,
     normalizeDeck: normalizeDeck,
+    normalizeTabDeck: normalizeTabDeck,
     normalizeAmbienceState: normalizeAmbienceState,
     createController: createController,
   };
