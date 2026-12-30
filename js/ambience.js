@@ -1636,12 +1636,64 @@
     }
 
     /* ---- Local Stream Deck Loader ---- */
-    function startLocalStreamSource(idx, src, title, sourceLabel, isObjectUrl, autoPlay) {
+    function fadeOutAndReleaseDeckSource(idx, fadePrevious) {
+      var rt = runtimes[idx];
+      var prevDeck = state.decks[idx];
+      if (!rt) return;
+      var wasPlaying = Boolean(fadePrevious && prevDeck && prevDeck.playing && prevDeck.sourceType !== 'none');
+      cancelPendingFade(idx);
+
+      if (wasPlaying && prevDeck.sourceType === 'youtube' && rt.ytReady && rt.ytPlayer) {
+        var oldWrap = rt.ytWrap;
+        var oldPlayer = rt.ytPlayer;
+        var oldVol = rt.ytLastVol > 0 ? rt.ytLastVol : getEffectiveYtVolume(idx);
+        rt.ytLoadSeq += 1;
+        rt.ytWrap = null;
+        rt.ytHost = null;
+        rt.ytPlayer = null;
+        rt.ytReady = false;
+        rt.ytLoadedId = '';
+        rt.ytLastVol = -1;
+        fadeOutAndDestroyYtPlayer(oldWrap, oldPlayer, oldVol, ACTION_FADE_MS);
+      } else {
+        destroyYtPlayer(idx);
+      }
+
+      if (wasPlaying && prevDeck.sourceType === 'remote' && rt.remoteDirectAudioEl) {
+        var oldRemoteEl = rt.remoteDirectAudioEl;
+        rt.remoteDirectAudioEl = null;
+        rt.remoteDirectLoadedUrl = '';
+        rt.remoteDirectLastVol = -1;
+        fadeOutAndDestroyRemoteDirect(oldRemoteEl, ACTION_FADE_MS);
+      } else {
+        destroyRemoteDirectAudio(idx);
+      }
+
+      if (wasPlaying && prevDeck.sourceType === 'stream' && rt.localAudioEl) {
+        var oldAudio = rt.localAudioEl;
+        var oldSrc = rt.sourceNode;
+        var oldDeckGain = rt.deckGain;
+        var oldFadeGain = rt.fadeGain;
+        var oldObjUrl = rt.localObjectUrl;
+        rt.localAudioEl = null;
+        rt.sourceNode = null;
+        rt.deckGain = null;
+        rt.fadeGain = null;
+        rt.localObjectUrl = null;
+        rt.fadeScheduledForEnd = false;
+        rt.isPendingUrl = false;
+        rt.streamAutoPlayPending = false;
+        fadeOutAndTearDownStreamBranch(oldAudio, oldSrc, oldDeckGain, oldFadeGain, oldObjUrl, ACTION_FADE_MS);
+      } else {
+        teardownDeckStream(idx);
+      }
+    }
+
+    function startLocalStreamSource(idx, src, title, sourceLabel, isObjectUrl, autoPlay, opts) {
       var rt = runtimes[idx];
       var deck = state.decks[idx];
-      destroyYtPlayer(idx);
-      destroyRemoteDirectAudio(idx);
-      teardownDeckStream(idx);
+      var prevLoop = deck ? Boolean(deck.loop) : true;
+      fadeOutAndReleaseDeckSource(idx, true);
       rt.errorText = '';
       rt.isBuffering = Boolean(autoPlay);
       rt.statusText = autoPlay ? 'Buffering...' : '';
@@ -1688,7 +1740,7 @@
       deck.sourceUrl = sourceLabel;
       deck.youtubeId = '';
       deck.title = title || 'Audio Stream';
-      deck.loop = true; // Default Loop ON for all track sources!
+      deck.loop = (opts && opts.preserveLoop) ? prevLoop : true;
       deck.playing = Boolean(autoPlay);
       deck.positionSec = 0;
       deck.durationSec = 0;
@@ -1835,11 +1887,11 @@
       startLocalStreamSource(idx, safeUrl, getUrlTitle(safeUrl), safeUrl, false, shouldPlay);
     }
 
-    function loadLocalFile(deckIdx, file) {
+    function loadLocalFile(deckIdx, file, opts) {
       if (!isDm || !file) return;
       var idx = clampDeckIndex(deckIdx);
       var objUrl = URL.createObjectURL(file);
-      startLocalStreamSource(idx, objUrl, getFilenameLabel(file), 'local:' + file.name, true, true);
+      startLocalStreamSource(idx, objUrl, getFilenameLabel(file), 'local:' + file.name, true, true, opts);
     }
 
     function cancelPendingFade(idx) {
@@ -2165,54 +2217,7 @@
       var idx = clampDeckIndex(deckIdx);
       if (!isDm) return;
       var rt = runtimes[idx];
-      var prevDeck = state.decks[idx];
-      var wasPlaying = Boolean(prevDeck && prevDeck.playing);
-      cancelPendingFade(idx);
-
-      if (wasPlaying && prevDeck.sourceType === 'youtube' && rt.ytReady && rt.ytPlayer) {
-        var oldWrap = rt.ytWrap;
-        var oldPlayer = rt.ytPlayer;
-        var oldVol = rt.ytLastVol > 0 ? rt.ytLastVol : getEffectiveYtVolume(idx);
-        rt.ytLoadSeq += 1;
-        rt.ytWrap = null;
-        rt.ytHost = null;
-        rt.ytPlayer = null;
-        rt.ytReady = false;
-        rt.ytLoadedId = '';
-        rt.ytLastVol = -1;
-        fadeOutAndDestroyYtPlayer(oldWrap, oldPlayer, oldVol, ACTION_FADE_MS);
-      } else {
-        destroyYtPlayer(idx);
-      }
-
-      if (wasPlaying && prevDeck.sourceType === 'remote' && rt.remoteDirectAudioEl) {
-        var oldRemoteEl = rt.remoteDirectAudioEl;
-        rt.remoteDirectAudioEl = null;
-        rt.remoteDirectLoadedUrl = '';
-        rt.remoteDirectLastVol = -1;
-        fadeOutAndDestroyRemoteDirect(oldRemoteEl, ACTION_FADE_MS);
-      } else {
-        destroyRemoteDirectAudio(idx);
-      }
-
-      if (wasPlaying && prevDeck.sourceType === 'stream' && rt.localAudioEl) {
-        var oldAudio = rt.localAudioEl;
-        var oldSrc = rt.sourceNode;
-        var oldDeckGain = rt.deckGain;
-        var oldFadeGain = rt.fadeGain;
-        var oldObjUrl = rt.localObjectUrl;
-        rt.localAudioEl = null;
-        rt.sourceNode = null;
-        rt.deckGain = null;
-        rt.fadeGain = null;
-        rt.localObjectUrl = null;
-        rt.fadeScheduledForEnd = false;
-        rt.isPendingUrl = false;
-        rt.streamAutoPlayPending = false;
-        fadeOutAndTearDownStreamBranch(oldAudio, oldSrc, oldDeckGain, oldFadeGain, oldObjUrl, ACTION_FADE_MS);
-      } else {
-        teardownDeckStream(idx);
-      }
+      fadeOutAndReleaseDeckSource(idx, true);
 
       state.decks[idx] = createEmptyDeck(idx);
       rt.statusText = '';

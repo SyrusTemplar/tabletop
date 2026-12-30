@@ -77,7 +77,7 @@
     'GRID_COLS=30',
     'GRID_ROWS=30',
     'SQUARE_DPI=70',
-    'GRID_COLOR=#e2e8f0',
+    'GRID_COLOR=#ffffff',
     'GRID_OPACITY=0.28',
     'BATTLEMAP_URL=images/battlemap_stone_keep_1796366930073.jpg',
     '',
@@ -329,6 +329,14 @@
     return applyTheme(getTheme() === 'theme-light' ? 'theme-dark' : 'theme-light');
   }
 
+  function getDefaultBgColor(theme) {
+    return (theme || getTheme()) === 'theme-light' ? '#ffffff' : '#000000';
+  }
+
+  function getDefaultGridColor(theme) {
+    return (theme || getTheme()) === 'theme-light' ? '#000000' : '#ffffff';
+  }
+
   function escapeHtml(str) {
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;')
@@ -549,6 +557,8 @@
     getTheme: getTheme,
     applyTheme: applyTheme,
     toggleTheme: toggleTheme,
+    getDefaultBgColor: getDefaultBgColor,
+    getDefaultGridColor: getDefaultGridColor,
     escapeHtml: escapeHtml,
   };
 })(window);

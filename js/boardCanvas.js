@@ -636,7 +636,7 @@
         ctx.scale(state.zoom, state.zoom);
 
         var hasBgImage = Boolean(room.bgImageUrl && String(room.bgImageUrl).trim());
-        var boardFill = room.bgColor || (isLight ? '#dbe6ec' : '#18181b');
+        var boardFill = room.bgColor || (isLight ? '#ffffff' : '#000000');
         ctx.fillStyle = boardFill;
         ctx.fillRect(0, 0, bw, bh);
 
@@ -660,7 +660,7 @@
 
         // Grid lines
         ctx.save();
-        ctx.strokeStyle = room.gridColor || (isLight ? '#184a72' : '#e2e8f0');
+        ctx.strokeStyle = room.gridColor || (isLight ? '#000000' : '#ffffff');
         ctx.globalAlpha = room.gridOpacity;
         ctx.lineWidth = 1 / state.zoom;
         ctx.beginPath();
@@ -1403,7 +1403,7 @@
           return;
         }
       }
-      if (e.button === 2 && state.role === 'dm' && options.onDmContextMenu) return;
+      if (e.button === 2 && state.role === 'dm' && (options.onDmContextMenu || state.toolMode === 'ping')) return;
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
 
       panAnim = null;
@@ -1415,29 +1415,7 @@
         if (e.button === 1) e.preventDefault();
         var col = Math.max(0, Math.min(state.room.gridCols, info.world.x / state.room.cellSize));
         var row = Math.max(0, Math.min(state.room.gridRows, info.world.y / state.room.cellSize));
-        if (e.button === 0 && state.role === 'dm') {
-          clearPendingPing();
-          var pHold = {
-            pointerId: e.pointerId,
-            clientX: e.clientX,
-            clientY: e.clientY,
-            col: col,
-            row: row,
-            startedAt: performance.now(),
-            fired: false,
-            timer: null,
-          };
-          pHold.timer = setTimeout(function () {
-            if (!pendingPing || pendingPing !== pHold || pHold.fired) return;
-            pHold.timer = null;
-            pHold.fired = true;
-            try { if (navigator.vibrate) navigator.vibrate(18); } catch (err) {}
-            options.onPingMap(pHold.col, pHold.row, { focusPlayers: true });
-          }, PING_FOCUS_HOLD_MS);
-          pendingPing = pHold;
-        } else {
-          options.onPingMap(col, row, { focusPlayers: false });
-        }
+        options.onPingMap(col, row, { focusPlayers: false });
         return;
       }
 
@@ -1662,6 +1640,13 @@
       if (cancelMovingItem()) return;
       if (cancelRotatingItem()) return;
       if (cancelAppendFogRect()) return;
+      if (state.role === 'dm' && state.toolMode === 'ping' && options.onPingMap) {
+        var pInfo = computeCellAtClient(e.clientX, e.clientY);
+        var pCol = Math.max(0, Math.min(state.room.gridCols, pInfo.world.x / state.room.cellSize));
+        var pRow = Math.max(0, Math.min(state.room.gridRows, pInfo.world.y / state.room.cellSize));
+        options.onPingMap(pCol, pRow, { focusPlayers: true });
+        return;
+      }
       if (state.role !== 'dm' || !options.onDmContextMenu) return;
       var info = computeCellAtClient(e.clientX, e.clientY);
       var hitTokens = findTokensAtWorld(info.world.x, info.world.y);
@@ -1698,10 +1683,31 @@
       updateZoomLabel();
     }
 
+    function isSupportedPdfFile(file) {
+      if (!file) return false;
+      var t = String(file.type || '').toLowerCase();
+      var n = String(file.name || '').toLowerCase();
+      return t === 'application/pdf' || /\.pdf$/.test(n);
+    }
+
     function normalizeDroppedUrl(raw) {
       var trimmed = String(raw || '').trim();
       if (!trimmed) return '';
       if (trimmed.indexOf('//') === 0) trimmed = 'https:' + trimmed;
+      return C.isValidImageUrl(trimmed) ? trimmed : '';
+    }
+
+    function normalizeDroppedMediaUrl(raw) {
+      var trimmed = String(raw || '').trim();
+      if (!trimmed) return '';
+      if (trimmed.indexOf('//') === 0) trimmed = 'https:' + trimmed;
+      if (/^(javascript|vbscript):/i.test(trimmed)) return '';
+      if (/^data:text\/html/i.test(trimmed)) return '';
+      if (/^data:application\/pdf;base64,/i.test(trimmed)) return trimmed;
+      if (/^https?:\/\//i.test(trimmed)) {
+        var clean = trimmed.split('#')[0].split('?')[0].toLowerCase();
+        if (/\.pdf$/.test(clean) || /\.(png|jpe?g|webp|gif|avif|bmp|svg)$/.test(clean)) return trimmed;
+      }
       return C.isValidImageUrl(trimmed) ? trimmed : '';
     }
 
@@ -1715,8 +1721,14 @@
           var imgs = doc.querySelectorAll('img');
           for (var i = 0; i < imgs.length; i++) {
             var rawSrc = imgs[i].getAttribute('src') || '';
-            var validSrc = normalizeDroppedUrl(rawSrc);
+            var validSrc = normalizeDroppedMediaUrl(rawSrc) || normalizeDroppedUrl(rawSrc);
             if (validSrc) return validSrc;
+          }
+          var links = doc.querySelectorAll('a[href]');
+          for (var k = 0; k < links.length; k++) {
+            var rawHref = links[k].getAttribute('href') || '';
+            var validHref = normalizeDroppedMediaUrl(rawHref);
+            if (validHref) return validHref;
           }
         } catch (e) {}
       }
@@ -1727,7 +1739,7 @@
         for (var j = 0; j < lines.length; j++) {
           var line = lines[j].trim();
           if (!line || line.charAt(0) === '#') continue;
-          var validUri = normalizeDroppedUrl(line);
+          var validUri = normalizeDroppedMediaUrl(line);
           if (validUri) return validUri;
         }
       }
@@ -1735,8 +1747,8 @@
       try { plain = dt.getData('text/plain') || ''; } catch (e) {}
       if (plain) {
         var trimmed = plain.trim();
-        if (trimmed.indexOf('\n') === -1 && /^(https?:\/\/|\/\/|data:image\/)/i.test(trimmed)) {
-          var validPlain = normalizeDroppedUrl(trimmed);
+        if (trimmed.indexOf('\n') === -1 && /^(https?:\/\/|\/\/|data:(image|application\/pdf))/i.test(trimmed)) {
+          var validPlain = normalizeDroppedMediaUrl(trimmed);
           if (validPlain) return validPlain;
         }
       }
@@ -1747,8 +1759,8 @@
       if (state.role !== 'dm') return;
       var types = e.dataTransfer ? Array.from(e.dataTransfer.types || []) : [];
       var hasTokenDrag = Boolean(options.onDropNewToken) && (types.indexOf('application/x-vtt-token') !== -1 || Boolean(activeDragNewToken));
-      var hasFileDrag = Boolean(options.onDropImageFiles) && types.indexOf('Files') !== -1;
-      var hasUrlDrag = Boolean(options.onDropImageUrls) && (
+      var hasFileDrag = (Boolean(options.onDropLightboxFiles) || Boolean(options.onDropImageFiles) || Boolean(options.onDropMapFiles)) && types.indexOf('Files') !== -1;
+      var hasUrlDrag = (Boolean(options.onDropLightboxUrls) || Boolean(options.onDropImageUrls)) && (
         types.indexOf('text/uri-list') !== -1 ||
         types.indexOf('text/html') !== -1 ||
         types.indexOf('text/plain') !== -1
@@ -1756,9 +1768,13 @@
       if (!hasTokenDrag && !hasFileDrag && !hasUrlDrag) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = 'copy';
-      var size = (hasTokenDrag && activeDragNewToken && activeDragNewToken.sizeCells) || 1;
-      var cell = computeDropCell(e.clientX, e.clientY, size);
-      dropPreview = { gridX: cell.gridX, gridY: cell.gridY, sizeCells: size };
+      if (hasTokenDrag) {
+        var size = (activeDragNewToken && activeDragNewToken.sizeCells) || 1;
+        var cell = computeDropCell(e.clientX, e.clientY, size);
+        dropPreview = { gridX: cell.gridX, gridY: cell.gridY, sizeCells: size };
+      } else {
+        dropPreview = null;
+      }
     }
 
     function onDragLeave() { dropPreview = null; }
@@ -1788,39 +1804,99 @@
       }
       activeDragNewToken = null;
 
-      // 2. Check dropped local PC image files.
-      if (options.onDropImageFiles && dt && dt.files && dt.files.length) {
-        var imgFiles = Array.prototype.slice.call(dt.files).filter(function (f) {
-          return C.isSupportedImageFile ? C.isSupportedImageFile(f) : /^image\//i.test(String(f.type || ''));
+      // 2. Check dropped .map files (optionally with accompanying image files).
+      if (options.onDropMapFiles && dt && dt.files && dt.files.length) {
+        var droppedFiles = Array.prototype.slice.call(dt.files);
+        var mapFiles = droppedFiles.filter(function (f) {
+          return /\.map$/i.test(String(f.name || ''));
         });
-        if (imgFiles.length) {
+        if (mapFiles.length) {
           e.preventDefault();
-          var fCell = computeDropCell(e.clientX, e.clientY, 1);
-          options.onDropImageFiles({
-            files: imgFiles,
-            gridX: fCell.gridX,
-            gridY: fCell.gridY,
-            clientX: e.clientX,
-            clientY: e.clientY,
-          });
+          options.onDropMapFiles(droppedFiles);
           return;
         }
       }
 
-      // 3. Check dropped image URL from another browser window/tab.
-      if (options.onDropImageUrls && dt) {
+      // 3. Check dropped local PC image or PDF files (PDFs open directly in Lightbox; images open the battleground Import dialog).
+      if (dt && dt.files && dt.files.length) {
+        var mediaFiles = Array.prototype.slice.call(dt.files).filter(function (f) {
+          var isImg = C.isSupportedImageFile ? C.isSupportedImageFile(f) : /^image\//i.test(String(f.type || ''));
+          return isImg || isSupportedPdfFile(f);
+        });
+        if (mediaFiles.length) {
+          e.preventDefault();
+          var fCell = computeDropCell(e.clientX, e.clientY, 1);
+          var pdfFiles = mediaFiles.filter(function (f) { return isSupportedPdfFile(f); });
+          var imgFiles = mediaFiles.filter(function (f) { return !isSupportedPdfFile(f); });
+          if (pdfFiles.length && options.onDropLightboxFiles) {
+            options.onDropLightboxFiles({
+              files: pdfFiles,
+              gridX: fCell.gridX,
+              gridY: fCell.gridY,
+              clientX: e.clientX,
+              clientY: e.clientY,
+            });
+          }
+          if (imgFiles.length) {
+            if (options.onDropImageFiles) {
+              options.onDropImageFiles({
+                files: imgFiles,
+                gridX: fCell.gridX,
+                gridY: fCell.gridY,
+                clientX: e.clientX,
+                clientY: e.clientY,
+              });
+            } else if (options.onDropLightboxFiles) {
+              options.onDropLightboxFiles({
+                files: imgFiles,
+                gridX: fCell.gridX,
+                gridY: fCell.gridY,
+                clientX: e.clientX,
+                clientY: e.clientY,
+              });
+            }
+          }
+          return;
+        }
+      }
+
+      // 4. Check dropped image or PDF URL from another browser window/tab.
+      if (dt) {
         var droppedUrl = extractDroppedImageUrl(dt);
         if (droppedUrl) {
           e.preventDefault();
           var uCell = computeDropCell(e.clientX, e.clientY, 1);
-          options.onDropImageUrls({
-            urls: [droppedUrl],
-            gridX: uCell.gridX,
-            gridY: uCell.gridY,
-            clientX: e.clientX,
-            clientY: e.clientY,
-          });
-          return;
+          var isPdfUrl = /^data:application\/pdf/i.test(droppedUrl) || /\.pdf(?:[?#]|$)/i.test(droppedUrl.split('#')[0].split('?')[0]);
+          if (isPdfUrl && options.onDropLightboxUrls) {
+            options.onDropLightboxUrls({
+              urls: [droppedUrl],
+              gridX: uCell.gridX,
+              gridY: uCell.gridY,
+              clientX: e.clientX,
+              clientY: e.clientY,
+            });
+            return;
+          }
+          if (!isPdfUrl && options.onDropImageUrls) {
+            options.onDropImageUrls({
+              urls: [droppedUrl],
+              gridX: uCell.gridX,
+              gridY: uCell.gridY,
+              clientX: e.clientX,
+              clientY: e.clientY,
+            });
+            return;
+          }
+          if (options.onDropLightboxUrls) {
+            options.onDropLightboxUrls({
+              urls: [droppedUrl],
+              gridX: uCell.gridX,
+              gridY: uCell.gridY,
+              clientX: e.clientX,
+              clientY: e.clientY,
+            });
+            return;
+          }
         }
       }
     }

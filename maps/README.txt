@@ -1,5 +1,5 @@
-Place your custom .txt map initialization files in this folder and list their filenames inside public/maps/index.json for GitHub Pages hosting.
-Each .txt file can define:
+Place your custom .map map initialization files in this folder and list their filenames inside maps/index.json for static hosting.
+Each .map file can define:
   ROOM_NAME=<Title of the room>
   GRID_COLS=<Number of columns, e.g. 30 (labeled A, B, C...)>
   GRID_ROWS=<Number of rows/lines, e.g. 30 (labeled 1, 2, 3...)>
@@ -12,4 +12,4 @@ Each .txt file can define:
   AMBIENCE2=<SourceURL> | <Volume 0-100> | <Loop 1=on,0=off> | <AutoPlay 1=play,0=wait> | <Optional Title>
   AMBIENCE3=<SourceURL> | <Volume 0-100> | <Loop 1=on,0=off> | <AutoPlay 1=play,0=wait> | <Optional Title>
 
-You can also configure a board live in the DM Manager panel and click "Export .txt" to generate a file ready to drop into this folder.
+You can also configure a board live in the Map Tools panel and click "Download .map" to generate a file ready to drop into this folder.

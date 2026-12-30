@@ -1,4 +1,4 @@
-/* Chessboard coordinate conversion, .txt map parser/serializer, and static/remote loaders */
+/* Chessboard coordinate conversion, .map map parser/serializer, and static/remote loaders */
 (function (global) {
   var C = global.VTT_CONSTANTS;
 
@@ -142,16 +142,18 @@
       gridCols: 30,
       gridRows: 30,
       squareDpi: 70,
-      gridColor: '#e2e8f0',
+      gridColor: C.getDefaultGridColor ? C.getDefaultGridColor() : '#ffffff',
       gridOpacity: 0.28,
       fogExtend: 0,
       game: 'D&D',
-      bgColor: '#18181b',
+      bgColor: C.getDefaultBgColor ? C.getDefaultBgColor() : '#000000',
       battlemapUrl: C.MAP_PRESETS[0].url,
       tokens: [],
       items: [],
       fogItems: [],
       ambience: [],
+      hasBgColor: false,
+      hasGridColor: false,
     };
     var hasBgUrl = false;
     var hasBgColor = false;
@@ -173,7 +175,7 @@
       switch (key) {
         case 'ROOM_NAME':
         case 'NAME':
-          if (val) config.roomName = sanitizeSingleLine(val, false).slice(0, 60);
+          config.roomName = val ? sanitizeSingleLine(val, false).slice(0, 60) : '';
           break;
         case 'GRID_COLS':
         case 'COLS':
@@ -192,7 +194,10 @@
           config.squareDpi = clamp(Math.round(Number(val)), 28, 160, config.squareDpi);
           break;
         case 'GRID_COLOR':
-          if (/^#[0-9a-fA-F]{6}$/.test(val)) config.gridColor = val;
+          if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+            config.gridColor = val;
+            config.hasGridColor = true;
+          }
           break;
         case 'GRID_OPACITY':
           config.gridOpacity = clamp(Number(val), 0, 0.85, config.gridOpacity);
@@ -210,6 +215,7 @@
         case 'BOARD_COLOR':
           if (/^#[0-9a-fA-F]{6}$/.test(val)) {
             config.bgColor = val;
+            config.hasBgColor = true;
             hasBgColor = true;
           }
           break;
@@ -471,7 +477,7 @@
   }
 
   function serializeMapConfigText(room, tokens, items, fogItems, ambience) {
-    var safeRoomName = sanitizeSingleLine(room.name || 'Tabletop Encounter', false).slice(0, 60);
+    var safeRoomName = sanitizeSingleLine(room.name || '', false).slice(0, 60);
     var header = [
       '# Ironbound Table - Map Initialization File',
       '# Generated from board configuration. Load anytime; uploaded PC images are embedded inside this file.',
@@ -479,11 +485,11 @@
       'GRID_COLS=' + room.gridCols,
       'GRID_ROWS=' + room.gridRows,
       'SQUARE_DPI=' + room.cellSize,
-      'GRID_COLOR=' + (room.gridColor || '#e2e8f0'),
+      'GRID_COLOR=' + (room.gridColor || (C.getDefaultGridColor ? C.getDefaultGridColor() : '#ffffff')),
       'GRID_OPACITY=' + room.gridOpacity,
       'FOGEXTEND=' + normalizeFogExtend(room.fogExtend),
       'GAME=' + normalizeGame(room.game),
-      'BG_COLOR=' + (room.bgColor || '#18181b'),
+      'BG_COLOR=' + (room.bgColor || (C.getDefaultBgColor ? C.getDefaultBgColor() : '#000000')),
       'BATTLEMAP_URL=' + serializeImageRef(room.bgImageUrl || ''),
       '',
       '# PLAYERTOKEN = Name | PlayerName(optional) | ImageURL | Size | ChessLocation | RingColor | Conditions | InitiativeMod | Notes',
@@ -573,14 +579,14 @@
   }
 
   async function listStaticPremadeMaps() {
-    var filenames = ['stone_keep.txt'];
+    var filenames = ['stone_keep.map'];
     try {
       var manifestRes = await fetch(C.resolveAssetUrl('maps/index.json'), { cache: 'no-store' });
       if (manifestRes.ok) {
         var parsed = await manifestRes.json();
         if (Array.isArray(parsed)) {
           filenames = parsed
-            .filter(function (x) { return typeof x === 'string' && x.endsWith('.txt') && x.indexOf('..') === -1; })
+            .filter(function (x) { return typeof x === 'string' && (x.endsWith('.map') || x.endsWith('.txt')) && x.indexOf('..') === -1; })
             .sort();
         }
       }
@@ -596,7 +602,7 @@
           var res = await fetch(C.resolveAssetUrl('maps/' + filename), { cache: 'no-store' });
           if (res.ok) rawText = await res.text();
         } catch (e) {}
-        if (!rawText && filename === 'stone_keep.txt') {
+        if (!rawText && (filename === 'stone_keep.map' || filename === 'stone_keep.txt')) {
           rawText = C.DEFAULT_STONE_KEEP_TXT;
         }
         if (!rawText) return;
@@ -628,7 +634,7 @@
       var res = await fetch(C.resolveAssetUrl('maps/' + clean), { cache: 'no-store' });
       if (res.ok) return await res.text();
     } catch (e) {}
-    if (clean === 'stone_keep.txt') return C.DEFAULT_STONE_KEEP_TXT;
+    if (clean === 'stone_keep.map' || clean === 'stone_keep.txt') return C.DEFAULT_STONE_KEEP_TXT;
     return null;
   }
 
@@ -653,7 +659,7 @@
       if (text.length > 20 * 1024 * 1024) throw new Error('Remote text file exceeds 20 MB limit.');
       return text;
     } catch (err) {
-      if (err && err.name === 'AbortError') throw new Error('Timed out fetching remote .txt file.');
+      if (err && err.name === 'AbortError') throw new Error('Timed out fetching remote .map file.');
       if (err instanceof TypeError) {
         throw new Error('Could not fetch remote URL (check CORS headers on the remote server or use https://).');
       }
@@ -693,8 +699,9 @@
   async function bundleTxtWithLocalFiles(fileList) {
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) throw new Error('No files selected.');
-    var txtFiles = files.filter(function (f) { return /\.txt$/i.test(String(f.name || '')); });
-    if (!txtFiles.length) throw new Error('Select a .txt map initialization file (optionally with its image files).');
+    var mapFiles = files.filter(function (f) { return /\.map$/i.test(String(f.name || '')); });
+    var txtFiles = mapFiles.length ? mapFiles : files.filter(function (f) { return /\.txt$/i.test(String(f.name || '')); });
+    if (!txtFiles.length) throw new Error('Select a .map map initialization file (optionally with its image files).');
     var txtFile = txtFiles[0];
 
     var byRelPath = {};

@@ -7,6 +7,7 @@
   var BOARD = global.VTT_BOARD;
   var DICE_3D = global.VTT_DICE_3D;
   var AMB = global.VTT_AMBIENCE;
+  var H = global.VTT_HANDOUTS;
   var document = global.document;
 
   var SVG = {
@@ -124,41 +125,6 @@
     );
   }
 
-  function pasteLinkBtnHtml(btnId) {
-    return '<button id="' + btnId + '" type="button" class="link-accent">Paste Link</button>';
-  }
-
-  function bindPasteLinkButton(btnId, targetInputId, onNotify) {
-    var btn = document.getElementById(btnId);
-    if (!btn) return;
-    btn.addEventListener('click', function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      var inp = document.getElementById(targetInputId);
-      if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
-        if (inp) inp.focus();
-        if (onNotify) onNotify('Clipboard paste unavailable — press Ctrl+V in the field.', true);
-        return;
-      }
-      // Call readText() synchronously inside the click gesture so browsers paste directly
-      navigator.clipboard.readText().then(function (raw) {
-        var txt = String(raw || '').trim();
-        if (inp) {
-          inp.value = '';
-          inp.value = txt;
-          try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (evErr) {}
-        }
-        if (!txt) {
-          if (onNotify) onNotify('Clipboard is empty.', true);
-          return;
-        }
-        if (onNotify) onNotify('Pasted link from clipboard', false);
-      }).catch(function () {
-        if (inp) inp.focus();
-        if (onNotify) onNotify('Clipboard access denied — press Ctrl+V in the field.', true);
-      });
-    });
-  }
 
   function condStripHtml(conditions) {
     var list = C.normalizeConditions ? C.normalizeConditions(conditions) : [];
@@ -417,27 +383,27 @@
       '      <form id="dm-host-form" class="stack-md">' +
       '        <div class="surface-box stack-sm">' +
       '          <div class="row-between" style="flex-wrap:wrap;gap:8px">' +
-      '            <span class="row" style="font-size:12px;font-weight:700">' + SVG.file + '<span>Initialization Text File (.txt)</span></span>' +
+      '            <span class="row" style="font-size:12px;font-weight:700">' + SVG.file + '<span>Map Initialization File</span></span>' +
       '            <div class="row">' +
-      '              <label class="btn sm primary" style="cursor:pointer" title="Select a .txt file (optionally together with its image files)">' + SVG.upload + '<span>Upload .txt</span><input id="dm-txt-upload" type="file" accept=".txt,text/plain,image/*" multiple class="hidden"></label>' +
-      '              <label class="btn sm surface" style="cursor:pointer" title="Select a folder containing a .txt file and its images"><span>Folder</span><input id="dm-folder-upload" type="file" webkitdirectory directory multiple class="hidden"></label>' +
+      '              <label class="btn sm primary" style="cursor:pointer" title="Select a .map file (optionally together with its image files)">' + SVG.upload + '<span>Upload .map</span><input id="dm-txt-upload" type="file" accept=".map,.txt,text/plain,image/*" multiple class="hidden"></label>' +
+      '              <label class="btn sm surface" style="cursor:pointer" title="Select a folder containing a .map file and its images"><span>Folder</span><input id="dm-folder-upload" type="file" webkitdirectory directory multiple class="hidden"></label>' +
       '              <button id="dm-blank-btn" type="button" class="btn sm surface" title="Reset to solid background color and grid">Blank Map</button>' +
       '            </div>' +
       '          </div>' +
       '          <div class="row">' +
-      '            <div class="input-with-icon">' + SVG.globe + '<input id="dm-remote-url" class="input sm mono" type="url" placeholder="Remote .txt URL (https://example.com/maps/keep.txt)"></div>' +
+      '            <div class="input-with-icon">' + SVG.globe + '<input id="dm-remote-url" class="input sm mono" type="url" placeholder="Remote .map URL (https://example.com/maps/keep.map)"></div>' +
       '            <button id="dm-load-url" type="button" class="btn sm surface">Load URL</button>' +
       '          </div>' +
       '          <div id="dm-map-chips" class="row-wrap hidden"></div>' +
       '        </div>' +
       '        <div class="grid-2">' +
-      '          <div><label class="field-label" for="dm-room-name">Room Title</label><input id="dm-room-name" class="input" type="text" maxlength="60" required value="Stone Keep Encounter"></div>' +
-      '          <div><label class="field-label" for="dm-name">DM Display Name</label><input id="dm-name" class="input" type="text" maxlength="40" required value="Dungeon Master"></div>' +
+      '          <div><label class="field-label" for="dm-room-name">Room Title</label><input id="dm-room-name" class="input" type="text" maxlength="60" placeholder="Optional room title" value=""></div>' +
+      '          <div><label class="field-label" for="dm-name">DM Display Name</label><input id="dm-name" class="input" type="text" maxlength="40" placeholder="Optional DM name" value=""></div>' +
       '        </div>' +
       '        <div><label class="field-label" for="dm-passcode">Co-DM Passcode (optional — auto-generated if blank)</label><input id="dm-passcode" class="input" type="password" maxlength="64" placeholder="Secret passcode if you connect a second DM device"></div>' +
-      '        <div class="grid-2">' +
-      '          <div><div class="row-between"><label class="field-label" for="dm-bg-url">Battlemap Link (optional — blank for solid color + grid)</label><span class="row">' + pasteLinkBtnHtml('dm-bg-paste') + uploadLinkHtml('dm-bg-upload', 'Upload') + '</span></div><input id="dm-bg-url" class="input mono" type="text" placeholder="URL, uploaded image, or blank for grid + color" value="' + C.escapeHtml(C.MAP_PRESETS[0].url) + '"></div>' +
-      '          <div><label class="field-label" for="dm-bg-color">Background Color (when no image)</label><input id="dm-bg-color" type="color" value="#18181b" style="width:100%;height:42px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-input);cursor:pointer"></div>' +
+      '        <div class="grid-2 align-end">' +
+      '          <div class="field-col"><div class="field-label-row"><label class="field-label" for="dm-bg-url">Battlemap Link (optional — blank for solid color + grid)</label>' + uploadLinkHtml('dm-bg-upload', 'Upload') + '</div><input id="dm-bg-url" class="input mono dm-bg-input-match" type="text" placeholder="URL, uploaded image, or blank for grid + color" value=""></div>' +
+      '          <div class="field-col"><label class="field-label" for="dm-bg-color">Background Color (when no image)</label><input id="dm-bg-color" type="color" value="' + C.escapeHtml(C.getDefaultBgColor()) + '" style="width:100%;height:42px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-input);cursor:pointer"></div>' +
       '        </div>' +
       '        <div class="grid-3">' +
       '          <div><label class="field-label" for="dm-cols">Columns (A, B...)</label><input id="dm-cols" class="input mono" type="number" min="4" max="52" value="30"></div>' +
@@ -473,6 +439,19 @@
     var rowsEl = document.getElementById('dm-rows');
     var dpiEl = document.getElementById('dm-dpi');
 
+    var bgColorCustomized = false;
+    function syncDmEntryBgColorDefault(theme) {
+      if (!bgColorCustomized && document.body.contains(bgColorEl)) {
+        bgColorEl.value = C.getDefaultBgColor(theme);
+      }
+    }
+    function onDmEntryThemeChange(ev) {
+      syncDmEntryBgColorDefault(ev && ev.detail);
+    }
+    window.addEventListener('vtt-theme-change', onDmEntryThemeChange);
+    bgColorEl.addEventListener('input', function () { bgColorCustomized = true; });
+    bgColorEl.addEventListener('change', function () { bgColorCustomized = true; });
+
     function showErr(msg) {
       if (!msg) { errEl.classList.add('hidden'); return; }
       errEl.textContent = msg;
@@ -480,7 +459,7 @@
     }
 
     function renderChips() {
-      var customMaps = premadeMaps.filter(function (m) { return m.filename !== 'stone_keep.txt'; });
+      var customMaps = premadeMaps.filter(function (m) { return m.filename !== 'stone_keep.map' && m.filename !== 'stone_keep.txt'; });
       if (!customMaps.length) {
         chipsEl.innerHTML = '';
         chipsEl.classList.add('hidden');
@@ -508,7 +487,13 @@
             rowsEl.value = found.gridRows;
             dpiEl.value = found.squareDpi;
             bgUrlEl.value = found.battlemapUrl;
-            if (found.bgColor) bgColorEl.value = found.bgColor;
+            if (found.hasBgColor && found.bgColor) {
+              bgColorEl.value = found.bgColor;
+              bgColorCustomized = true;
+            } else {
+              bgColorCustomized = false;
+              bgColorEl.value = C.getDefaultBgColor();
+            }
           }
           renderChips();
         });
@@ -520,6 +505,8 @@
       selectedMapFile = '';
       loadedConfigText = '';
       bgUrlEl.value = '';
+      bgColorCustomized = false;
+      bgColorEl.value = C.getDefaultBgColor();
       renderChips();
     });
 
@@ -530,9 +517,6 @@
     });
 
     bindImageUploadInput('dm-bg-upload', 'dm-bg-url', 'bg', function (msg, isErr) {
-      if (isErr) showErr(msg); else showErr('');
-    });
-    bindPasteLinkButton('dm-bg-paste', 'dm-bg-url', function (msg, isErr) {
       if (isErr) showErr(msg); else showErr('');
     });
 
@@ -550,13 +534,19 @@
         rowsEl.value = parsed.gridRows;
         dpiEl.value = parsed.squareDpi;
         bgUrlEl.value = parsed.battlemapUrl;
-        if (parsed.bgColor) bgColorEl.value = parsed.bgColor;
+        if (parsed.hasBgColor && parsed.bgColor) {
+          bgColorEl.value = parsed.bgColor;
+          bgColorCustomized = true;
+        } else {
+          bgColorCustomized = false;
+          bgColorEl.value = C.getDefaultBgColor();
+        }
         if (bundled.missingNames.length) {
-          showErr('Loaded ' + bundled.txtName + ', but missing local image file(s): ' + bundled.missingNames.slice(0, 6).join(', ') + '. Select them together with the .txt or use Folder.');
+          showErr('Loaded ' + bundled.txtName + ', but missing local image file(s): ' + bundled.missingNames.slice(0, 6).join(', ') + '. Select them together with the .map or use Folder.');
         }
         renderChips();
       } catch (err) {
-        showErr((err && err.message) || 'Could not load map text file.');
+        showErr((err && err.message) || 'Could not load map file.');
       } finally {
         e.target.value = '';
       }
@@ -567,7 +557,7 @@
 
     document.getElementById('dm-load-url').addEventListener('click', async function () {
       var url = document.getElementById('dm-remote-url').value.trim();
-      if (!url) { showErr('Enter a remote .txt file URL first.'); return; }
+      if (!url) { showErr('Enter a remote .map file URL first.'); return; }
       showErr('');
       var loadBtn = document.getElementById('dm-load-url');
       loadBtn.disabled = true;
@@ -582,7 +572,13 @@
         rowsEl.value = parsed.gridRows;
         dpiEl.value = parsed.squareDpi;
         bgUrlEl.value = parsed.battlemapUrl;
-        if (parsed.bgColor) bgColorEl.value = parsed.bgColor;
+        if (parsed.hasBgColor && parsed.bgColor) {
+          bgColorEl.value = parsed.bgColor;
+          bgColorCustomized = true;
+        } else {
+          bgColorCustomized = false;
+          bgColorEl.value = C.getDefaultBgColor();
+        }
         renderChips();
       } catch (err) {
         showErr((err && err.message) || 'Could not load remote text file.');
@@ -620,6 +616,7 @@
           signalingServer: dmServerVal,
           onStatus: function (msg) { hostBtn.querySelector('span').textContent = msg; },
         });
+        window.removeEventListener('vtt-theme-change', onDmEntryThemeChange);
         renderGameRoom(hosted);
       } catch (err) {
         showErr((err && err.message) || 'Could not open PeerJS host room.');
@@ -633,7 +630,7 @@
       showErr('');
       var code = document.getElementById('rejoin-code').value.trim().toUpperCase();
       var pass = document.getElementById('rejoin-pass').value;
-      var dmName = document.getElementById('dm-name').value.trim() || 'Dungeon Master';
+      var dmName = document.getElementById('dm-name').value.trim();
       var rbtn = document.getElementById('rejoin-btn');
       rbtn.disabled = true;
       rbtn.querySelector('span').textContent = 'Joining...';
@@ -647,6 +644,7 @@
           signalingServer: rejoinServerVal,
           onStatus: function (msg) { rbtn.querySelector('span').textContent = msg; },
         });
+        window.removeEventListener('vtt-theme-change', onDmEntryThemeChange);
         renderGameRoom(joined);
       } catch (err) {
         showErr((err && err.message) || 'Could not enter room as Co-DM.');
@@ -671,6 +669,21 @@
     var soundPanelTab = 'file';
     var drawMenuOpen = false;
     var sidebarOpen = true;
+    var handoutsDrawerOpen = false;
+    var handoutEditorMode = 'view'; // 'view' | 'edit' | 'code'
+    var handoutEditModified = false;
+    var handoutsApiInit = global.VTT_HANDOUTS || H || null;
+    var storedInitHandout = (isDm && state && state.handout && (state.handout.content || state.handout.revision > 0))
+      ? state.handout
+      : (isDm && handoutsApiInit && handoutsApiInit.loadStoredHandout ? handoutsApiInit.loadStoredHandout() : null);
+    var handoutDraftFilename = (storedInitHandout && storedInitHandout.filename)
+      ? storedInitHandout.filename
+      : ((handoutsApiInit && handoutsApiInit.DEFAULT_FILENAME) ? handoutsApiInit.DEFAULT_FILENAME : 'handout.handout');
+    var handoutDraftContent = (storedInitHandout && typeof storedInitHandout.content === 'string') ? storedInitHandout.content : '';
+    var handoutIsDirty = false;
+    var handoutFileUnsaved = false;
+    var handoutFileHandle = null;
+    var lastSeenHandoutRevision = 0;
     var diceCounts = { 4: 0, 6: 0, 8: 0, 10: 0, 12: 0, 20: 1, 100: 0 };
     var diceMod = 0;
     var diceLabel = '';
@@ -772,11 +785,10 @@
       '<div class="room-shell">' +
       '  <header class="room-header">' +
       '    <div class="row" style="min-width:0">' +
-      '      <span id="hdr-room-name" class="room-brand"></span>' +
-      '      <button id="hdr-copy-code" type="button" class="btn sm surface font-mono" title="Copy room code">' +
+      '      <button id="hdr-copy-code" type="button" class="btn sm surface font-mono" style="flex-shrink:0" title="Copy room code">' +
       '        <span id="hdr-code-text"></span><span id="hdr-copy-icon">' + SVG.copy + '</span>' +
       '      </button>' +
-      '      <span id="hdr-live" class="live-badge hide-md"><span class="live-dot"></span><span id="hdr-live-text">P2P Live</span></span>' +
+      '      <span id="hdr-room-name" class="room-brand"></span>' +
       '    </div>' +
       '    <div class="turn-pill hide-md">' +
       (isDm
@@ -793,6 +805,7 @@
         : '<span id="hdr-turn-lock-status" class="turn-lock-btn" style="display:inline-flex;align-items:center;padding:4px;border-radius:6px;border:1px solid transparent;opacity:0.85" title="Turn lock ON">' + SVG.lock + '</span>') +
       '    </div>' +
       '    <div class="row" style="flex-shrink:0">' +
+      '      <span id="hdr-live" class="live-badge hide-md"><span class="live-dot"></span><span id="hdr-live-text">P2P Live</span></span>' +
       themeButtonHtml(false) +
       '      <button id="btn-mute" type="button" class="btn surface icon" aria-label="Toggle audio">' + SVG.vol + '</button>' +
       '      <button id="btn-leave" type="button" class="btn surface icon" title="Leave room">' + SVG.logout + '</button>' +
@@ -803,7 +816,52 @@
       '      <canvas id="board-canvas" class="board-canvas"></canvas>' +
       '      <canvas id="dice-overlay-canvas" class="dice-overlay-canvas" aria-hidden="true"></canvas>' +
       '      <div id="bg-warning" class="bg-warning hidden">Background URL unreachable — displaying tactical fallback grid.</div>' +
-      '      <div id="roster-overlay" class="roster-overlay' + (isDm ? ' has-left-rail' : '') + '" aria-label="Player Roster"></div>' +
+      '      <div id="board-bottom-hud" class="board-bottom-hud">' +
+      '        <div class="canvas-tools">' +
+      '          <button id="tool-move" type="button" class="btn sm active-chip">Move</button>' +
+      '          <button id="tool-pan" type="button" class="btn sm ghost">Pan</button>' +
+      '          <button id="tool-ping" type="button" class="btn sm ghost" title="' + (isDm ? 'Ping map (Left-click to ping; Right-click to center all players)' : 'Ping map (Middle-click or Alt+Click)') + '">Ping</button>' +
+      '          <span class="tool-sep"></span>' +
+      '          <div id="draw-menu-wrap" class="draw-menu-wrap">' +
+      '            <button id="tool-draw-menu" type="button" class="btn sm ghost" aria-haspopup="menu" aria-expanded="false" title="Drawing tools">' +
+      '              <span id="tool-draw-icon" style="display:inline-flex;align-items:center">' + SVG.pencil + '</span>' +
+      '              <span>Draw</span>' +
+      '              <span class="draw-menu-caret">' + SVG.chevronUp + '</span>' +
+      '            </button>' +
+      '            <div id="draw-menu-popover" class="draw-menu-popover hidden" role="menu" aria-label="Drawing tools">' +
+      '              <button id="tool-line" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw line">' + SVG.line + '<span>Line</span></button>' +
+      '              <button id="tool-circle" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw circle">' + SVG.circle + '<span>Circle</span></button>' +
+      '              <button id="tool-rect" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw rectangle">' + SVG.rect + '<span>Rectangle</span></button>' +
+      '              <div class="draw-menu-sep"></div>' +
+      '              <button id="tool-clear-shapes" type="button" class="btn sm ghost draw-menu-item danger-item" role="menuitem" title="' + (isDm ? 'Clear all drawings on map' : 'Clear your drawings') + '">' + SVG.trash + '<span>Clear</span></button>' +
+      '            </div>' +
+      '          </div>' +
+      (isDm
+        ? '          <span class="tool-sep"></span>' +
+          '          <div class="fog-tool-group">' +
+          '            <button id="tool-fog" type="button" class="btn sm ghost" title="Toggle Fog mode (Click to toggle, drag to draw)">' + SVG.fog + '<span>Fog</span></button>' +
+          '            <div class="fog-opacity-wrap" title="DM preview opacity for active fog (players always see 100%)">' +
+          '              <input id="fog-opacity-slider" class="fog-opacity-slider" type="range" min="0" max="100" step="5" value="' + dmFogOpacityPct + '" aria-label="DM fog opacity">' +
+          '              <span id="fog-opacity-val" class="fog-opacity-val font-mono">' + dmFogOpacityPct + '%</span>' +
+          '            </div>' +
+          '            <button id="fog-hide-all" type="button" class="btn sm ghost" title="Activate all fog items">Hide</button>' +
+          '            <button id="fog-reveal-all" type="button" class="btn sm ghost" title="Reveal all fog items">Reveal</button>' +
+          '          </div>'
+        : '          <span class="tool-sep"></span>' +
+          '          <div class="player-ambience-group">' +
+          '            <button id="player-ambience-mute" type="button" class="btn sm ghost compact-icon player-amb-btn" aria-label="Mute ambient sound" aria-pressed="false" title="No ambient sound playing" disabled>' +
+          '              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>' +
+          '            </button>' +
+          '            <input id="player-ambience-vol" class="player-amb-vol-slider" type="range" min="0" max="100" step="1" value="100" aria-label="Master ambience volume" title="Master ambience volume">' +
+          '          </div>') +
+      '          <span class="tool-sep"></span>' +
+      '          <button id="zoom-out" type="button" class="btn sm ghost compact-icon" aria-label="Zoom out">-</button>' +
+      '          <span id="zoom-readout" class="zoom-readout font-mono">100%</span>' +
+      '          <button id="zoom-in" type="button" class="btn sm ghost compact-icon" aria-label="Zoom in">+</button>' +
+      '          <button id="zoom-fit" type="button" class="btn sm ghost" title="Fit board to view">Fit</button>' +
+      '        </div>' +
+      '        <div id="roster-overlay" class="roster-overlay" aria-label="Player Roster"></div>' +
+      '      </div>' +
       '      <div class="mobile-turn">' +
       (isDm
         ? '        <span class="turn-round-wrap"><span id="mob-round-prefix" class="font-mono muted-note">T</span><input id="mob-round-input" class="turn-round-input font-mono" type="number" min="1" max="9999" step="1" value="1" aria-label="Turn number" title="Edit turn number"></span>' +
@@ -811,49 +869,6 @@
         : '        <span id="mob-round" class="font-mono muted-note">T1</span>' +
           '        <span id="mob-turn" class="turn-name" style="max-width:110px">Ready</span>') +
       '        <button id="mob-next" type="button" class="btn surface sm hidden">Next</button>' +
-      '      </div>' +
-      '      <div class="canvas-tools">' +
-      '        <button id="tool-move" type="button" class="btn sm active-chip">Move</button>' +
-      '        <button id="tool-pan" type="button" class="btn sm ghost">Pan</button>' +
-      '        <button id="tool-ping" type="button" class="btn sm ghost" title="' + (isDm ? 'Ping map (Middle-click or Alt+Click; hold Left-click to center all players)' : 'Ping map (Middle-click or Alt+Click)') + '">Ping</button>' +
-      '        <span class="tool-sep"></span>' +
-      '        <div id="draw-menu-wrap" class="draw-menu-wrap">' +
-      '          <button id="tool-draw-menu" type="button" class="btn sm ghost" aria-haspopup="menu" aria-expanded="false" title="Drawing tools">' +
-      '            <span id="tool-draw-icon" style="display:inline-flex;align-items:center">' + SVG.pencil + '</span>' +
-      '            <span>Draw</span>' +
-      '            <span class="draw-menu-caret">' + SVG.chevronUp + '</span>' +
-      '          </button>' +
-      '          <div id="draw-menu-popover" class="draw-menu-popover hidden" role="menu" aria-label="Drawing tools">' +
-      '            <button id="tool-line" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw line">' + SVG.line + '<span>Line</span></button>' +
-      '            <button id="tool-circle" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw circle">' + SVG.circle + '<span>Circle</span></button>' +
-      '            <button id="tool-rect" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw rectangle">' + SVG.rect + '<span>Rectangle</span></button>' +
-      '            <div class="draw-menu-sep"></div>' +
-      '            <button id="tool-clear-shapes" type="button" class="btn sm ghost draw-menu-item danger-item" role="menuitem" title="' + (isDm ? 'Clear all drawings on map' : 'Clear your drawings') + '">' + SVG.trash + '<span>Clear</span></button>' +
-      '          </div>' +
-      '        </div>' +
-      (isDm
-        ? '        <span class="tool-sep"></span>' +
-          '        <div class="fog-tool-group">' +
-          '          <button id="tool-fog" type="button" class="btn sm ghost" title="Toggle Fog mode (Click to toggle, drag to draw)">' + SVG.fog + '<span>Fog</span></button>' +
-          '          <div class="fog-opacity-wrap" title="DM preview opacity for active fog (players always see 100%)">' +
-          '            <input id="fog-opacity-slider" class="fog-opacity-slider" type="range" min="0" max="100" step="5" value="' + dmFogOpacityPct + '" aria-label="DM fog opacity">' +
-          '            <span id="fog-opacity-val" class="fog-opacity-val font-mono">' + dmFogOpacityPct + '%</span>' +
-          '          </div>' +
-          '          <button id="fog-hide-all" type="button" class="btn sm ghost" title="Activate all fog items">Hide</button>' +
-          '          <button id="fog-reveal-all" type="button" class="btn sm ghost" title="Reveal all fog items">Reveal</button>' +
-          '        </div>'
-        : '        <span class="tool-sep"></span>' +
-          '        <div class="player-ambience-group">' +
-          '          <button id="player-ambience-mute" type="button" class="btn sm ghost compact-icon player-amb-btn" aria-label="Mute ambient sound" aria-pressed="false" title="No ambient sound playing" disabled>' +
-          '            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>' +
-          '          </button>' +
-          '          <input id="player-ambience-vol" class="player-amb-vol-slider" type="range" min="0" max="100" step="1" value="100" aria-label="Master ambience volume" title="Master ambience volume">' +
-          '        </div>') +
-      '        <span class="tool-sep"></span>' +
-      '        <button id="zoom-out" type="button" class="btn sm ghost compact-icon" aria-label="Zoom out">-</button>' +
-      '        <span id="zoom-readout" class="zoom-readout font-mono">100%</span>' +
-      '        <button id="zoom-in" type="button" class="btn sm ghost compact-icon" aria-label="Zoom in">+</button>' +
-      '        <button id="zoom-fit" type="button" class="btn sm ghost" title="Fit board to view">Fit</button>' +
       '      </div>' +
       '      <div id="room-toast" class="toast hidden"></div>' +
       '    </main>' +
@@ -898,19 +913,31 @@
         buildVerticalTrapezoidTab('dm-tab-init', 'Initiative', 'Toggle Initiative drawer', 176) +
         buildVerticalTrapezoidTab(
           'dm-tab-ambience',
-          'Sound',
-          'Toggle Sound drawer',
-          152,
+          'Sounds',
+          'Toggle Sounds drawer',
+          160,
           '<span class="edge-tab-amb-syms" aria-hidden="true">' +
           '  <span id="dm-tab-amb-sym-0" class="edge-tab-amb-sym">&#9834;</span>' +
           '  <span id="dm-tab-amb-sym-1" class="edge-tab-amb-sym">&#9834;</span>' +
           '  <span id="dm-tab-amb-sym-2" class="edge-tab-amb-sym">&#9834;</span>' +
+          '  <span id="dm-tab-amb-tab-sym-0" class="edge-tab-amb-sym">&#9834;</span>' +
+          '  <span id="dm-tab-amb-tab-sym-1" class="edge-tab-amb-sym">&#9834;</span>' +
+          '  <span id="dm-tab-amb-tab-sym-2" class="edge-tab-amb-sym">&#9834;</span>' +
           '</span>'
         ) +
         '    </div>'
       : '') +
-      '    <div id="right-tab-rail" class="right-tab-rail" role="tablist" aria-label="Right side drawer">' +
-      buildVerticalTrapezoidTab('right-tab-chat', 'Dice & Chat', 'Toggle Dice & Chat drawer', 200, '', 'right') +
+      '    <div id="handouts-drawer" class="handouts-drawer hidden' + (isDm ? '' : ' is-player-mode') + '"></div>' +
+      '    <div id="right-tab-rail" class="right-tab-rail" role="tablist" aria-label="Right side drawers">' +
+      buildVerticalTrapezoidTab('right-tab-chat', 'Dice & Chat', 'Toggle Dice & Chat drawer', 180, '', 'right') +
+      buildVerticalTrapezoidTab(
+        'right-tab-handouts',
+        'Handout',
+        'Toggle Handout drawer',
+        156,
+        '',
+        'right'
+      ) +
       '    </div>' +
       '    <div id="ctx-root"></div>' +
       '  </div>' +
@@ -957,14 +984,14 @@
 
     function getDefaultMapFilename() {
       var slug = (state.room.name || 'battlemap').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'battlemap';
-      return slug + '.txt';
+      return slug + '.map';
     }
 
     function normalizeTxtFilename(name) {
       var base = typeof name === 'string' ? name.trim() : '';
       base = base.replace(/[\\/:*?"<>|]+/g, '_').replace(/^\.+/, '').trim();
       if (!base) return getDefaultMapFilename();
-      if (!/\.txt$/i.test(base)) base += '.txt';
+      if (!/\.map$/i.test(base)) base = base.replace(/\.txt$/i, '') + '.map';
       return base;
     }
 
@@ -1018,7 +1045,7 @@
         '  <div class="init-modal" role="dialog" aria-modal="true" aria-label="Save map initialization file">' +
         '    <div class="init-modal-head">' +
         '      <div>' +
-        '        <div style="font-size:14px;font-weight:700;color:var(--color-accent)">Save Map (.txt)</div>' +
+        '        <div style="font-size:14px;font-weight:700;color:var(--color-accent)">Save Map (.map)</div>' +
         '        <div class="muted-note" style="font-size:11px">' + C.escapeHtml(state.room.name || 'Battlemap') + ' · ' + state.room.gridCols + '×' + state.room.gridRows + ' · ' + tokCount + ' token' + (tokCount === 1 ? '' : 's') + ' · ' + itemCount + ' item' + (itemCount === 1 ? '' : 's') + ' · ' + fogCount + ' fog</div>' +
         '      </div>' +
         '      <button id="sm-close" type="button" class="btn ghost icon sm" title="Cancel" aria-label="Cancel">' + SVG.x + '</button>' +
@@ -1033,7 +1060,7 @@
         '        <button id="sm-cancel" type="button" class="btn sm surface">Cancel</button>' +
         '        <div class="row" style="gap:6px">' +
         '          <button id="sm-skip" type="button" class="btn sm surface">' + C.escapeHtml(skipLabel || "Don't Save") + '</button>' +
-        '          <button id="sm-save" type="submit" class="btn sm primary">' + SVG.download + '<span>Save .txt</span></button>' +
+        '          <button id="sm-save" type="submit" class="btn sm primary">' + SVG.download + '<span>Save .map</span></button>' +
         '        </div>' +
         '      </div>' +
         '    </form>' +
@@ -1066,13 +1093,36 @@
 
     function jumpToMapTextWithSavePrompt(payload, afterProceed) {
       confirmSaveBeforeAction(
-        'Save the current map setup as a .txt file before jumping to the new map initialization file?',
+        'Save the current map setup as a .map file before jumping to the new map initialization file?',
         'Jump Without Saving',
         function () {
           if (typeof afterProceed === 'function') afterProceed();
           sendMsg(payload);
         }
       );
+    }
+
+    async function handleDroppedMapFiles(fileList) {
+      if (!isDm) return;
+      try {
+        var bundled = await M.bundleTxtWithLocalFiles(fileList);
+        jumpToMapTextWithSavePrompt(
+          { type: 'board:loadText', configText: bundled.configText },
+          function () {
+            var draftEl = document.getElementById('tf-draft');
+            if (draftEl) draftEl.value = bundled.configText;
+            if (bundled.missingNames.length) {
+              showToast('Missing image(s): ' + bundled.missingNames.slice(0, 4).join(', '), true);
+            } else if (bundled.replacedCount > 0) {
+              showToast('Loaded ' + bundled.txtName + ' with ' + bundled.replacedCount + ' local image(s)');
+            } else {
+              showToast('Loaded ' + bundled.txtName);
+            }
+          }
+        );
+      } catch (err) {
+        showToast((err && err.message) || 'Could not load map file.', true);
+      }
     }
 
     function getLocalColor() {
@@ -1096,6 +1146,11 @@
       if (ambDrawer && !ambDrawer.classList.contains('hidden')) {
         var ar = ambDrawer.getBoundingClientRect();
         if (ar.width > 0 && ar.height > 0) rects.push(ar);
+      }
+      var hoDrawer = document.getElementById('handouts-drawer');
+      if (hoDrawer && !hoDrawer.classList.contains('hidden')) {
+        var hr = hoDrawer.getBoundingClientRect();
+        if (hr.width > 0 && hr.height > 0) rects.push(hr);
       }
       var sb = document.getElementById('sidebar');
       if (sb && !sb.classList.contains('sidebar-collapsed')) {
@@ -1220,10 +1275,459 @@
             sendMsg({ type: 'token:create', token: Object.assign({}, payload, { gridX: gx, gridY: gy }) });
           }
         : null,
+      onDropMapFiles: isDm ? handleDroppedMapFiles : null,
+      onDropLightboxFiles: isDm ? handleDroppedLightboxFiles : null,
+      onDropLightboxUrls: isDm ? handleDroppedLightboxUrls : null,
       onDropImageFiles: isDm ? enqueueDroppedImages : null,
       onDropImageUrls: isDm ? enqueueDroppedImageUrls : null,
       onDmContextMenu: isDm ? openDmContextMenu : null,
     });
+
+    var lightboxMediaCache = new Map();
+    var localBlobMetaByUrl = new Map();
+    var pendingMediaOpenId = null;
+
+    function rememberClientLightboxMedia(entry) {
+      if (!entry || !entry.id || !entry.url) return;
+      lightboxMediaCache.set(entry.id, {
+        id: entry.id,
+        title: entry.title || 'file',
+        mediaType: entry.mediaType === 'pdf' ? 'pdf' : 'image',
+        url: entry.url,
+      });
+      if (lightboxMediaCache.size > 20) {
+        var oldestKey = lightboxMediaCache.keys().next().value;
+        lightboxMediaCache.delete(oldestKey);
+      }
+    }
+
+    var lightboxCtrl = (global.VTT_LIGHTBOX && typeof global.VTT_LIGHTBOX.createLightboxController === 'function')
+      ? global.VTT_LIGHTBOX.createLightboxController({
+          onControlChange: function (ctrl) {
+            if (!isDm) return;
+            sendMsg(Object.assign({ type: 'lightbox:control' }, ctrl));
+          },
+          onDmClose: function (closingId) {
+            if (!isDm) return;
+            sendMsg({ type: 'lightbox:close', id: closingId || null });
+          },
+        })
+      : null;
+
+    function detectClientMediaKind(url, hintType, title) {
+      var LB = global.VTT_LIGHTBOX;
+      if (LB && typeof LB.detectMediaKind === 'function') {
+        return LB.detectMediaKind(url, hintType, title);
+      }
+      var clean = String(url || '').split('#')[0].split('?')[0].toLowerCase();
+      var t = String(title || '').toLowerCase();
+      if (/^data:application\/pdf/i.test(url) || /\.pdf$/.test(clean) || /\.pdf$/.test(t) || hintType === 'pdf') return 'pdf';
+      if (/^data:image\//i.test(url) || /\.(png|jpe?g|webp|gif|avif|bmp|svg)$/.test(clean) || /\.(png|jpe?g|webp|gif|avif|bmp|svg)$/.test(t) || hintType === 'image') return 'image';
+      return '';
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = function () { resolve(String(reader.result || '')); };
+        reader.onerror = function () { reject(new Error('Could not read file.')); };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function readImageFileForLightbox(file) {
+      var rawUrl = await readFileAsDataUrl(file);
+      // Keep smaller images untouched; gently compress very large images for reliable P2P broadcast.
+      if (rawUrl.length <= 2800000) return rawUrl;
+      return new Promise(function (resolve) {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var maxDim = 1920;
+            var w = img.naturalWidth || img.width;
+            var h = img.naturalHeight || img.height;
+            if (w > maxDim || h > maxDim) {
+              var scale = maxDim / Math.max(w, h);
+              w = Math.max(1, Math.round(w * scale));
+              h = Math.max(1, Math.round(h * scale));
+            }
+            var cv = document.createElement('canvas');
+            cv.width = w;
+            cv.height = h;
+            var ctx = cv.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(cv.toDataURL('image/jpeg', 0.86));
+          } catch (e) {
+            resolve(rawUrl);
+          }
+        };
+        img.onerror = function () { resolve(rawUrl); };
+        img.src = rawUrl;
+      });
+    }
+
+    function forceOpenLightboxForAll(payload, postToChat) {
+      if (!isDm || !payload || !payload.url) return;
+      var lbId = payload.id || ('lb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7));
+      var mediaType = payload.mediaType === 'pdf' ? 'pdf' : 'image';
+      var title = payload.title || (mediaType === 'pdf' ? 'document.pdf' : 'image');
+      rememberClientLightboxMedia({ id: lbId, title: title, mediaType: mediaType, url: payload.url });
+      if (/^blob:/i.test(payload.url)) {
+        var blobEntry = localBlobMetaByUrl.get(payload.url);
+        if (blobEntry && blobEntry.file) {
+          (async function () {
+            try {
+              var dataUrl = blobEntry.mediaType === 'pdf'
+                ? await readFileAsDataUrl(blobEntry.file)
+                : await readImageFileForLightbox(blobEntry.file);
+              forceOpenLightboxForAll({
+                id: lbId,
+                title: title,
+                mediaType: mediaType,
+                url: dataUrl,
+              }, Boolean(postToChat));
+            } catch (e) {
+              if (lightboxCtrl) {
+                lightboxCtrl.open({
+                  id: lbId,
+                  title: title,
+                  mediaType: mediaType,
+                  url: payload.url,
+                  controlledByDm: false,
+                  isController: true,
+                });
+              }
+              showToast('Opened local file preview. Drop file on the battlemap to share with players.');
+            }
+          })();
+          return;
+        }
+        // Blob URLs only work locally; open for DM directly and warn clearly.
+        if (lightboxCtrl) {
+          lightboxCtrl.open({
+            id: lbId,
+            title: title,
+            mediaType: mediaType,
+            url: payload.url,
+            controlledByDm: false,
+            isController: true,
+          });
+        }
+        showToast('Opened local file preview. Drop the file on the battlemap or use a web URL to share with all players.');
+        return;
+      }
+      sendMsg({
+        type: 'lightbox:open',
+        id: lbId,
+        title: title,
+        mediaType: mediaType,
+        url: payload.url,
+        postToChat: Boolean(postToChat),
+      });
+    }
+
+    async function handleDroppedLightboxFiles(info) {
+      if (!isDm || !info || !info.files || !info.files.length) return;
+      var file = info.files[0];
+      var isPdf = String(file.type || '').toLowerCase() === 'application/pdf' || /\.pdf$/i.test(String(file.name || ''));
+      try {
+        var url = '';
+        if (isPdf) {
+          if (file.size > 12 * 1024 * 1024) {
+            showToast('PDF exceeds the 12 MB limit for P2P sharing.', true);
+            return;
+          }
+          url = await readFileAsDataUrl(file);
+        } else {
+          if (file.size > 15 * 1024 * 1024) {
+            showToast('Image exceeds the 15 MB limit for P2P sharing.', true);
+            return;
+          }
+          url = await readImageFileForLightbox(file);
+        }
+        forceOpenLightboxForAll({
+          title: file.name || (isPdf ? 'document.pdf' : 'image'),
+          mediaType: isPdf ? 'pdf' : 'image',
+          url: url,
+        }, true);
+        showToast('Sharing ' + (file.name || (isPdf ? 'PDF' : 'image')) + ' with all players.');
+      } catch (err) {
+        showToast((err && err.message) || 'Could not load dropped file.', true);
+      }
+    }
+
+    function handleDroppedLightboxUrls(info) {
+      if (!isDm || !info || !info.urls || !info.urls.length) return;
+      var url = info.urls[0];
+      var kind = detectClientMediaKind(url, '', '');
+      if (!kind) return;
+      var title = (global.VTT_LIGHTBOX && typeof global.VTT_LIGHTBOX.extractFilenameFromUrl === 'function')
+        ? global.VTT_LIGHTBOX.extractFilenameFromUrl(url)
+        : (kind === 'pdf' ? 'document.pdf' : 'image');
+      forceOpenLightboxForAll({
+        title: title,
+        mediaType: kind,
+        url: url,
+      }, true);
+      showToast('Sharing ' + title + ' with all players.');
+    }
+
+    function openMediaLink(linkEl, forceForAll) {
+      if (!linkEl) return false;
+      var isImgEl = linkEl.tagName && linkEl.tagName.toUpperCase() === 'IMG';
+      var mediaId = linkEl.getAttribute('data-media-id') || '';
+      var href = isImgEl ? (linkEl.getAttribute('src') || '') : (linkEl.getAttribute('href') || '');
+      var titleAttr = linkEl.getAttribute('data-media-title') || (isImgEl ? (linkEl.getAttribute('alt') || '') : '');
+      var labelText = isImgEl ? (linkEl.getAttribute('alt') || '') : (linkEl.textContent || '').trim();
+      var title = titleAttr || labelText || (isImgEl ? 'image' : 'file');
+      var hintType = linkEl.getAttribute('data-media-kind') || (isImgEl ? 'image' : '');
+
+      var url = href;
+      if (mediaId && lightboxMediaCache.has(mediaId)) {
+        var cached = lightboxMediaCache.get(mediaId);
+        url = cached.url;
+        title = cached.title || title;
+        hintType = cached.mediaType || hintType;
+      } else if (url && localBlobMetaByUrl.has(url)) {
+        var blobMeta = localBlobMetaByUrl.get(url);
+        title = blobMeta.title || title;
+        hintType = blobMeta.mediaType || hintType;
+      }
+
+      if ((!url || url === '#') && mediaId) {
+        pendingMediaOpenId = { id: mediaId, forceForAll: Boolean(forceForAll && isDm) };
+        sendMsg({ type: 'lightbox:requestMedia', id: mediaId });
+        return true;
+      }
+
+      if (/^file:\/\//i.test(url) || /^[a-zA-Z]:[\\/]/.test(url)) {
+        showToast("Browsers block direct 'file://' disk paths for security. Drag & drop the file into the drawer or battlemap to open it.", true);
+        return false;
+      }
+
+      var kind = detectClientMediaKind(url, hintType, title);
+      if (!kind) return false;
+
+      if (forceForAll && isDm) {
+        forceOpenLightboxForAll({
+          id: mediaId || undefined,
+          title: title,
+          mediaType: kind,
+          url: url,
+        }, false);
+        return true;
+      }
+
+      if (lightboxCtrl) {
+        return lightboxCtrl.open({
+          id: mediaId || ('local_' + Date.now()),
+          title: title,
+          mediaType: kind,
+          url: url,
+          controlledByDm: false,
+          isController: true,
+        });
+      }
+      return false;
+    }
+
+    function bindMediaLinkInteractions(containerEl) {
+      if (!containerEl || containerEl.dataset.vttMediaBound === '1') return;
+      containerEl.dataset.vttMediaBound = '1';
+      var holdTimer = null;
+      var holdEl = null;
+      var holdFired = false;
+      var startX = 0;
+      var startY = 0;
+      var lastCtrlOpenAt = 0;
+
+      function getMediaTarget(target) {
+        if (!target || !target.closest) return null;
+        var a = target.closest('a');
+        if (a && containerEl.contains(a)) return a;
+        var img = target.closest('img.handout-img');
+        if (img && containerEl.contains(img)) return img;
+        return null;
+      }
+
+      function isMediaTargetElement(el) {
+        if (!el) return false;
+        var isImgEl = el.tagName && el.tagName.toUpperCase() === 'IMG';
+        var mediaId = el.getAttribute('data-media-id') || '';
+        var href = isImgEl ? (el.getAttribute('src') || '') : (el.getAttribute('href') || '');
+        var title = el.getAttribute('data-media-title') || (isImgEl ? (el.getAttribute('alt') || '') : (el.textContent || '').trim());
+        var hint = el.getAttribute('data-media-kind') || (isImgEl ? 'image' : '');
+        if (href && localBlobMetaByUrl.has(href)) {
+          hint = localBlobMetaByUrl.get(href).mediaType || hint;
+        }
+        return Boolean(mediaId || detectClientMediaKind(href, hint, title));
+      }
+
+      function clearHold() {
+        if (holdTimer) {
+          clearTimeout(holdTimer);
+          holdTimer = null;
+        }
+        if (holdEl) {
+          holdEl.classList.remove('is-dm-press-holding');
+          holdEl = null;
+        }
+      }
+
+      containerEl.addEventListener('pointerdown', function (e) {
+        if (!isDm || e.button !== 0) return;
+        var el = getMediaTarget(e.target);
+        if (!el || !isMediaTargetElement(el)) return;
+
+        clearHold();
+        if (e.ctrlKey) {
+          e.preventDefault();
+          return;
+        }
+        holdFired = false;
+        holdEl = el;
+        startX = e.clientX;
+        startY = e.clientY;
+        el.classList.add('is-dm-press-holding');
+        holdTimer = setTimeout(function () {
+          holdTimer = null;
+          holdFired = true;
+          if (holdEl) {
+            var targetLink = holdEl;
+            holdEl.classList.remove('is-dm-press-holding');
+            holdEl = null;
+            openMediaLink(targetLink, true);
+          }
+        }, 480);
+      });
+
+      containerEl.addEventListener('pointermove', function (e) {
+        if (!holdTimer) return;
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 8) {
+          clearHold();
+        }
+      });
+
+      containerEl.addEventListener('pointerup', clearHold);
+      containerEl.addEventListener('pointercancel', clearHold);
+      containerEl.addEventListener('pointerleave', clearHold);
+
+      containerEl.addEventListener('click', function (e) {
+        var el = getMediaTarget(e.target);
+        if (!el) return;
+        if (holdFired) {
+          e.preventDefault();
+          e.stopPropagation();
+          holdFired = false;
+          return;
+        }
+        if (isMediaTargetElement(el)) {
+          e.preventDefault();
+          e.stopPropagation();
+          var forceAll = Boolean(isDm && e.ctrlKey && e.button === 0);
+          if (forceAll) {
+            lastCtrlOpenAt = Date.now();
+          }
+          openMediaLink(el, forceAll);
+        }
+      });
+
+      containerEl.addEventListener('contextmenu', function (e) {
+        if (!isDm || !e.ctrlKey) return;
+        var el = getMediaTarget(e.target);
+        if (!el || !isMediaTargetElement(el)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (Date.now() - lastCtrlOpenAt < 250) return;
+        lastCtrlOpenAt = Date.now();
+        openMediaLink(el, true);
+      });
+    }
+
+    function applyHeadingCollapseState(containerEl) {
+      if (!containerEl) return;
+      var children = Array.prototype.slice.call(containerEl.children || []);
+      var stack = [];
+      for (var i = 0; i < children.length; i++) {
+        var el = children[i];
+        var tag = (el.tagName || '').toUpperCase();
+        var hMatch = /^H([1-6])$/.exec(tag);
+        if (hMatch) {
+          var lvl = Number(hMatch[1]);
+          while (stack.length && stack[stack.length - 1] >= lvl) {
+            stack.pop();
+          }
+          var hiddenByParent = stack.length > 0;
+          el.classList.toggle('is-ho-folded', hiddenByParent);
+          el.classList.add('ho-heading-btn');
+          var isCollapsed = el.getAttribute('data-ho-collapsed') === 'true';
+          el.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+          if (!hiddenByParent && isCollapsed) {
+            stack.push(lvl);
+          }
+        } else {
+          el.classList.toggle('is-ho-folded', stack.length > 0);
+        }
+      }
+    }
+
+    function bindCollapsibleHeadings(containerEl, isEditable) {
+      if (!containerEl) return;
+      if (!isEditable) {
+        containerEl.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (h) {
+          h.setAttribute('role', 'button');
+          h.setAttribute('tabindex', '0');
+        });
+      }
+      applyHeadingCollapseState(containerEl);
+      if (containerEl.dataset.vttFoldBound === '1') return;
+      containerEl.dataset.vttFoldBound = '1';
+
+      function toggleHeading(h) {
+        var next = h.getAttribute('data-ho-collapsed') === 'true' ? 'false' : 'true';
+        h.setAttribute('data-ho-collapsed', next);
+        applyHeadingCollapseState(containerEl);
+      }
+
+      containerEl.addEventListener('click', function (e) {
+        var h = e.target && e.target.closest ? e.target.closest('h1, h2, h3, h4, h5, h6') : null;
+        if (!h || h.parentElement !== containerEl) return;
+        // Let clicks on links inside a heading handle the link instead of folding.
+        if (e.target.closest && e.target.closest('a')) return;
+
+        if (isEditable) {
+          // In DM Visual editor, clicking the chevron gutter or past the heading text toggles collapse;
+          // clicking directly on heading text keeps normal editing cursor behavior.
+          var rect = h.getBoundingClientRect();
+          var inGutter = (e.clientX - rect.left) <= 30;
+          var inRightPad = false;
+          if (!inGutter && document.createRange) {
+            try {
+              var range = document.createRange();
+              range.selectNodeContents(h);
+              var textRects = range.getClientRects();
+              if (textRects && textRects.length) {
+                var lastRect = textRects[textRects.length - 1];
+                if (e.clientX > lastRect.right + 10) inRightPad = true;
+              }
+            } catch (err) {}
+          }
+          if (!inGutter && !inRightPad && !e.altKey && !e.ctrlKey && !e.metaKey) return;
+          e.preventDefault();
+        }
+        toggleHeading(h);
+      });
+
+      if (!isEditable) {
+        containerEl.addEventListener('keydown', function (e) {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          var h = e.target && e.target.closest ? e.target.closest('h1, h2, h3, h4, h5, h6') : null;
+          if (!h || h.parentElement !== containerEl) return;
+          e.preventDefault();
+          toggleHeading(h);
+        });
+      }
+    }
 
     var boardCanvasEl = document.getElementById('board-canvas');
     if (boardCanvasEl && diceOverlay3D && typeof diceOverlay3D.fadeOutIfReady === 'function') {
@@ -1450,6 +1954,7 @@
       }
       if (!sidebarOpen) {
         sidebarOpen = true;
+        handoutsDrawerOpen = false;
         syncSidebar();
       }
       syncChatComposer();
@@ -1483,13 +1988,16 @@
           : '<span class="roster-dot" style="background:' + C.escapeHtml(p.color) + '"></span>';
         var canWhisper = (isDm && p.role !== 'dm') || (!isDm && p.role === 'dm');
         var isActiveTurn = Boolean(activeOwnerId && activeOwnerId === p.id);
-        var label = C.escapeHtml(p.name) + (p.role === 'dm' ? ' (DM)' : (p.id === auth.playerId ? ' (You)' : ''));
+        var whisperTargetName = p.name || (p.role === 'dm' ? 'DM' : 'Player');
+        var label = p.role === 'dm'
+          ? (p.name ? C.escapeHtml(p.name) + ' (DM)' : 'DM')
+          : (C.escapeHtml(p.name) + (p.id === auth.playerId ? ' (You)' : ''));
         var nameHtml = canWhisper
-          ? '<button type="button" class="roster-name-btn js-whisper-player" data-player-id="' + C.escapeHtml(p.id) + '" data-player-name="' + C.escapeHtml(p.name) + '" title="Whisper to ' + C.escapeHtml(p.name) + '">' + label + '</button>'
+          ? '<button type="button" class="roster-name-btn js-whisper-player" data-player-id="' + C.escapeHtml(p.id) + '" data-player-name="' + C.escapeHtml(whisperTargetName) + '" title="Whisper to ' + C.escapeHtml(whisperTargetName) + '">' + label + '</button>'
           : '<span class="roster-name-static">' + label + '</span>';
         var statusTag = !p.isOnline ? '<span class="roster-role-tag">away</span>' : '';
         var whisperBtn = canWhisper
-          ? '<button type="button" class="roster-whisper-btn js-whisper-player" data-player-id="' + C.escapeHtml(p.id) + '" data-player-name="' + C.escapeHtml(p.name) + '" title="Whisper to ' + C.escapeHtml(p.name) + '" aria-label="Whisper to ' + C.escapeHtml(p.name) + '">' + SVG.chat + '</button>'
+          ? '<button type="button" class="roster-whisper-btn js-whisper-player" data-player-id="' + C.escapeHtml(p.id) + '" data-player-name="' + C.escapeHtml(whisperTargetName) + '" title="Whisper to ' + C.escapeHtml(whisperTargetName) + '" aria-label="Whisper to ' + C.escapeHtml(whisperTargetName) + '">' + SVG.chat + '</button>'
           : '';
         return (
           '<div class="roster-item' + (isActiveTurn ? ' is-active-turn' : '') + (!p.isOnline ? ' is-away' : '') + '">' +
@@ -1573,7 +2081,22 @@
         var sec = m.visibility === 'dm_only' || isWhisper;
         var inner = '';
         if (m.messageType === 'chat') {
-          inner = '<p class="msg-body">' + C.escapeHtml(m.content) + '</p>';
+          if (m.mediaLink && m.mediaLink.id) {
+            var mlKind = m.mediaLink.mediaType === 'pdf' ? 'pdf' : 'image';
+            var mlTitle = m.mediaLink.title || (mlKind === 'pdf' ? 'document.pdf' : 'image');
+            var mlHref = m.mediaLink.url || '#';
+            var displayMediaAuthor = m.senderName || (m.senderRole === 'dm' ? 'DM' : 'Player');
+            var prefixText = m.content ? (m.content.split(':')[0] + ': ') : (displayMediaAuthor + ' shared ' + (mlKind === 'pdf' ? 'PDF' : 'image') + ': ');
+            inner = '<p class="msg-body">' + C.escapeHtml(prefixText) +
+              '<a class="chat-media-link" href="' + C.escapeHtml(mlHref) + '"' +
+              ' data-media-id="' + C.escapeHtml(m.mediaLink.id) + '"' +
+              ' data-media-kind="' + mlKind + '"' +
+              ' data-media-title="' + C.escapeHtml(mlTitle) + '"' +
+              ' title="Click to preview · DM long-press to force-open for all players">' +
+              C.escapeHtml(mlTitle) + '</a></p>';
+          } else {
+            inner = '<p class="msg-body">' + C.escapeHtml(m.content) + '</p>';
+          }
         } else if (m.dicePayload) {
           var grpHtml = m.dicePayload.groups.map(function (g) {
             return '<div>' + g.count + 'd' + g.sides + ': <span style="color:var(--color-font)">[' + g.rolls.join(', ') + ']</span></div>';
@@ -1587,9 +2110,10 @@
             '<div style="text-align:right"><div class="muted-note">Total</div><div class="dice-total">' + m.dicePayload.total + '</div></div></div>';
         }
         var canWhisperAuthor = ((isDm && m.senderRole !== 'dm') || (!isDm && m.senderRole === 'dm')) && m.senderPlayerId;
+        var authorDisplayName = m.senderName || (m.senderRole === 'dm' ? 'DM' : 'Player');
         var authorHtml = canWhisperAuthor
-          ? '<button type="button" class="msg-author-btn js-whisper-player" data-player-id="' + C.escapeHtml(m.senderPlayerId) + '" data-player-name="' + C.escapeHtml(m.senderName) + '" title="Whisper to ' + C.escapeHtml(m.senderName) + '">' + C.escapeHtml(m.senderName) + '</button>'
-          : '<span class="msg-author' + (m.senderRole === 'dm' ? ' dm' : '') + '">' + C.escapeHtml(m.senderName) + '</span>';
+          ? '<button type="button" class="msg-author-btn js-whisper-player" data-player-id="' + C.escapeHtml(m.senderPlayerId) + '" data-player-name="' + C.escapeHtml(authorDisplayName) + '" title="Whisper to ' + C.escapeHtml(authorDisplayName) + '">' + C.escapeHtml(authorDisplayName) + '</button>'
+          : '<span class="msg-author' + (m.senderRole === 'dm' ? ' dm' : '') + '">' + C.escapeHtml(authorDisplayName) + '</span>';
         var visTag = '';
         if (isWhisper) {
           visTag = isDm
@@ -1609,10 +2133,11 @@
         var replyAttrs = isDm
           ? ' class="msg-reply-btn js-reply-whisper" data-player-id="' + C.escapeHtml(m.senderPlayerId) + '"'
           : ' class="msg-reply-btn js-reply-dm"';
+        var roleSuffix = (!m.senderName && m.senderRole === 'dm') ? '' : (' <span class="muted-note"> · ' + (m.senderRole === 'dm' ? 'DM' : 'Player') + '</span>');
         return (
           '<div class="msg-card' + (sec ? ' secret' : '') + '">' +
           '  <div class="msg-head"><div>' + authorHtml +
-          '  <span class="muted-note"> · ' + (m.senderRole === 'dm' ? 'DM' : 'Player') + '</span>' +
+          roleSuffix +
           visTag + '</div>' +
           '  <span class="muted-note font-mono">' + ts + '</span></div>' + inner +
           (showReplyBtn ? '<div class="msg-actions"><button type="button"' + replyAttrs + '>Reply</button></div>' : '') +
@@ -1622,27 +2147,1715 @@
       feed.scrollTop = feed.scrollHeight;
     }
 
-    function syncSidebar() {
-      var sb = document.getElementById('sidebar');
+    function syncHandoutUnreadIndicator() {
+      // No visual indicator mark is shown to players when the Handout updates
+    }
+
+    function syncBottomHudBounds() {
+      var hud = document.getElementById('board-bottom-hud');
+      var stage = document.getElementById('board-stage');
+      if (!hud || !stage) return;
+      var stageW = stage.clientWidth || window.innerWidth || 0;
+      var rightReserved = 0;
       var rail = document.getElementById('right-tab-rail');
-      var tabBtn = document.getElementById('right-tab-chat');
+      var railW = (rail && !rail.classList.contains('hidden')) ? (rail.offsetWidth || 34) : 0;
+      if (sidebarOpen) {
+        var sb = document.getElementById('sidebar');
+        rightReserved = (sb ? (sb.offsetWidth || 376) : 376) + railW;
+      } else if (handoutsDrawerOpen) {
+        var ho = document.getElementById('handouts-drawer');
+        rightReserved = (ho ? (ho.offsetWidth || 376) : 376) + railW;
+      } else {
+        rightReserved = railW;
+      }
+      var maxW = Math.max(0, stageW - 14 - Math.min(rightReserved, Math.max(0, stageW - 120)) - 14);
+      hud.style.maxWidth = maxW + 'px';
+    }
+
+    function syncRightDrawerRail() {
+      var sb = document.getElementById('sidebar');
+      var ho = document.getElementById('handouts-drawer');
+      var rail = document.getElementById('right-tab-rail');
+      var chatTab = document.getElementById('right-tab-chat');
+      var hoTab = document.getElementById('right-tab-handouts');
       if (sb) {
         sb.classList.toggle('sidebar-collapsed', !sidebarOpen);
         sb.classList.remove('mobile-open');
       }
-      if (tabBtn) {
-        tabBtn.classList.remove('is-active');
-        tabBtn.setAttribute('aria-expanded', sidebarOpen ? 'true' : 'false');
-        tabBtn.setAttribute('aria-selected', sidebarOpen ? 'true' : 'false');
+      if (ho) {
+        ho.classList.toggle('hidden', !handoutsDrawerOpen);
+      }
+      if (chatTab) {
+        chatTab.classList.toggle('is-active', sidebarOpen);
+        chatTab.setAttribute('aria-expanded', sidebarOpen ? 'true' : 'false');
+        chatTab.setAttribute('aria-selected', sidebarOpen ? 'true' : 'false');
+      }
+      if (hoTab) {
+        hoTab.classList.toggle('is-active', handoutsDrawerOpen);
+        hoTab.setAttribute('aria-expanded', handoutsDrawerOpen ? 'true' : 'false');
+        hoTab.setAttribute('aria-selected', handoutsDrawerOpen ? 'true' : 'false');
       }
       if (rail) {
-        rail.classList.toggle('hidden', sidebarOpen);
-        rail.style.transform = 'translateX(0px)';
-        rail.classList.remove('is-docked-clamped');
+        rail.classList.remove('hidden');
+        var activeEl = sidebarOpen ? sb : (handoutsDrawerOpen ? ho : null);
+        if (activeEl && !activeEl.classList.contains('hidden')) {
+          var drW = activeEl.getBoundingClientRect().width || 376;
+          var railW = rail.offsetWidth || 34;
+          var maxShift = Math.max(0, window.innerWidth - railW);
+          var shift = Math.min(drW, maxShift);
+          rail.style.transform = 'translateX(-' + Math.round(shift) + 'px)';
+          rail.classList.toggle('is-docked-clamped', drW > maxShift);
+        } else {
+          rail.style.transform = 'translateX(0px)';
+          rail.classList.remove('is-docked-clamped');
+        }
       }
+      syncHandoutUnreadIndicator();
+      syncBottomHudBounds();
       if (diceOverlay3D && typeof diceOverlay3D.refreshLayout === 'function') {
         diceOverlay3D.refreshLayout();
       }
+    }
+
+    function syncSidebar() {
+      syncRightDrawerRail();
+    }
+
+    function setHandoutsDrawerOpen(next) {
+      handoutsDrawerOpen = Boolean(next);
+      if (handoutsDrawerOpen) {
+        sidebarOpen = false;
+        if (!isDm && state.handout) {
+          lastSeenHandoutRevision = Math.max(lastSeenHandoutRevision, Number(state.handout.revision) || 0);
+        }
+        renderHandoutsDrawer();
+      }
+      syncRightDrawerRail();
+    }
+
+    function getHandoutsApi() {
+      return global.VTT_HANDOUTS || H || null;
+    }
+
+    function normalizeHoFilename(name) {
+      var api = getHandoutsApi();
+      if (api && typeof api.normalizeHandoutFilename === 'function') {
+        return api.normalizeHandoutFilename(name);
+      }
+      var base = typeof name === 'string' ? name.trim() : '';
+      base = base.replace(/[\\/:*?"<>|]+/g, '_').replace(/^\.+/, '').trim();
+      if (!base) return 'handout.handout';
+      if (!/\.(handout|html)$/i.test(base)) {
+        base = base.replace(/\.(htm|md|markdown|txt)$/i, '').trim() || 'handout';
+        base += '.handout';
+      }
+      return base.slice(0, 100);
+    }
+
+    function localSanitizeLinkUrl(raw) {
+      var u = String(raw || '').trim();
+      if (!u) return '';
+      if (/^(javascript|vbscript):/i.test(u)) return '';
+      if (/^data:text\/html/i.test(u)) return '';
+      if (u.charAt(0) === '#') return u;
+      if (/^(https?:|mailto:|blob:|file:)/i.test(u)) return u;
+      if (/^data:image\/(png|jpe?g|webp|gif|avif|bmp|svg\+xml);base64,/i.test(u)) return u;
+      if (/^data:application\/pdf;base64,/i.test(u)) return u;
+      if (/^\.{0,2}\/[^\\]/.test(u)) return u;
+      if (/^[a-zA-Z]:[\\/]/.test(u)) return 'file:///' + u.replace(/\\/g, '/');
+      return '';
+    }
+
+    function localSanitizeImageUrl(raw) {
+      var u = String(raw || '').trim();
+      if (!u) return '';
+      if (/^https?:\/\//i.test(u)) return u;
+      if (/^(blob:|file:)/i.test(u)) return u;
+      if (/^data:image\/(png|jpe?g|webp|gif|avif|bmp|svg\+xml);base64,/i.test(u)) return u;
+      if (/^[a-zA-Z0-9._\/-]+\.(png|jpe?g|webp|gif|avif|bmp|svg)(\?.*)?$/i.test(u) && u.indexOf('..') === -1) return u;
+      return '';
+    }
+
+    function escapeHoText(str) {
+      var api = getHandoutsApi();
+      if (api && typeof api.escapeHtmlText === 'function') return api.escapeHtmlText(str);
+      return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function escapeHoAttr(str) {
+      var api = getHandoutsApi();
+      if (api && typeof api.escapeHtmlAttr === 'function') return api.escapeHtmlAttr(str);
+      return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function sanitizeHandoutHtmlForSave(rawHtml) {
+      var src = String(rawHtml == null ? '' : rawHtml).replace(/\r\n?/g, '\n');
+      if (!src.trim()) return '';
+      var api = getHandoutsApi();
+      if (api && typeof api.sanitizeHandoutHtml === 'function') {
+        try {
+          return api.sanitizeHandoutHtml(src, { forView: false, autoLink: false });
+        } catch (e) {}
+      }
+      return src
+        .replace(/<(script|style|iframe|object|embed|noscript|svg|math|form|head|title)[^>]*>[\s\S]*?<\/\1>/gi, '')
+        .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+        .replace(/\s+style\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+        .replace(/\s+(href|src)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*'|\s*javascript:[^\s>]+)/gi, '');
+    }
+
+    function renderHandoutSafeHtml(rawHtml, forEditMode) {
+      var src = String(rawHtml == null ? '' : rawHtml).replace(/\r\n?/g, '\n');
+      if (!src.trim()) return '';
+      var api = getHandoutsApi();
+      if (api && typeof api.sanitizeHandoutHtml === 'function') {
+        try {
+          return api.sanitizeHandoutHtml(src, { forView: true, autoLink: !forEditMode });
+        } catch (e) {}
+      }
+      var hasTags = /<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s[^>]*)?\/?>/.test(src);
+      var working = hasTags ? src : '<p>' + escapeHoText(src).replace(/\n/g, '<br>\n') + '</p>';
+      if (typeof DOMParser !== 'undefined') {
+        try {
+          var doc = new DOMParser().parseFromString('<!doctype html><html><body>' + working + '</body></html>', 'text/html');
+          if (doc && doc.body) {
+            doc.body.querySelectorAll('script,style,iframe,object,embed,noscript,svg,math,form').forEach(function (n) {
+              if (n.parentNode) n.parentNode.removeChild(n);
+            });
+            doc.body.querySelectorAll('*').forEach(function (el) {
+              Array.prototype.slice.call(el.attributes || []).forEach(function (attr) {
+                var n = attr.name.toLowerCase();
+                if (n === 'style' || n.indexOf('on') === 0) {
+                  el.removeAttribute(attr.name);
+                } else if ((n === 'href' || n === 'src') && /^\s*(?:javascript|vbscript|data:text\/html)/i.test(attr.value || '')) {
+                  el.removeAttribute(attr.name);
+                }
+              });
+            });
+            return doc.body.innerHTML;
+          }
+        } catch (e2) {}
+      }
+      return '';
+    }
+
+    function extractHandoutHtml(ve) {
+      if (!ve) return '';
+      var api = getHandoutsApi();
+      if (api && typeof api.extractCleanHtmlFromEditor === 'function') {
+        try {
+          return api.extractCleanHtmlFromEditor(ve);
+        } catch (e) {}
+      }
+      var raw = String(ve.innerHTML || '').replace(/\r\n?/g, '\n');
+      if (raw.trim()) return sanitizeHandoutHtmlForSave(raw);
+      return '';
+    }
+
+    function highlightCodeHtmlFallback(code) {
+      var api = getHandoutsApi();
+      if (api && typeof api.highlightHtmlCode === 'function') {
+        try {
+          return api.highlightHtmlCode(code);
+        } catch (e) {}
+      }
+      var s = String(code == null ? '' : code).replace(/\r\n?/g, '\n');
+      var out = escapeHoText(s);
+      return (s && s.charAt(s.length - 1) === '\n') ? out + '\n' : out;
+    }
+
+    function syncCodeEditorHighlight(re) {
+      var codeEl = document.getElementById('ho-code-highlight-inner');
+      var preEl = document.getElementById('ho-code-highlight');
+      if (!re || !codeEl) return;
+      codeEl.innerHTML = highlightCodeHtmlFallback(re.value);
+      if (preEl) {
+        preEl.scrollTop = re.scrollTop;
+        preEl.scrollLeft = re.scrollLeft;
+      }
+    }
+
+    function saveStoredHandoutSafe(record) {
+      var api = getHandoutsApi();
+      if (api && typeof api.saveStoredHandout === 'function') {
+        api.saveStoredHandout(record);
+        return;
+      }
+      try {
+        localStorage.setItem('vtt_dm_active_handout_v1', JSON.stringify({
+          filename: normalizeHoFilename(record.filename),
+          content: sanitizeHandoutHtmlForSave(String(record.content == null ? '' : record.content).slice(0, 250000)),
+          updatedAt: String(record.updatedAt || ''),
+          revision: Number.isFinite(Number(record.revision)) ? Math.max(0, Math.floor(Number(record.revision))) : 0,
+        }));
+      } catch (e) {}
+    }
+
+    function captureHandoutDraftFromDom() {
+      if (!isDm) return;
+      if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') {
+        var ve = document.getElementById('ho-visual-editor');
+        if (ve && handoutEditModified) {
+          handoutDraftContent = extractHandoutHtml(ve);
+        }
+      } else if (handoutEditorMode === 'code' || handoutEditorMode === 'markdown') {
+        var re = document.getElementById('ho-raw-editor');
+        if (re) {
+          handoutDraftContent = String(re.value || '').replace(/\r\n?/g, '\n');
+        }
+      }
+    }
+
+    function formatHandoutUpdatedTime(iso) {
+      if (!iso) return '';
+      var d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function updateHandoutMetaLine() {
+      var metaEl = document.getElementById('ho-meta-line');
+      if (!metaEl) return;
+      if (isDm) {
+        var safeFn = normalizeHoFilename(handoutDraftFilename);
+        var statusHtml = '';
+        if (handoutIsDirty) {
+          statusHtml += ' <span class="handouts-meta-dirty">· Not Posted</span>';
+        }
+        if (handoutFileUnsaved) {
+          statusHtml += ' <span class="handouts-meta-unsaved">Unsaved</span>';
+        }
+        metaEl.innerHTML = '<span class="handouts-meta-filename" title="' + C.escapeHtml(safeFn) + '">' + C.escapeHtml(safeFn) + '</span>' + statusHtml;
+      } else {
+        var ho = state.handout;
+        var hasContent = Boolean(ho && ho.content && ho.content.trim());
+        if (!hasContent) {
+          metaEl.textContent = 'No handout shared yet';
+        } else {
+          var pFn = (ho && ho.filename) ? normalizeHoFilename(ho.filename) : 'handout.handout';
+          var pTime = formatHandoutUpdatedTime(ho.updatedAt);
+          metaEl.innerHTML = '<span class="handouts-meta-filename" title="' + C.escapeHtml(pFn) + '">' + C.escapeHtml(pFn) + '</span>' + (pTime ? ' <span class="handouts-meta-updated">· Updated ' + C.escapeHtml(pTime) + '</span>' : '');
+        }
+      }
+    }
+
+    function downloadHandoutBlob(filename, content) {
+      var safeName = normalizeHoFilename(filename);
+      var text = String(content == null ? '' : content);
+      var blob = new Blob([text], { type: 'text/html;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = safeName;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      // Defer revoking so browsers finish reading the blob before download completes
+      setTimeout(function () {
+        try { URL.revokeObjectURL(url); } catch (e) {}
+      }, 1500);
+      return safeName;
+    }
+
+    function isTopLevelFilePickerAvailable() {
+      try {
+        return typeof window.showOpenFilePicker === 'function';
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function isTopLevelSavePickerAvailable() {
+      try {
+        return typeof window.showSaveFilePicker === 'function';
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function writeToHandoutFileHandle(handle, content) {
+      if (!handle || typeof handle.createWritable !== 'function') return false;
+      try {
+        var writable = await handle.createWritable();
+        var text = String(content == null ? '' : content);
+        await writable.write(new Blob([text], { type: 'text/html;charset=utf-8' }));
+        await writable.close();
+        return true;
+      } catch (err) {
+        try {
+          if (typeof handle.queryPermission === 'function') {
+            var perm = await handle.queryPermission({ mode: 'readwrite' });
+            if (perm !== 'granted' && typeof handle.requestPermission === 'function') {
+              perm = await handle.requestPermission({ mode: 'readwrite' });
+            }
+            if (perm === 'granted') {
+              var w2 = await handle.createWritable();
+              var t2 = String(content == null ? '' : content);
+              await w2.write(new Blob([t2], { type: 'text/html;charset=utf-8' }));
+              await w2.close();
+              return true;
+            }
+          }
+        } catch (e2) {}
+        return false;
+      }
+    }
+
+    async function saveHandoutWithPickerOrDownload(suggestedName, contentToSave, forcePicker) {
+      var safeName = normalizeHoFilename(suggestedName);
+      var wroteWithPicker = false;
+      if (isTopLevelSavePickerAvailable() && (forcePicker || !handoutFileHandle)) {
+        try {
+          var handle = await window.showSaveFilePicker({
+            suggestedName: safeName,
+            types: [{
+              description: 'Handout HTML File',
+              accept: { 'text/html': ['.handout', '.html'] },
+            }],
+          });
+          if (handle) {
+            wroteWithPicker = await writeToHandoutFileHandle(handle, contentToSave);
+            var chosenName = normalizeHoFilename(handle.name || safeName);
+            handoutFileHandle = handle;
+            handoutDraftFilename = chosenName;
+            return { status: 'saved', filename: chosenName };
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            return { status: 'cancelled', filename: safeName };
+          }
+        }
+      }
+      if (!wroteWithPicker) {
+        downloadHandoutBlob(safeName, contentToSave);
+        handoutFileHandle = null;
+        handoutDraftFilename = safeName;
+        return { status: 'downloaded', filename: safeName };
+      }
+      return { status: 'saved', filename: handoutDraftFilename };
+    }
+
+    function saveAndPublishHandout() {
+      if (!isDm) return;
+      captureHandoutDraftFromDom();
+      var api = getHandoutsApi();
+      var safeName = normalizeHoFilename(handoutDraftFilename);
+      var maxLen = (api && api.MAX_CONTENT_LENGTH) ? api.MAX_CONTENT_LENGTH : 250000;
+      var contentToSave = sanitizeHandoutHtmlForSave(String(handoutDraftContent == null ? '' : handoutDraftContent));
+      if (contentToSave.length > maxLen) {
+        showToast('Handout exceeds the 250 KB size limit.', true);
+        return;
+      }
+      handoutDraftFilename = safeName;
+      handoutDraftContent = contentToSave;
+      var nextRev = ((state.handout && Number(state.handout.revision)) || 0) + 1;
+      var nowIso = new Date().toISOString();
+      if (!state.handout) state.handout = {};
+      state.handout.filename = safeName;
+      state.handout.content = contentToSave;
+      state.handout.updatedAt = nowIso;
+      state.handout.revision = nextRev;
+      saveStoredHandoutSafe({ filename: safeName, content: contentToSave, updatedAt: nowIso, revision: nextRev });
+      handoutIsDirty = false;
+      sendMsg({ type: 'handout:update', filename: safeName, content: contentToSave });
+      updateHandoutMetaLine();
+      showToast('Posted ' + safeName + ' to players.');
+    }
+
+    async function saveHandoutAsDirect() {
+      if (!isDm) return;
+      captureHandoutDraftFromDom();
+      var api = getHandoutsApi();
+      var maxLen = (api && api.MAX_CONTENT_LENGTH) ? api.MAX_CONTENT_LENGTH : 250000;
+      var contentToSave = sanitizeHandoutHtmlForSave(String(handoutDraftContent == null ? '' : handoutDraftContent));
+      if (contentToSave.length > maxLen) {
+        showToast('Handout exceeds the 250 KB size limit.', true);
+        return;
+      }
+      handoutDraftContent = contentToSave;
+      var res = await saveHandoutWithPickerOrDownload(handoutDraftFilename, contentToSave, true);
+      if (res.status === 'cancelled') return;
+      var savedName = normalizeHoFilename(res.filename || handoutDraftFilename);
+      handoutDraftFilename = savedName;
+      handoutFileUnsaved = false;
+      var nextRev = ((state.handout && Number(state.handout.revision)) || 0) + 1;
+      var nowIso = new Date().toISOString();
+      if (!state.handout) state.handout = {};
+      state.handout.filename = savedName;
+      state.handout.content = contentToSave;
+      state.handout.updatedAt = nowIso;
+      state.handout.revision = nextRev;
+      saveStoredHandoutSafe({
+        filename: savedName,
+        content: contentToSave,
+        updatedAt: nowIso,
+        revision: nextRev,
+      });
+      updateHandoutMetaLine();
+      showToast('Saved as ' + savedName);
+    }
+
+    var savedVisualRange = null;
+    var savedRawSelection = { start: 0, end: 0 };
+
+    function saveVisualRangeFromDom() {
+      var ve = document.getElementById('ho-visual-editor');
+      if (!ve) return;
+      var sel = window.getSelection ? window.getSelection() : null;
+      if (!sel || sel.rangeCount === 0) return;
+      try {
+        var r = sel.getRangeAt(0);
+        if (ve === r.commonAncestorContainer || ve.contains(r.commonAncestorContainer)) {
+          savedVisualRange = r.cloneRange();
+        }
+      } catch (e) {}
+    }
+
+    function restoreVisualRange(ve, fallbackToEnd) {
+      if (!ve) return null;
+      ve.focus();
+      var sel = window.getSelection ? window.getSelection() : null;
+      if (!sel) return null;
+
+      if (sel.rangeCount > 0) {
+        try {
+          var cur = sel.getRangeAt(0);
+          if (ve === cur.commonAncestorContainer || ve.contains(cur.commonAncestorContainer)) {
+            savedVisualRange = cur.cloneRange();
+            return cur;
+          }
+        } catch (e) {}
+      }
+
+      if (savedVisualRange) {
+        try {
+          if (ve === savedVisualRange.commonAncestorContainer || ve.contains(savedVisualRange.commonAncestorContainer)) {
+            sel.removeAllRanges();
+            sel.addRange(savedVisualRange);
+            return savedVisualRange;
+          }
+        } catch (e2) {}
+      }
+
+      try {
+        var rFallback = document.createRange();
+        rFallback.selectNodeContents(ve);
+        rFallback.collapse(fallbackToEnd !== false);
+        sel.removeAllRanges();
+        sel.addRange(rFallback);
+        savedVisualRange = rFallback.cloneRange();
+        return rFallback;
+      } catch (e3) {
+        return null;
+      }
+    }
+
+    function getDropCaretRange(e, ve) {
+      if (!e) return null;
+      var range = null;
+      if (document.caretRangeFromPoint) {
+        try {
+          range = document.caretRangeFromPoint(e.clientX, e.clientY);
+        } catch (err) {}
+      } else if (document.caretPositionFromPoint) {
+        try {
+          var pos = document.caretPositionFromPoint(e.clientX, e.clientY);
+          if (pos && pos.offsetNode) {
+            range = document.createRange();
+            range.setStart(pos.offsetNode, pos.offset);
+            range.collapse(true);
+          }
+        } catch (err2) {}
+      }
+      if (range && ve) {
+        try {
+          if (ve === range.commonAncestorContainer || ve.contains(range.commonAncestorContainer)) {
+            return range;
+          }
+        } catch (err3) {}
+      }
+      return null;
+    }
+
+    function insertHtmlAtVisualCursor(ve, htmlString, preferRange) {
+      if (!ve) return false;
+      var sel = window.getSelection ? window.getSelection() : null;
+      if (!sel) return false;
+
+      var range = preferRange || null;
+      if (range) {
+        try {
+          if (ve !== range.commonAncestorContainer && !ve.contains(range.commonAncestorContainer)) {
+            range = null;
+          }
+        } catch (e) {
+          range = null;
+        }
+      }
+
+      if (!range) {
+        range = restoreVisualRange(ve, true);
+      } else {
+        ve.focus();
+        try {
+          sel.removeAllRanges();
+          sel.addRange(range);
+        } catch (e2) {}
+      }
+
+      if (!range) return false;
+
+      var inserted = false;
+      try {
+        inserted = document.execCommand('insertHTML', false, htmlString);
+      } catch (e3) {
+        inserted = false;
+      }
+
+      if (!inserted) {
+        try {
+          range.deleteContents();
+          var temp = document.createElement('div');
+          temp.innerHTML = htmlString;
+          var frag = document.createDocumentFragment();
+          var node, lastNode = null;
+          while ((node = temp.firstChild)) {
+            lastNode = node;
+            frag.appendChild(node);
+          }
+          range.insertNode(frag);
+          if (lastNode) {
+            range.setStartAfter(lastNode);
+            range.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(range);
+            savedVisualRange = range.cloneRange();
+          }
+          inserted = true;
+        } catch (e4) {
+          inserted = false;
+        }
+      } else if (sel.rangeCount > 0) {
+        try {
+          savedVisualRange = sel.getRangeAt(0).cloneRange();
+        } catch (e5) {}
+      }
+      return inserted;
+    }
+
+    function openHandoutInsertModal() {
+      var modalRoot = document.getElementById('save-map-modal-root');
+      if (!modalRoot) return;
+      var selText = '';
+      var modalSavedVisualRange = null;
+      var modalSavedRawStart = 0;
+      var modalSavedRawEnd = 0;
+
+      if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') {
+        var veModal = document.getElementById('ho-visual-editor');
+        if (veModal) {
+          saveVisualRangeFromDom();
+          if (savedVisualRange && (veModal === savedVisualRange.commonAncestorContainer || veModal.contains(savedVisualRange.commonAncestorContainer))) {
+            modalSavedVisualRange = savedVisualRange.cloneRange();
+            selText = modalSavedVisualRange.toString();
+          } else {
+            var selM = window.getSelection ? window.getSelection() : null;
+            if (selM && selM.rangeCount > 0) {
+              var rM = selM.getRangeAt(0);
+              if (veModal === rM.commonAncestorContainer || veModal.contains(rM.commonAncestorContainer)) {
+                modalSavedVisualRange = rM.cloneRange();
+                selText = selM.toString();
+              }
+            }
+          }
+        }
+      } else {
+        var reModal = document.getElementById('ho-raw-editor');
+        if (reModal) {
+          modalSavedRawStart = typeof reModal.selectionStart === 'number' ? reModal.selectionStart : (savedRawSelection ? savedRawSelection.start : reModal.value.length);
+          modalSavedRawEnd = typeof reModal.selectionEnd === 'number' ? reModal.selectionEnd : modalSavedRawStart;
+          selText = reModal.value.slice(modalSavedRawStart, modalSavedRawEnd);
+        }
+      }
+
+      function closeModal() {
+        window.removeEventListener('keydown', onKey);
+        modalRoot.innerHTML = '';
+      }
+      function onKey(ev) {
+        if (ev.key === 'Escape') { ev.preventDefault(); closeModal(); }
+      }
+      window.addEventListener('keydown', onKey);
+
+      modalRoot.innerHTML =
+        '<div id="ho-ins-bg" class="init-modal-backdrop">' +
+        '  <div class="init-modal" role="dialog" aria-modal="true" aria-label="Insert link">' +
+        '    <div class="init-modal-head">' +
+        '      <div style="font-size:14px;font-weight:700;color:var(--color-accent)">Insert Link</div>' +
+        '      <button id="ho-ins-close" type="button" class="btn ghost icon sm" aria-label="Cancel">' + SVG.x + '</button>' +
+        '    </div>' +
+        '    <form id="ho-ins-form" class="init-modal-body">' +
+        '      <div>' +
+        '        <label class="field-label muted" for="ho-ins-label">Link Text</label>' +
+        '        <input id="ho-ins-label" class="input sm" type="text" value="' + C.escapeHtml(selText) + '" placeholder="Label">' +
+        '      </div>' +
+        '      <div>' +
+        '        <label class="field-label muted" for="ho-ins-url">URL</label>' +
+        '        <input id="ho-ins-url" class="input sm mono" type="url" required placeholder="https://example.com/notes">' +
+        '      </div>' +
+        '      <div class="row-between" style="gap:8px;padding-top:4px">' +
+        '        <button id="ho-ins-cancel" type="button" class="btn sm surface">Cancel</button>' +
+        '        <button type="submit" class="btn sm primary">Insert</button>' +
+        '      </div>' +
+        '    </form>' +
+        '  </div>' +
+        '</div>';
+
+      document.getElementById('ho-ins-bg').addEventListener('click', function (ev) { if (ev.target.id === 'ho-ins-bg') closeModal(); });
+      document.getElementById('ho-ins-close').addEventListener('click', closeModal);
+      document.getElementById('ho-ins-cancel').addEventListener('click', closeModal);
+      document.getElementById('ho-ins-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var lbl = (document.getElementById('ho-ins-label').value || '').trim();
+        var url = (document.getElementById('ho-ins-url').value || '').trim();
+        closeModal();
+        if (!url) return;
+        if (!/^(https?:\/\/|mailto:|#)/i.test(url)) {
+          showToast('Use a valid http:// or https:// URL.', true);
+          return;
+        }
+        if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') {
+          var ve = document.getElementById('ho-visual-editor');
+          if (ve) {
+            var html = '<a href="' + escapeHoAttr(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHoText(lbl || url) + '</a>&nbsp;';
+            insertHtmlAtVisualCursor(ve, html, modalSavedVisualRange);
+            handoutIsDirty = true;
+            handoutFileUnsaved = true;
+            handoutEditModified = true;
+            captureHandoutDraftFromDom();
+            applyHeadingCollapseState(ve);
+            updateHandoutMetaLine();
+          }
+        } else {
+          var re = document.getElementById('ho-raw-editor');
+          if (re) {
+            var snippet = '<a href="' + escapeHoAttr(url) + '">' + escapeHoText(lbl || url) + '</a> ';
+            var start = modalSavedRawStart;
+            var end = modalSavedRawEnd;
+            re.value = re.value.slice(0, start) + snippet + re.value.slice(end);
+            re.focus();
+            re.selectionStart = re.selectionEnd = start + snippet.length;
+            savedRawSelection = { start: re.selectionStart, end: re.selectionEnd };
+            handoutDraftContent = String(re.value || '').replace(/\r\n?/g, '\n');
+            handoutIsDirty = true;
+            handoutFileUnsaved = true;
+            syncCodeEditorHighlight(re);
+            updateHandoutMetaLine();
+          }
+        }
+      });
+
+      var urlInp = document.getElementById('ho-ins-url');
+      if (urlInp) urlInp.focus();
+    }
+
+    function placeVisualCursorInElement(ve, el) {
+      if (!ve || !el) return;
+      try {
+        ve.focus();
+        var sel = window.getSelection ? window.getSelection() : null;
+        if (!sel) return;
+        var r = document.createRange();
+        r.selectNodeContents(el);
+        r.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(r);
+        savedVisualRange = r.cloneRange();
+      } catch (e) {}
+    }
+
+    function getActiveVisualTableContext(ve) {
+      if (!ve) return null;
+      var range = null;
+      var sel = window.getSelection ? window.getSelection() : null;
+      if (sel && sel.rangeCount > 0) {
+        try {
+          var rCur = sel.getRangeAt(0);
+          if (ve === rCur.commonAncestorContainer || ve.contains(rCur.commonAncestorContainer)) {
+            range = rCur;
+          }
+        } catch (e) {}
+      }
+      if (!range && savedVisualRange) {
+        try {
+          if (ve === savedVisualRange.commonAncestorContainer || ve.contains(savedVisualRange.commonAncestorContainer)) {
+            range = savedVisualRange;
+          }
+        } catch (e2) {}
+      }
+      if (!range) return null;
+      var node = range.startContainer;
+      var el = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
+      if (!el || !el.closest) return null;
+      var cell = el.closest('td, th');
+      if (!cell || !ve.contains(cell)) return null;
+      var row = cell.closest('tr');
+      var table = cell.closest('table');
+      if (!row || !table || !ve.contains(table)) return null;
+      return { table: table, row: row, cell: cell };
+    }
+
+    function syncHandoutTableToolsState() {
+      var drawer = document.getElementById('handouts-drawer');
+      if (!drawer) return;
+      var btns = drawer.querySelectorAll('.js-ho-tbl-ctx');
+      if (!btns.length) return;
+      var ve = document.getElementById('ho-visual-editor');
+      var inTable = Boolean(ve && getActiveVisualTableContext(ve));
+      btns.forEach(function (btn) {
+        btn.disabled = !inTable;
+      });
+    }
+
+    function buildTableHtmlString(rows, cols, withHeader, prettyIndent) {
+      var rCount = Math.max(1, Math.min(12, Number(rows) || 3));
+      var cCount = Math.max(1, Math.min(10, Number(cols) || 3));
+      var useHead = Boolean(withHeader && rCount >= 2);
+      var bodyRows = useHead ? (rCount - 1) : rCount;
+      if (prettyIndent) {
+        var lines = ['<table>'];
+        if (useHead) {
+          lines.push('  <thead>');
+          lines.push('    <tr>');
+          for (var hc = 0; hc < cCount; hc++) {
+            lines.push('      <th>Header ' + (hc + 1) + '</th>');
+          }
+          lines.push('    </tr>');
+          lines.push('  </thead>');
+        }
+        lines.push('  <tbody>');
+        for (var br = 0; br < bodyRows; br++) {
+          lines.push('    <tr>');
+          for (var bc = 0; bc < cCount; bc++) {
+            lines.push('      <td></td>');
+          }
+          lines.push('    </tr>');
+        }
+        lines.push('  </tbody>');
+        lines.push('</table>');
+        return lines.join('\n');
+      }
+      var out = '<table>';
+      if (useHead) {
+        out += '<thead><tr>';
+        for (var hc2 = 0; hc2 < cCount; hc2++) {
+          out += '<th>Header ' + (hc2 + 1) + '</th>';
+        }
+        out += '</tr></thead>';
+      }
+      out += '<tbody>';
+      for (var br2 = 0; br2 < bodyRows; br2++) {
+        out += '<tr>';
+        for (var bc2 = 0; bc2 < cCount; bc2++) {
+          out += '<td><br></td>';
+        }
+        out += '</tr>';
+      }
+      out += '</tbody></table>';
+      return out;
+    }
+
+    function closeHandoutTablePopover() {
+      var pop = document.getElementById('ho-tbl-popover');
+      if (pop && pop.parentNode) pop.parentNode.removeChild(pop);
+      var tblBtn = document.getElementById('ho-tbl-btn');
+      if (tblBtn) {
+        tblBtn.classList.remove('is-active');
+        tblBtn.setAttribute('aria-expanded', 'false');
+      }
+    }
+
+    function insertHandoutTable(rows, cols, withHeader) {
+      closeHandoutTablePopover();
+      if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') {
+        var ve = document.getElementById('ho-visual-editor');
+        if (!ve) return;
+        var tableId = 'ho-new-tbl-' + Date.now();
+        var rawTable = buildTableHtmlString(rows, cols, withHeader, false).replace('<table>', '<table id="' + tableId + '">');
+        insertHtmlAtVisualCursor(ve, '<div class="handout-table-wrap">' + rawTable + '</div><p><br></p>');
+        var insertedTbl = document.getElementById(tableId);
+        if (insertedTbl) {
+          insertedTbl.removeAttribute('id');
+          var firstCell = insertedTbl.querySelector('th, td');
+          if (firstCell) placeVisualCursorInElement(ve, firstCell);
+        }
+        handoutIsDirty = true;
+        handoutFileUnsaved = true;
+        handoutEditModified = true;
+        captureHandoutDraftFromDom();
+        applyHeadingCollapseState(ve);
+        syncHandoutTableToolsState();
+        updateHandoutMetaLine();
+        return;
+      }
+      var re = document.getElementById('ho-raw-editor');
+      if (!re) return;
+      var s = typeof re.selectionStart === 'number' ? re.selectionStart : (savedRawSelection ? savedRawSelection.start : re.value.length);
+      var e = typeof re.selectionEnd === 'number' ? re.selectionEnd : s;
+      var snippet = buildTableHtmlString(rows, cols, withHeader, true);
+      var prefix = (s > 0 && re.value.charAt(s - 1) !== '\n') ? '\n' : '';
+      var suffix = (e < re.value.length && re.value.charAt(e) !== '\n') ? '\n' : '';
+      var fullInsert = prefix + snippet + suffix;
+      re.value = re.value.slice(0, s) + fullInsert + re.value.slice(e);
+      re.focus();
+      re.selectionStart = re.selectionEnd = s + fullInsert.length;
+      savedRawSelection = { start: re.selectionStart, end: re.selectionEnd };
+      handoutDraftContent = String(re.value || '').replace(/\r\n?/g, '\n');
+      handoutIsDirty = true;
+      handoutFileUnsaved = true;
+      syncCodeEditorHighlight(re);
+      updateHandoutMetaLine();
+    }
+
+    function toggleHandoutTablePopover() {
+      var existing = document.getElementById('ho-tbl-popover');
+      if (existing) {
+        closeHandoutTablePopover();
+        return;
+      }
+      var toolbar = document.querySelector('#handouts-drawer .handouts-toolbar');
+      if (!toolbar) return;
+      var tblBtn = document.getElementById('ho-tbl-btn');
+      if (tblBtn) {
+        tblBtn.classList.add('is-active');
+        tblBtn.setAttribute('aria-expanded', 'true');
+      }
+
+      if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') {
+        saveVisualRangeFromDom();
+      } else {
+        var reCur = document.getElementById('ho-raw-editor');
+        if (reCur) {
+          savedRawSelection = {
+            start: typeof reCur.selectionStart === 'number' ? reCur.selectionStart : 0,
+            end: typeof reCur.selectionEnd === 'number' ? reCur.selectionEnd : 0,
+          };
+        }
+      }
+
+      var pop = document.createElement('div');
+      pop.id = 'ho-tbl-popover';
+      pop.className = 'handouts-tbl-popover';
+      pop.setAttribute('role', 'dialog');
+      pop.setAttribute('aria-label', 'Insert Table');
+
+      var cellsHtml = '';
+      for (var r = 1; r <= 6; r++) {
+        for (var c = 1; c <= 6; c++) {
+          cellsHtml += '<button type="button" class="handouts-tbl-cell" data-r="' + r + '" data-c="' + c + '" title="' + r + ' × ' + c + ' Table" aria-label="Insert ' + r + ' by ' + c + ' table"></button>';
+        }
+      }
+
+      pop.innerHTML =
+        '<div class="handouts-tbl-popover-head">' +
+        '  <span>Insert Table</span>' +
+        '  <span id="ho-tbl-size-label" style="color:var(--color-accent)">3 × 3</span>' +
+        '</div>' +
+        '<div id="ho-tbl-grid" class="handouts-tbl-grid">' + cellsHtml + '</div>' +
+        '<label class="handouts-tbl-header-opt">' +
+        '  <input id="ho-tbl-header-chk" type="checkbox" checked>' +
+        '  <span>Header row</span>' +
+        '</label>';
+
+      toolbar.appendChild(pop);
+
+      var sizeLabel = document.getElementById('ho-tbl-size-label');
+      var gridEl = document.getElementById('ho-tbl-grid');
+      var headerChk = document.getElementById('ho-tbl-header-chk');
+
+      function paintGrid(rows, cols) {
+        if (sizeLabel) sizeLabel.textContent = rows + ' × ' + cols;
+        if (!gridEl) return;
+        gridEl.querySelectorAll('.handouts-tbl-cell').forEach(function (cellBtn) {
+          var cr = Number(cellBtn.getAttribute('data-r'));
+          var cc = Number(cellBtn.getAttribute('data-c'));
+          cellBtn.classList.toggle('is-selected', cr <= rows && cc <= cols);
+        });
+      }
+
+      paintGrid(3, 3);
+
+      pop.addEventListener('mousedown', function (ev) {
+        if (ev.target !== headerChk) {
+          ev.preventDefault();
+        }
+      });
+
+      if (gridEl) {
+        gridEl.addEventListener('mouseover', function (ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest('.handouts-tbl-cell') : null;
+          if (!btn) return;
+          paintGrid(Number(btn.getAttribute('data-r')) || 1, Number(btn.getAttribute('data-c')) || 1);
+        });
+        gridEl.addEventListener('focusin', function (ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest('.handouts-tbl-cell') : null;
+          if (!btn) return;
+          paintGrid(Number(btn.getAttribute('data-r')) || 1, Number(btn.getAttribute('data-c')) || 1);
+        });
+        gridEl.addEventListener('click', function (ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest('.handouts-tbl-cell') : null;
+          if (!btn) return;
+          var rr = Number(btn.getAttribute('data-r')) || 3;
+          var cc = Number(btn.getAttribute('data-c')) || 3;
+          var withHead = headerChk ? headerChk.checked : true;
+          insertHandoutTable(rr, cc, withHead);
+        });
+      }
+    }
+
+    function applyVisualTableCommand(cmd) {
+      var ve = document.getElementById('ho-visual-editor');
+      if (!ve) return;
+      var ctx = getActiveVisualTableContext(ve);
+      if (!ctx) {
+        showToast('Place the cursor inside a table cell first.', true);
+        return;
+      }
+      var table = ctx.table;
+      var row = ctx.row;
+      var cell = ctx.cell;
+
+      if (cmd === 'tbl-add-row') {
+        var colCount = Math.max(1, row.cells.length);
+        var newRow = document.createElement('tr');
+        for (var ci = 0; ci < colCount; ci++) {
+          var td = document.createElement('td');
+          td.innerHTML = '<br>';
+          newRow.appendChild(td);
+        }
+        var inThead = row.parentElement && row.parentElement.tagName === 'THEAD';
+        if (inThead) {
+          var tbody = table.querySelector('tbody');
+          if (!tbody) {
+            tbody = document.createElement('tbody');
+            table.appendChild(tbody);
+          }
+          tbody.insertBefore(newRow, tbody.firstChild);
+        } else if (row.parentElement) {
+          row.parentElement.insertBefore(newRow, row.nextSibling);
+        }
+        if (newRow.firstElementChild) placeVisualCursorInElement(ve, newRow.firstElementChild);
+      } else if (cmd === 'tbl-del-row') {
+        var nextFocusCell = null;
+        var nextRow = row.nextElementSibling || row.previousElementSibling;
+        if (!nextRow && row.parentElement && row.parentElement.tagName === 'THEAD') {
+          var tb = table.querySelector('tbody');
+          if (tb && tb.rows.length) nextRow = tb.rows[0];
+        } else if (!nextRow && row.parentElement && row.parentElement.tagName === 'TBODY') {
+          var thd = table.querySelector('thead');
+          if (thd && thd.rows.length) nextRow = thd.rows[thd.rows.length - 1];
+        }
+        var cIdx = Math.max(0, cell.cellIndex);
+        if (row.parentNode) row.parentNode.removeChild(row);
+        if (!table.querySelector('tr')) {
+          var wrap = table.parentElement && table.parentElement.classList.contains('handout-table-wrap') ? table.parentElement : table;
+          if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+        } else if (nextRow && nextRow.cells.length) {
+          nextFocusCell = nextRow.cells[Math.min(cIdx, nextRow.cells.length - 1)];
+          if (nextFocusCell) placeVisualCursorInElement(ve, nextFocusCell);
+        }
+      } else if (cmd === 'tbl-add-col') {
+        var targetIdx = Math.max(0, cell.cellIndex);
+        var allRows = table.querySelectorAll('tr');
+        var focusAdded = null;
+        for (var ri = 0; ri < allRows.length; ri++) {
+          var rEl = allRows[ri];
+          var isHeaderRow = (rEl.parentElement && rEl.parentElement.tagName === 'THEAD') || Boolean(rEl.querySelector('th'));
+          var newCell = document.createElement(isHeaderRow ? 'th' : 'td');
+          newCell.innerHTML = isHeaderRow ? ('Header ' + (rEl.cells.length + 1)) : '<br>';
+          var refCell = rEl.cells[targetIdx + 1] || null;
+          rEl.insertBefore(newCell, refCell);
+          if (rEl === row) focusAdded = newCell;
+        }
+        if (focusAdded) placeVisualCursorInElement(ve, focusAdded);
+      } else if (cmd === 'tbl-del-col') {
+        var delIdx = Math.max(0, cell.cellIndex);
+        var rowsAll = table.querySelectorAll('tr');
+        for (var ri2 = 0; ri2 < rowsAll.length; ri2++) {
+          var rItem = rowsAll[ri2];
+          if (delIdx < rItem.cells.length) {
+            rItem.removeChild(rItem.cells[delIdx]);
+          }
+        }
+        if (!table.querySelector('td, th')) {
+          var tblWrap = table.parentElement && table.parentElement.classList.contains('handout-table-wrap') ? table.parentElement : table;
+          if (tblWrap.parentNode) tblWrap.parentNode.removeChild(tblWrap);
+        } else if (row.cells.length) {
+          var adj = row.cells[Math.min(delIdx, row.cells.length - 1)];
+          if (adj) placeVisualCursorInElement(ve, adj);
+        }
+      } else if (cmd === 'tbl-del') {
+        var outer = table.parentElement && table.parentElement.classList.contains('handout-table-wrap') ? table.parentElement : table;
+        var nextEl = outer.nextElementSibling || outer.previousElementSibling;
+        if (outer.parentNode) outer.parentNode.removeChild(outer);
+        if (nextEl && ve.contains(nextEl)) {
+          placeVisualCursorInElement(ve, nextEl);
+        } else {
+          ve.focus();
+        }
+      }
+
+      handoutIsDirty = true;
+      handoutFileUnsaved = true;
+      handoutEditModified = true;
+      captureHandoutDraftFromDom();
+      applyHeadingCollapseState(ve);
+      syncHandoutTableToolsState();
+      updateHandoutMetaLine();
+    }
+
+    function applyHandoutFormat(cmd) {
+      if (cmd === 'link') { closeHandoutTablePopover(); openHandoutInsertModal(); return; }
+      if (cmd === 'table') { toggleHandoutTablePopover(); return; }
+      closeHandoutTablePopover();
+      if (cmd === 'tbl-add-row' || cmd === 'tbl-del-row' || cmd === 'tbl-add-col' || cmd === 'tbl-del-col' || cmd === 'tbl-del') {
+        applyVisualTableCommand(cmd);
+        return;
+      }
+
+      if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') {
+        var ve = document.getElementById('ho-visual-editor');
+        if (!ve) return;
+        restoreVisualRange(ve);
+        try { document.execCommand('styleWithCSS', false, false); } catch (e) {}
+        if (cmd === 'h1' || cmd === 'h2' || cmd === 'h3' || cmd === 'p') {
+          document.execCommand('formatBlock', false, '<' + cmd.toUpperCase() + '>');
+        } else if (cmd === 'bold') {
+          document.execCommand('bold', false, null);
+        } else if (cmd === 'italic') {
+          document.execCommand('italic', false, null);
+        } else if (cmd === 'strike') {
+          document.execCommand('strikeThrough', false, null);
+        } else if (cmd === 'ul') {
+          document.execCommand('insertUnorderedList', false, null);
+        } else if (cmd === 'ol') {
+          document.execCommand('insertOrderedList', false, null);
+        } else if (cmd === 'quote') {
+          var selQ = window.getSelection ? window.getSelection() : null;
+          var txtQ = selQ ? selQ.toString() : '';
+          if (!txtQ) {
+            insertHtmlAtVisualCursor(ve, '<blockquote><p>Quote</p></blockquote>');
+          } else {
+            document.execCommand('formatBlock', false, '<BLOCKQUOTE>');
+          }
+        } else if (cmd === 'code') {
+          var selC = window.getSelection ? window.getSelection() : null;
+          var txtC = selC ? selC.toString() : '';
+          var codeHtml = (txtC.indexOf('\n') !== -1 || !txtC)
+            ? '<pre><code>' + escapeHoText(txtC || 'code') + '</code></pre>'
+            : '<code>' + escapeHoText(txtC) + '</code>';
+          insertHtmlAtVisualCursor(ve, codeHtml);
+        } else if (cmd === 'hr') {
+          insertHtmlAtVisualCursor(ve, '<hr>');
+        }
+        handoutIsDirty = true;
+        handoutFileUnsaved = true;
+        handoutEditModified = true;
+        captureHandoutDraftFromDom();
+        applyHeadingCollapseState(ve);
+        syncHandoutTableToolsState();
+        updateHandoutMetaLine();
+        return;
+      }
+
+      var re = document.getElementById('ho-raw-editor');
+      if (!re) return;
+      var s = re.selectionStart || 0;
+      var e = re.selectionEnd || 0;
+      var val = re.value;
+      var selected = val.slice(s, e);
+      var replacement = selected;
+      var caretOffset = 0;
+
+      if (cmd === 'h1') { replacement = '<h1>' + (selected || 'Heading') + '</h1>'; }
+      else if (cmd === 'h2') { replacement = '<h2>' + (selected || 'Heading') + '</h2>'; }
+      else if (cmd === 'h3') { replacement = '<h3>' + (selected || 'Heading') + '</h3>'; }
+      else if (cmd === 'p') { replacement = '<p>' + (selected || 'Paragraph') + '</p>'; }
+      else if (cmd === 'bold') { replacement = '<strong>' + (selected || 'bold') + '</strong>'; }
+      else if (cmd === 'italic') { replacement = '<em>' + (selected || 'italic') + '</em>'; }
+      else if (cmd === 'strike') { replacement = '<del>' + (selected || 'text') + '</del>'; }
+      else if (cmd === 'ul') {
+        replacement = '<ul>\n' + (selected || 'Item').split('\n').map(function (l) { return '  <li>' + l + '</li>'; }).join('\n') + '\n</ul>';
+      } else if (cmd === 'ol') {
+        replacement = '<ol>\n' + (selected || 'Item').split('\n').map(function (l) { return '  <li>' + l + '</li>'; }).join('\n') + '\n</ol>';
+      } else if (cmd === 'quote') {
+        replacement = '<blockquote>\n  <p>' + (selected || 'Quote') + '</p>\n</blockquote>';
+      } else if (cmd === 'code') {
+        replacement = selected.indexOf('\n') !== -1
+          ? '<pre><code>' + escapeHoText(selected) + '</code></pre>'
+          : '<code>' + escapeHoText(selected || 'code') + '</code>';
+      } else if (cmd === 'hr') {
+        replacement = '\n<hr>\n';
+      }
+      caretOffset = replacement.length;
+      re.value = val.slice(0, s) + replacement + val.slice(e);
+      re.focus();
+      re.selectionStart = re.selectionEnd = s + caretOffset;
+      savedRawSelection = { start: re.selectionStart, end: re.selectionEnd };
+      handoutDraftContent = String(re.value || '').replace(/\r\n?/g, '\n');
+      handoutIsDirty = true;
+      handoutFileUnsaved = true;
+      syncCodeEditorHighlight(re);
+      updateHandoutMetaLine();
+    }
+
+    async function loadHandoutFromFile(file, optionalHandle) {
+      if (!file) return;
+      if (H && H.isSupportedHandoutFile && !H.isSupportedHandoutFile(file)) {
+        showToast('Select a .handout or .html file.', true);
+        return;
+      }
+      try {
+        var text = await file.text();
+        var apiOpen = getHandoutsApi();
+        var maxLen = (apiOpen && apiOpen.MAX_CONTENT_LENGTH) ? apiOpen.MAX_CONTENT_LENGTH : 250000;
+        if (text.length > maxLen) {
+          showToast('Handout exceeds the 250 KB size limit.', true);
+          return;
+        }
+        var cleanHtml = sanitizeHandoutHtmlForSave(text);
+        handoutDraftFilename = normalizeHoFilename(file.name);
+        handoutDraftContent = cleanHtml;
+        handoutFileHandle = optionalHandle || null;
+        handoutIsDirty = true;
+        handoutFileUnsaved = false;
+        handoutEditModified = false;
+        renderHandoutsDrawer();
+        showToast('Opened ' + handoutDraftFilename + ' — click Post to share with players.');
+      } catch (err) {
+        showToast((err && err.message) || 'Could not open handout file.', true);
+      }
+    }
+
+    function renderHandoutsDrawer() {
+      var drawer = document.getElementById('handouts-drawer');
+      if (!drawer) return;
+      drawer.classList.toggle('hidden', !handoutsDrawerOpen);
+      if (!handoutsDrawerOpen) return;
+
+      if (!isDm) {
+        var ho = state.handout;
+        var hasContent = Boolean(ho && ho.content && ho.content.trim());
+        var bodyHtml = hasContent
+          ? '<article class="handouts-viewer handout-prose">' + renderHandoutSafeHtml(ho.content) + '</article>'
+          : '<div class="handouts-empty">' +
+              SVG.file +
+              '<div class="handouts-empty-title">No Handout Shared Yet</div>' +
+              '<div class="handouts-empty-desc">When the DM posts a handout, it will appear here automatically.</div>' +
+            '</div>';
+        drawer.innerHTML =
+          '<div class="handouts-drawer-head">' +
+          '  <div class="handouts-head-title-row">' +
+          '    <span class="font-display handouts-head-title">Handout</span>' +
+          '    <span id="ho-meta-line" class="handouts-meta-line"></span>' +
+          '  </div>' +
+          '  <button id="handouts-drawer-close" type="button" class="btn ghost icon sm" style="width:22px;height:22px;padding:0;flex-shrink:0" title="Close Handout" aria-label="Close Handout">' + SVG.x + '</button>' +
+          '</div>' +
+          '<div class="handouts-drawer-body">' + bodyHtml + '</div>';
+        updateHandoutMetaLine();
+        var viewerEl = drawer.querySelector('.handouts-viewer');
+        if (viewerEl) {
+          bindCollapsibleHeadings(viewerEl, false);
+          bindMediaLinkInteractions(viewerEl);
+        }
+        document.getElementById('handouts-drawer-close').addEventListener('click', function () {
+          setHandoutsDrawerOpen(false);
+        });
+        return;
+      }
+
+      var isViewMode = handoutEditorMode === 'view';
+      var isEditMode = handoutEditorMode === 'edit' || handoutEditorMode === 'visual';
+      var isCodeMode = handoutEditorMode === 'code' || handoutEditorMode === 'markdown';
+
+      var bodyHtml = '';
+      if (isViewMode) {
+        var hasContent = Boolean(handoutDraftContent && handoutDraftContent.trim());
+        bodyHtml = hasContent
+          ? '<article class="handouts-viewer handout-prose">' + renderHandoutSafeHtml(handoutDraftContent) + '</article>'
+          : '<div class="handouts-empty">' +
+            '  <div class="handouts-empty-title font-display">Empty Handout</div>' +
+            '  <div class="handouts-empty-desc">There is no content in this handout yet. Switch to Edit or Code to start writing.</div>' +
+            '</div>';
+      } else if (isEditMode) {
+        bodyHtml = '<div id="ho-visual-editor" class="handouts-visual-editor handout-prose" contenteditable="true" data-placeholder="Write your handout here..."></div>';
+      } else {
+        bodyHtml =
+          '<div class="handouts-code-editor-wrap">' +
+          '  <pre id="ho-code-highlight" class="handouts-code-highlight" aria-hidden="true"><code id="ho-code-highlight-inner"></code></pre>' +
+          '  <textarea id="ho-raw-editor" class="handouts-code-input" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="&lt;h1&gt;Handout Title&lt;/h1&gt;&#10;&lt;p&gt;Write your handout in HTML...&lt;/p&gt;"></textarea>' +
+          '</div>';
+      }
+
+      var tableCtxToolsHtml = isEditMode ? (
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt js-ho-tbl-ctx" data-cmd="tbl-add-row" title="Add row below" disabled>+Row</button>' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt js-ho-tbl-ctx" data-cmd="tbl-del-row" title="Delete current row" disabled>-Row</button>' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt js-ho-tbl-ctx" data-cmd="tbl-add-col" title="Add column right" disabled>+Col</button>' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt js-ho-tbl-ctx" data-cmd="tbl-del-col" title="Delete current column" disabled>-Col</button>' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt js-ho-tbl-ctx" data-cmd="tbl-del" title="Delete table" disabled>&times;Tbl</button>'
+      ) : '';
+
+      var toolbarHtml = isViewMode ? '' : (
+        '<div class="handouts-toolbar" role="toolbar" aria-label="Formatting tools">' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="h1" title="Heading 1">H1</button>' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="h2" title="Heading 2">H2</button>' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="h3" title="Heading 3">H3</button>' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="p" title="Paragraph">P</button>' +
+        '  <span class="handouts-tb-sep" aria-hidden="true"></span>' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="bold" title="Bold"><strong>B</strong></button>' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="italic" title="Italic"><em>I</em></button>' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="strike" title="Strikethrough"><del>S</del></button>' +
+        '  <span class="handouts-tb-sep" aria-hidden="true"></span>' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="ul" title="Bullet List">&bull; List</button>' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="ol" title="Numbered List">1. List</button>' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="quote" title="Blockquote">&ldquo;Quote</button>' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="code" title="Code">&lt;/&gt;</button>' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="hr" title="Horizontal Rule">&mdash;</button>' +
+        '  <span class="handouts-tb-sep" aria-hidden="true"></span>' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="link" title="Insert Link">Link</button>' +
+        '  <span class="handouts-tb-sep" aria-hidden="true"></span>' +
+        '  <button id="ho-tbl-btn" type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="table" title="Insert Table" aria-haspopup="true" aria-expanded="false">Table</button>' +
+        tableCtxToolsHtml +
+        '</div>'
+      );
+
+      drawer.innerHTML =
+        '<div class="handouts-drawer-head">' +
+        '  <div class="handouts-head-title-row">' +
+        '    <span class="font-display handouts-head-title">Handout</span>' +
+        '    <span id="ho-meta-line" class="handouts-meta-line"></span>' +
+        '  </div>' +
+        '  <button id="handouts-drawer-close" type="button" class="btn ghost icon sm" style="width:22px;height:22px;padding:0;flex-shrink:0" title="Close Handout" aria-label="Close Handout">' + SVG.x + '</button>' +
+        '</div>' +
+        '<div class="handouts-action-bar">' +
+        '  <div class="handouts-file-actions">' +
+        '    <button id="ho-open-btn" type="button" class="btn sm surface" title="Open a .handout or .html file">' + SVG.upload + '<span>Open</span></button>' +
+        '    <input id="ho-file-input" type="file" accept=".handout,.html,text/html" class="hidden">' +
+        '    <button id="ho-save-btn" type="button" class="btn sm surface" title="Post handout to players">' + SVG.check + '<span>Post</span></button>' +
+        '    <button id="ho-save-as-btn" type="button" class="btn sm surface" title="Save a copy as .handout or .html">' + SVG.download + '<span>Save as</span></button>' +
+        '  </div>' +
+        '  <div class="seg-toggle is-compact" role="group" aria-label="Editor mode">' +
+        '    <button id="ho-mode-view" type="button" class="' + (isViewMode ? 'active' : '') + '">View</button>' +
+        '    <button id="ho-mode-edit" type="button" class="' + (isEditMode ? 'active' : '') + '">Edit</button>' +
+        '    <button id="ho-mode-code" type="button" class="' + (isCodeMode ? 'active' : '') + '">Code</button>' +
+        '  </div>' +
+        '</div>' +
+        toolbarHtml +
+        '<div class="handouts-drawer-body">' + bodyHtml + '</div>';
+
+      updateHandoutMetaLine();
+
+      if (isViewMode) {
+        var dmViewerEl = drawer.querySelector('.handouts-viewer');
+        if (dmViewerEl) {
+          bindCollapsibleHeadings(dmViewerEl, false);
+          bindMediaLinkInteractions(dmViewerEl);
+        }
+      } else if (isEditMode) {
+        var ve = document.getElementById('ho-visual-editor');
+        if (ve) {
+          handoutEditModified = false;
+          ve.innerHTML = handoutDraftContent ? renderHandoutSafeHtml(handoutDraftContent, true) : '';
+          bindCollapsibleHeadings(ve, true);
+          bindMediaLinkInteractions(ve);
+          var syncVisual = function () {
+            handoutIsDirty = true;
+            handoutFileUnsaved = true;
+            handoutEditModified = true;
+            handoutDraftContent = extractHandoutHtml(ve);
+            applyHeadingCollapseState(ve);
+            saveVisualRangeFromDom();
+            syncHandoutTableToolsState();
+            updateHandoutMetaLine();
+          };
+          var trackVisualSelection = function () {
+            saveVisualRangeFromDom();
+            syncHandoutTableToolsState();
+          };
+          ve.addEventListener('input', syncVisual);
+          ve.addEventListener('keyup', trackVisualSelection);
+          ve.addEventListener('mouseup', trackVisualSelection);
+          ve.addEventListener('pointerup', trackVisualSelection);
+          ve.addEventListener('click', function () {
+            closeHandoutTablePopover();
+            trackVisualSelection();
+          });
+          ve.addEventListener('focus', trackVisualSelection);
+          ve.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Escape') {
+              closeHandoutTablePopover();
+              return;
+            }
+            if (ev.key === 'Tab') {
+              var tblCtx = getActiveVisualTableContext(ve);
+              if (tblCtx) {
+                ev.preventDefault();
+                var cells = Array.prototype.slice.call(tblCtx.table.querySelectorAll('th, td'));
+                var idx = cells.indexOf(tblCtx.cell);
+                if (idx !== -1) {
+                  var nextIdx = ev.shiftKey ? idx - 1 : idx + 1;
+                  if (nextIdx >= 0 && nextIdx < cells.length) {
+                    placeVisualCursorInElement(ve, cells[nextIdx]);
+                    syncHandoutTableToolsState();
+                  } else if (!ev.shiftKey && idx === cells.length - 1) {
+                    applyVisualTableCommand('tbl-add-row');
+                  }
+                }
+              }
+            }
+          });
+          ve.addEventListener('blur', function () {
+            saveVisualRangeFromDom();
+            if (handoutEditModified) {
+              handoutDraftContent = extractHandoutHtml(ve);
+            }
+          });
+          ve.addEventListener('paste', function (ev) {
+            var cb = ev.clipboardData || window.clipboardData;
+            if (cb && typeof cb.getData === 'function') {
+              var pastedHtml = cb.getData('text/html');
+              if (pastedHtml) {
+                ev.preventDefault();
+                var safePasted = renderHandoutSafeHtml(pastedHtml, true);
+                if (safePasted) {
+                  insertHtmlAtVisualCursor(ve, safePasted);
+                }
+                syncVisual();
+                return;
+              }
+            }
+            setTimeout(syncVisual, 0);
+          });
+          syncHandoutTableToolsState();
+        }
+      } else {
+        var re = document.getElementById('ho-raw-editor');
+        var preHighlight = document.getElementById('ho-code-highlight');
+        if (re) {
+          re.value = String(handoutDraftContent == null ? '' : handoutDraftContent).replace(/\r\n?/g, '\n');
+          syncCodeEditorHighlight(re);
+          var trackRawSelection = function () {
+            savedRawSelection = {
+              start: typeof re.selectionStart === 'number' ? re.selectionStart : 0,
+              end: typeof re.selectionEnd === 'number' ? re.selectionEnd : 0,
+            };
+          };
+          re.addEventListener('input', function () {
+            handoutDraftContent = re.value;
+            handoutIsDirty = true;
+            handoutFileUnsaved = true;
+            trackRawSelection();
+            syncCodeEditorHighlight(re);
+            updateHandoutMetaLine();
+          });
+          re.addEventListener('scroll', function () {
+            if (preHighlight) {
+              preHighlight.scrollTop = re.scrollTop;
+              preHighlight.scrollLeft = re.scrollLeft;
+            }
+          });
+          re.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Escape') {
+              closeHandoutTablePopover();
+              return;
+            }
+            if (ev.key === 'Tab') {
+              ev.preventDefault();
+              var ts = typeof re.selectionStart === 'number' ? re.selectionStart : 0;
+              var te = typeof re.selectionEnd === 'number' ? re.selectionEnd : ts;
+              re.value = re.value.slice(0, ts) + '  ' + re.value.slice(te);
+              re.selectionStart = re.selectionEnd = ts + 2;
+              savedRawSelection = { start: re.selectionStart, end: re.selectionEnd };
+              handoutDraftContent = re.value;
+              handoutIsDirty = true;
+              handoutFileUnsaved = true;
+              syncCodeEditorHighlight(re);
+              updateHandoutMetaLine();
+            }
+          });
+          re.addEventListener('keyup', trackRawSelection);
+          re.addEventListener('mouseup', trackRawSelection);
+          re.addEventListener('select', trackRawSelection);
+          re.addEventListener('focus', function () {
+            closeHandoutTablePopover();
+            trackRawSelection();
+          });
+          re.addEventListener('blur', function () {
+            trackRawSelection();
+            handoutDraftContent = re.value;
+          });
+        }
+      }
+
+      if (isDm && drawer.dataset.vttDropLinkBound !== '1') {
+        drawer.dataset.vttDropLinkBound = '1';
+        var insertDroppedHandoutLink = function (label, url, mediaKind, targetRange) {
+          var safeUrl = localSanitizeLinkUrl(url);
+          if (!safeUrl) return false;
+          var cleanLabel = String(label || safeUrl).replace(/[\r\n]+/g, ' ').trim() || 'file';
+          var mediaAttr = mediaKind ? ' data-media-kind="' + mediaKind + '"' : '';
+          var targetAttr = /^https?:/i.test(safeUrl) ? ' target="_blank" rel="noopener noreferrer"' : '';
+          if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') {
+            var veCur = document.getElementById('ho-visual-editor');
+            if (veCur) {
+              var htmlSnippet = '<a href="' + escapeHoAttr(safeUrl) + '"' + targetAttr + mediaAttr + '>' + escapeHoText(cleanLabel) + '</a>&nbsp;';
+              var inserted = insertHtmlAtVisualCursor(veCur, htmlSnippet, targetRange);
+              if (!inserted) {
+                var pWrap = document.createElement('p');
+                pWrap.innerHTML = htmlSnippet;
+                veCur.appendChild(pWrap);
+              }
+              handoutIsDirty = true;
+              handoutFileUnsaved = true;
+              handoutEditModified = true;
+              handoutDraftContent = extractHandoutHtml(veCur);
+              applyHeadingCollapseState(veCur);
+              updateHandoutMetaLine();
+              return true;
+            }
+          } else if (handoutEditorMode === 'code' || handoutEditorMode === 'markdown') {
+            var reCur = document.getElementById('ho-raw-editor');
+            if (reCur) {
+              var snippet = '<a href="' + escapeHoAttr(safeUrl) + '"' + mediaAttr + '>' + escapeHoText(cleanLabel) + '</a> ';
+              var st = typeof reCur.selectionStart === 'number' ? reCur.selectionStart : (savedRawSelection ? savedRawSelection.start : reCur.value.length);
+              var en = typeof reCur.selectionEnd === 'number' ? reCur.selectionEnd : st;
+              reCur.value = reCur.value.slice(0, st) + snippet + reCur.value.slice(en);
+              reCur.focus();
+              reCur.selectionStart = reCur.selectionEnd = st + snippet.length;
+              savedRawSelection = { start: reCur.selectionStart, end: reCur.selectionEnd };
+              handoutDraftContent = String(reCur.value || '').replace(/\r\n?/g, '\n');
+              handoutIsDirty = true;
+              handoutFileUnsaved = true;
+              syncCodeEditorHighlight(reCur);
+              updateHandoutMetaLine();
+              return true;
+            }
+          } else {
+            var viewSnippet = '<p><a href="' + escapeHoAttr(safeUrl) + '"' + mediaAttr + '>' + escapeHoText(cleanLabel) + '</a></p>';
+            var existingDraft = String(handoutDraftContent || '');
+            handoutDraftContent = existingDraft ? (existingDraft.replace(/\s+$/, '') + '\n' + viewSnippet) : viewSnippet;
+            handoutIsDirty = true;
+            handoutFileUnsaved = true;
+            renderHandoutsDrawer();
+            return true;
+          }
+          return false;
+        };
+
+        var extractDroppedHandoutLinks = function (dt) {
+          var links = [];
+          if (!dt) return links;
+          if (dt.files && dt.files.length) {
+            for (var fi = 0; fi < dt.files.length; fi++) {
+              var f = dt.files[fi];
+              var fName = f.name || 'file';
+              var kind = detectClientMediaKind(fName, String(f.type || '').indexOf('pdf') !== -1 ? 'pdf' : (String(f.type || '').indexOf('image/') === 0 ? 'image' : ''), fName);
+              var blobUrl = URL.createObjectURL(f);
+              localBlobMetaByUrl.set(blobUrl, { title: fName, mediaType: kind || '', file: f });
+              links.push({ label: fName, url: blobUrl, mediaKind: kind, isLocalBrowserLimit: true });
+            }
+            return links;
+          }
+          var html = '';
+          try { html = dt.getData('text/html') || ''; } catch (e) {}
+          if (html && typeof DOMParser !== 'undefined') {
+            try {
+              var doc = new DOMParser().parseFromString(html, 'text/html');
+              var aNodes = doc.querySelectorAll('a[href]');
+              for (var ai = 0; ai < aNodes.length; ai++) {
+                var aHref = (aNodes[ai].getAttribute('href') || '').trim();
+                var aText = (aNodes[ai].textContent || '').trim();
+                if (localSanitizeLinkUrl(aHref)) {
+                  var aKind = detectClientMediaKind(aHref, '', aText);
+                  var aLabel = aText || (global.VTT_LIGHTBOX ? global.VTT_LIGHTBOX.extractFilenameFromUrl(aHref) : aHref);
+                  links.push({ label: aLabel, url: aHref, mediaKind: aKind, isLocalBrowserLimit: false });
+                }
+              }
+              if (!links.length) {
+                var imgNodes = doc.querySelectorAll('img[src]');
+                for (var ii = 0; ii < imgNodes.length; ii++) {
+                  var iSrc = (imgNodes[ii].getAttribute('src') || '').trim();
+                  if (localSanitizeLinkUrl(iSrc)) {
+                    var iAlt = (imgNodes[ii].getAttribute('alt') || '').trim();
+                    var iLabel = iAlt || (global.VTT_LIGHTBOX ? global.VTT_LIGHTBOX.extractFilenameFromUrl(iSrc) : iSrc);
+                    links.push({ label: iLabel, url: iSrc, mediaKind: 'image', isLocalBrowserLimit: false });
+                  }
+                }
+              }
+            } catch (e) {}
+          }
+          if (!links.length) {
+            var uriList = '';
+            try { uriList = dt.getData('text/uri-list') || ''; } catch (e) {}
+            if (uriList) {
+              uriList.split(/\r?\n/).forEach(function (line) {
+                var u = line.trim();
+                if (!u || u.charAt(0) === '#') return;
+                if (localSanitizeLinkUrl(u)) {
+                  var uLabel = global.VTT_LIGHTBOX ? global.VTT_LIGHTBOX.extractFilenameFromUrl(u) : u;
+                  links.push({ label: uLabel, url: u, mediaKind: detectClientMediaKind(u, '', uLabel), isLocalBrowserLimit: false });
+                }
+              });
+            }
+          }
+          if (!links.length) {
+            var plain = '';
+            try { plain = (dt.getData('text/plain') || '').trim(); } catch (e) {}
+            if (plain && plain.indexOf('\n') === -1 && localSanitizeLinkUrl(plain)) {
+              var pLabel = global.VTT_LIGHTBOX ? global.VTT_LIGHTBOX.extractFilenameFromUrl(plain) : plain;
+              links.push({ label: pLabel, url: plain, mediaKind: detectClientMediaKind(plain, '', pLabel), isLocalBrowserLimit: false });
+            }
+          }
+          return links;
+        };
+
+        drawer.addEventListener('dragover', function (e) {
+          if (!isDm || !handoutsDrawerOpen) return;
+          var dt = e.dataTransfer;
+          if (!dt) return;
+          var types = Array.from(dt.types || []);
+          if (types.indexOf('Files') === -1 && types.indexOf('text/uri-list') === -1 && types.indexOf('text/html') === -1 && types.indexOf('text/plain') === -1) return;
+          e.preventDefault();
+          e.stopPropagation();
+          dt.dropEffect = 'copy';
+          drawer.classList.add('is-dragover');
+
+          if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') {
+            var veHover = document.getElementById('ho-visual-editor');
+            if (veHover) {
+              var hoverRange = getDropCaretRange(e, veHover);
+              if (hoverRange) {
+                var selHover = window.getSelection ? window.getSelection() : null;
+                if (selHover) {
+                  try {
+                    selHover.removeAllRanges();
+                    selHover.addRange(hoverRange);
+                    savedVisualRange = hoverRange.cloneRange();
+                  } catch (err) {}
+                }
+              }
+            }
+          }
+        });
+        drawer.addEventListener('dragleave', function (e) {
+          if (e.relatedTarget && drawer.contains(e.relatedTarget)) return;
+          drawer.classList.remove('is-dragover');
+        });
+        drawer.addEventListener('drop', function (e) {
+          if (!isDm || !handoutsDrawerOpen) return;
+          drawer.classList.remove('is-dragover');
+          var dt = e.dataTransfer;
+          var extracted = extractDroppedHandoutLinks(dt);
+          if (!extracted.length) return;
+          e.preventDefault();
+          e.stopPropagation();
+
+          var dropTargetRange = null;
+          if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') {
+            var ve = document.getElementById('ho-visual-editor');
+            if (ve) {
+              dropTargetRange = getDropCaretRange(e, ve);
+              if (!dropTargetRange && savedVisualRange && (ve === savedVisualRange.commonAncestorContainer || ve.contains(savedVisualRange.commonAncestorContainer))) {
+                dropTargetRange = savedVisualRange.cloneRange();
+              }
+            }
+          }
+
+          var hadLocalLimit = false;
+          var addedCount = 0;
+          extracted.forEach(function (item) {
+            if (insertDroppedHandoutLink(item.label, item.url, item.mediaKind, dropTargetRange)) {
+              addedCount++;
+              if (item.isLocalBrowserLimit) hadLocalLimit = true;
+              dropTargetRange = null;
+            }
+          });
+          if (addedCount) {
+            if (hadLocalLimit) {
+              showToast('Inserted link. Browser security hides local disk paths, so a session link was created.');
+            } else {
+              showToast('Inserted ' + addedCount + ' hyperlink' + (addedCount === 1 ? '' : 's') + '.');
+            }
+          }
+        });
+      }
+
+      document.getElementById('handouts-drawer-close').addEventListener('click', function () {
+        captureHandoutDraftFromDom();
+        setHandoutsDrawerOpen(false);
+      });
+      document.getElementById('ho-save-btn').addEventListener('click', saveAndPublishHandout);
+      document.getElementById('ho-save-as-btn').addEventListener('click', saveHandoutAsDirect);
+
+      var fileInp = document.getElementById('ho-file-input');
+      if (fileInp) {
+        fileInp.addEventListener('change', function (ev) {
+          var f = ev.target.files && ev.target.files[0];
+          ev.target.value = '';
+          if (f) loadHandoutFromFile(f, null);
+        });
+      }
+      document.getElementById('ho-open-btn').addEventListener('click', async function () {
+        if (isTopLevelFilePickerAvailable()) {
+          try {
+            var handles = await window.showOpenFilePicker({
+              multiple: false,
+              types: [{ description: 'Handout HTML File', accept: { 'text/html': ['.handout', '.html'] } }],
+            });
+            if (handles && handles[0]) {
+              var file = await handles[0].getFile();
+              loadHandoutFromFile(file, handles[0]);
+              return;
+            }
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        if (fileInp) fileInp.click();
+      });
+
+      document.getElementById('ho-mode-view').addEventListener('click', function () {
+        if (handoutEditorMode === 'view') return;
+        captureHandoutDraftFromDom();
+        handoutEditModified = false;
+        handoutEditorMode = 'view';
+        renderHandoutsDrawer();
+      });
+      document.getElementById('ho-mode-edit').addEventListener('click', function () {
+        if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') return;
+        captureHandoutDraftFromDom();
+        handoutEditModified = false;
+        handoutEditorMode = 'edit';
+        renderHandoutsDrawer();
+      });
+      document.getElementById('ho-mode-code').addEventListener('click', function () {
+        if (handoutEditorMode === 'code' || handoutEditorMode === 'markdown') return;
+        captureHandoutDraftFromDom();
+        handoutEditModified = false;
+        handoutEditorMode = 'code';
+        renderHandoutsDrawer();
+      });
+
+      drawer.querySelectorAll('.js-ho-fmt').forEach(function (btn) {
+        btn.addEventListener('mousedown', function (ev) {
+          // Keep current selection in contenteditable before running format command
+          ev.preventDefault();
+        });
+        btn.addEventListener('click', function () {
+          applyHandoutFormat(btn.getAttribute('data-cmd'));
+        });
+      });
     }
 
     function getRoundWord() {
@@ -2075,12 +4288,18 @@
       for (var t = 0; t < 3; t++) {
         var entry = decks[t];
         var dObj = entry && entry.state ? entry.state : entry;
-        var tEntry = tabs[t];
-        var tObj = tEntry && tEntry.state ? tEntry.state : tEntry;
-        var isLit = Boolean((dObj && dObj.sourceType !== 'none' && dObj.playing) || (tObj && tObj.bound && tObj.playing));
+        var isDeckLit = Boolean(dObj && dObj.sourceType !== 'none' && dObj.playing);
         var sym = document.getElementById('dm-tab-amb-sym-' + t);
         if (sym) {
-          sym.classList.toggle('is-playing', isLit);
+          sym.classList.toggle('is-playing', isDeckLit);
+        }
+
+        var tEntry = tabs[t];
+        var tObj = tEntry && tEntry.state ? tEntry.state : tEntry;
+        var isTabLit = Boolean(tObj && tObj.bound && tObj.playing);
+        var tabSym = document.getElementById('dm-tab-amb-tab-sym-' + t);
+        if (tabSym) {
+          tabSym.classList.toggle('is-playing', isTabLit);
         }
       }
     }
@@ -2404,6 +4623,113 @@
         window.removeEventListener('keydown', onKeyDown);
         window.removeEventListener('resize', onScroll);
         if (drawerBody) drawerBody.removeEventListener('scroll', onScroll);
+      };
+    }
+
+    function isSupportedAudioFile(file) {
+      if (!file) return false;
+      var t = String(file.type || '').toLowerCase();
+      if (t.indexOf('image/') === 0) return false;
+      if (t.indexOf('audio/') === 0 || t === 'application/ogg') return true;
+      return /\.(mp3|ogg|oga|opus|wav|m4a|aac|flac|webm|weba)$/i.test(String(file.name || ''));
+    }
+
+    function openDroppedAudioPlayerMenu(clientX, clientY, file) {
+      closePlayerSelectMenu();
+      if (!isDm || !file || !ambienceCtrl) return;
+      var snap = ambienceCtrl.getSnapshot();
+      var label = (AMB && typeof AMB.getFilenameLabel === 'function')
+        ? AMB.getFilenameLabel(file)
+        : (file.name || 'Audio File');
+
+      var menu = document.createElement('div');
+      menu.className = 'sound-player-menu';
+      menu.style.minWidth = '224px';
+      menu.style.maxWidth = '276px';
+      menu.setAttribute('role', 'menu');
+      menu.setAttribute('aria-label', 'Choose player for dropped audio ' + label);
+
+      var title = document.createElement('div');
+      title.className = 'sound-player-menu-title';
+      title.textContent = 'Play Audio On...';
+      menu.appendChild(title);
+
+      var head = document.createElement('div');
+      head.className = 'sound-player-menu-head';
+      head.textContent = label;
+      head.title = file.name || label;
+      menu.appendChild(head);
+
+      [0, 1, 2].forEach(function (deckIdx) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('role', 'menuitem');
+        var dRt = snap ? getAmbienceDeckRuntime(snap, deckIdx) : null;
+        var st = dRt && dRt.state ? dRt.state : null;
+        var isPlaying = Boolean(st && st.playing && st.sourceType !== 'none');
+        var hasTrack = Boolean(st && st.sourceType !== 'none');
+        var keptLoop = st ? Boolean(st.loop) : true;
+        var statusLabel = (isPlaying ? 'Playing' : (hasTrack ? 'Paused' : 'Empty')) + ' · Loop ' + (keptLoop ? 'On' : 'Off');
+        btn.innerHTML =
+          '<span>Player ' + (deckIdx + 1) + '</span>' +
+          '<span class="sound-player-menu-state' + (isPlaying ? ' is-playing' : '') + '">' + statusLabel + '</span>';
+        btn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          ambienceDraftUrls[deckIdx] = '';
+          var urlInputEl = document.getElementById('amb-url-input-' + deckIdx);
+          if (urlInputEl) urlInputEl.value = '';
+          if (ambienceCtrl) {
+            ambienceCtrl.loadLocalFile(deckIdx, file, { preserveLoop: true });
+          }
+          showToast('Playing "' + label + '" on Player ' + (deckIdx + 1) + ' (Loop ' + (keptLoop ? 'On' : 'Off') + ')');
+          closePlayerSelectMenu();
+        });
+        menu.appendChild(btn);
+      });
+
+      document.body.appendChild(menu);
+      activePlayerMenuEl = menu;
+
+      var menuRect = menu.getBoundingClientRect();
+      var pad = 10;
+      var x = Number.isFinite(clientX) ? clientX : Math.round(window.innerWidth / 2);
+      var y = Number.isFinite(clientY) ? clientY : Math.round(window.innerHeight / 2);
+      var left = x + 6;
+      var top = y + 6;
+      if (left + menuRect.width > window.innerWidth - pad) {
+        left = x - menuRect.width - 6;
+      }
+      if (top + menuRect.height > window.innerHeight - pad) {
+        top = y - menuRect.height - 6;
+      }
+      left = Math.max(pad, Math.min(window.innerWidth - menuRect.width - pad, left));
+      top = Math.max(pad, Math.min(window.innerHeight - menuRect.height - pad, top));
+      menu.style.left = Math.round(left) + 'px';
+      menu.style.top = Math.round(top) + 'px';
+
+      var onDocClick = function (ev) {
+        if (!menu.contains(ev.target)) {
+          closePlayerSelectMenu();
+        }
+      };
+      var onKeyDown = function (ev) {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          closePlayerSelectMenu();
+        }
+      };
+      var onResize = function () {
+        closePlayerSelectMenu();
+      };
+      setTimeout(function () {
+        document.addEventListener('mousedown', onDocClick);
+        window.addEventListener('keydown', onKeyDown);
+        window.addEventListener('resize', onResize);
+      }, 0);
+      activePlayerMenuCleanup = function () {
+        document.removeEventListener('mousedown', onDocClick);
+        window.removeEventListener('keydown', onKeyDown);
+        window.removeEventListener('resize', onResize);
       };
     }
 
@@ -2881,7 +5207,7 @@
         '<div class="ambience-drawer-head">' +
         '  <div class="ambience-head-left">' +
         '    <div style="min-width:0;flex-shrink:0">' +
-        '      <div class="font-display" style="font-size:17px;font-weight:700;color:var(--color-accent)">Sound</div>' +
+        '      <div class="font-display" style="font-size:17px;font-weight:700;color:var(--color-accent)">Sounds</div>' +
         '      <div id="amb-head-sub" class="muted-note font-mono">' + C.escapeHtml(getAmbienceModeSubtitle(snap)) + '</div>' +
         '    </div>' +
         (isDm
@@ -3784,7 +6110,7 @@
             '    <div><label class="field-label muted">Type</label><select id="et-type" class="select sm"><option value="player"' + (sel.tokenType !== 'monster' ? ' selected' : '') + '>Player</option><option value="monster"' + (sel.tokenType === 'monster' ? ' selected' : '') + '>Monster</option></select></div>' +
             '  </div>' +
             '  <div><label class="field-label muted">Assigned Player</label><select id="et-owner" class="select sm">' + ownerOpts(sel.ownerPlayerId) + '</select></div>' +
-            '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label><span class="row">' + pasteLinkBtnHtml('et-url-paste') + uploadLinkHtml('et-url-upload', 'Upload') + '</span></div><input id="et-url" class="input sm mono" required value="' + C.escapeHtml(sel.imageUrl) + '"></div>' +
+            '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label>' + uploadLinkHtml('et-url-upload', 'Upload') + '</div><input id="et-url" class="input sm mono" required value="' + C.escapeHtml(sel.imageUrl) + '"></div>' +
             '  <div class="grid-3">' +
             '    <div><label class="field-label muted">Cell</label><input id="et-coord" class="input sm mono upper" value="' + M.gridToChessCoord(sel.gridX, sel.gridY) + '"></div>' +
             '    <div><label class="field-label muted">Size</label><select id="et-size" class="select sm mono">' +
@@ -3812,7 +6138,7 @@
           '    <div><label class="field-label muted">Type</label><select id="nt-type" class="select sm"><option value="player">Player</option><option value="monster">Monster</option></select></div>' +
           '  </div>' +
           '  <div><label class="field-label muted">Assign Owner</label><select id="nt-owner" class="select sm">' + ownerOpts('') + '</select></div>' +
-          '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label><span class="row">' + pasteLinkBtnHtml('nt-url-paste') + uploadLinkHtml('nt-url-upload', 'Upload') + '</span></div><input id="nt-url" class="input sm mono" required placeholder="https://example.com/token.png or Upload"></div>' +
+          '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label>' + uploadLinkHtml('nt-url-upload', 'Upload') + '</div><input id="nt-url" class="input sm mono" required placeholder="https://example.com/token.png or Upload"></div>' +
           '  <div class="grid-3">' +
           '    <div><label class="field-label muted">Location</label><input id="nt-coord" class="input sm mono upper" required value="A1"></div>' +
           '    <div><label class="field-label muted">Size</label><select id="nt-size" class="select sm mono"><option value="1">1×1</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option></select></div>' +
@@ -3855,7 +6181,7 @@
           '    <div><label class="field-label muted">Item Name</label><input id="ni-name" class="input sm" required placeholder="e.g. Oak Canopy"></div>' +
           '    <div><label class="field-label muted">Layer</label><select id="ni-layer" class="select sm"><option value="floor">Floor (behind tokens)</option><option value="sky">Sky (over tokens)</option></select></div>' +
           '  </div>' +
-          '  <div><div class="row-between"><label class="field-label muted">Image URL</label><span class="row">' + pasteLinkBtnHtml('ni-url-paste') + uploadLinkHtml('ni-url-upload', 'Upload') + '</span></div><input id="ni-url" class="input sm mono" required placeholder="https://example.com/item.png or Upload"></div>' +
+          '  <div><div class="row-between"><label class="field-label muted">Image URL</label>' + uploadLinkHtml('ni-url-upload', 'Upload') + '</div><input id="ni-url" class="input sm mono" required placeholder="https://example.com/item.png or Upload"></div>' +
           '  <div class="grid-2">' +
           '    <div><label class="field-label muted">Location</label><input id="ni-coord" class="input sm mono upper" required value="A1"></div>' +
           '    <div><label class="field-label muted">Rotation (° CW, 0–360)</label><input id="ni-rot" class="input sm mono" type="number" min="0" max="360" step="any" value="0"></div>' +
@@ -3870,8 +6196,8 @@
       } else if (dmPanelTab === 'board') {
         bodyHtml =
           '<form id="dm-board-form" class="stack-md">' +
-          '  <div><label class="field-label">Room Name</label><input id="bd-name" class="input" required value="' + C.escapeHtml(state.room.name) + '"></div>' +
-          '  <div><div class="row-between"><label class="field-label">Battlemap Link</label><span class="row"><button id="bd-paste-bg" type="button" class="link-accent">Paste Link</button>' + uploadLinkHtml('bd-url-upload', 'Upload') + '<button id="bd-clear-bg" type="button" class="link-accent">No Image</button></span></div>' +
+          '  <div><label class="field-label">Room Name</label><input id="bd-name" class="input" maxlength="60" placeholder="Optional room title" value="' + C.escapeHtml(state.room.name) + '"></div>' +
+          '  <div><div class="row-between"><label class="field-label">Battlemap Link</label><span class="row">' + uploadLinkHtml('bd-url-upload', 'Upload') + '<button id="bd-clear-bg" type="button" class="link-accent">No Image</button></span></div>' +
           '  <input id="bd-url" class="input mono" placeholder="URL, uploaded image, or blank for grid + color" value="' + C.escapeHtml(state.room.bgImageUrl) + '"></div>' +
           '  <div class="grid-3">' +
           '    <div><label class="field-label muted">Columns (A..)</label><input id="bd-cols" class="input mono" type="number" min="4" max="52" value="' + state.room.gridCols + '"></div>' +
@@ -3879,8 +6205,8 @@
           '    <div><label class="field-label muted">Square DPI</label><input id="bd-dpi" class="input mono" type="number" min="28" max="160" value="' + state.room.cellSize + '"></div>' +
           '  </div>' +
           '  <div class="grid-3">' +
-          '    <div><label class="field-label muted">Background</label><input id="bd-bg-color" type="color" value="' + C.escapeHtml(state.room.bgColor || '#18181b') + '" style="width:100%;height:34px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input)"></div>' +
-          '    <div><label class="field-label muted">Grid Color</label><input id="bd-color" type="color" value="' + C.escapeHtml(state.room.gridColor) + '" style="width:100%;height:34px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input)"></div>' +
+          '    <div><label class="field-label muted">Background</label><input id="bd-bg-color" type="color" value="' + C.escapeHtml(state.room.bgColor || C.getDefaultBgColor()) + '" style="width:100%;height:34px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input)"></div>' +
+          '    <div><label class="field-label muted">Grid Color</label><input id="bd-color" type="color" value="' + C.escapeHtml(state.room.gridColor || C.getDefaultGridColor()) + '" style="width:100%;height:34px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input)"></div>' +
           '    <div><label class="field-label muted">Opacity (' + Math.round(state.room.gridOpacity * 100) + '%)</label><input id="bd-opacity" type="range" min="0" max="0.85" step="0.05" value="' + state.room.gridOpacity + '" style="width:100%;margin-top:8px"></div>' +
           '  </div>' +
           '  <div class="grid-2">' +
@@ -3900,13 +6226,13 @@
                   '<button type="button" class="btn primary sm js-board-jumpfile" data-file="' + C.escapeHtml(m.filename) + '">Jump All</button></div>';
               }).join('')
             : '') +
-          '  <div class="row"><input id="bj-remote" class="input sm mono flex-1" type="url" placeholder="https://example.com/map.txt"><button id="bj-remote-btn" type="button" class="btn sm">Jump URL</button></div>' +
-          '  <div class="row" style="gap:6px"><label class="btn sm flex-1" style="cursor:pointer" title="Select .txt file (optionally with local images)">' + SVG.upload + '<span>Upload .txt</span><input id="bj-upload" type="file" accept=".txt,text/plain,image/*" multiple class="hidden"></label>' +
-          '  <label class="btn sm surface" style="cursor:pointer" title="Select folder with .txt and images"><span>Folder</span><input id="bj-folder-upload" type="file" webkitdirectory directory multiple class="hidden"></label></div>' +
+          '  <div class="row"><input id="bj-remote" class="input sm mono flex-1" type="url" placeholder="https://example.com/map.map"><button id="bj-remote-btn" type="button" class="btn sm">Jump URL</button></div>' +
+          '  <div class="row" style="gap:6px"><label class="btn sm flex-1" style="cursor:pointer" title="Select .map file (optionally with local images)">' + SVG.upload + '<span>Upload .map</span><input id="bj-upload" type="file" accept=".map,.txt,text/plain,image/*" multiple class="hidden"></label>' +
+          '  <label class="btn sm surface" style="cursor:pointer" title="Select folder with .map and images"><span>Folder</span><input id="bj-folder-upload" type="file" webkitdirectory directory multiple class="hidden"></label></div>' +
           '  <form id="dm-jump-form" class="stack-sm" style="padding-top:6px">' +
-          '    <input id="bj-name" class="input sm" required placeholder="New map title" value="' + C.escapeHtml(state.room.name) + '">' +
-          '    <div><div class="row-between"><label class="field-label muted">Image URL (optional)</label><span class="row">' + pasteLinkBtnHtml('bj-url-paste') + uploadLinkHtml('bj-url-upload', 'Upload') + '</span></div><input id="bj-url" class="input sm mono" placeholder="Image URL (optional)" value="' + C.escapeHtml(state.room.bgImageUrl) + '"></div>' +
-          '    <div class="row-between"><span class="muted-note">Background Color</span><input id="bj-bg-color" type="color" value="' + C.escapeHtml(state.room.bgColor || '#18181b') + '" style="width:56px;height:28px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input)"></div>' +
+          '    <input id="bj-name" class="input sm" maxlength="60" placeholder="New map title (optional)" value="' + C.escapeHtml(state.room.name) + '">' +
+          '    <div><div class="row-between"><label class="field-label muted">Image URL (optional)</label>' + uploadLinkHtml('bj-url-upload', 'Upload') + '</div><input id="bj-url" class="input sm mono" placeholder="Image URL (optional)" value="' + C.escapeHtml(state.room.bgImageUrl) + '"></div>' +
+          '    <div class="row-between"><span class="muted-note">Background Color</span><input id="bj-bg-color" type="color" value="' + C.escapeHtml(state.room.bgColor || C.getDefaultBgColor()) + '" style="width:56px;height:28px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input)"></div>' +
           '    <div class="grid-3">' +
           '      <input id="bj-cols" class="input sm mono" type="number" min="4" max="52" value="' + state.room.gridCols + '">' +
           '      <input id="bj-rows" class="input sm mono" type="number" min="4" max="40" value="' + state.room.gridRows + '">' +
@@ -3921,14 +6247,14 @@
         var currentTxt = M.serializeMapConfigText(state.room, state.tokens, state.items || [], state.fogItems || [], ambDraft);
         bodyHtml =
           '<div class="stack-sm"><strong style="font-size:13px;color:var(--color-accent)">Export Current Setup</strong>' +
-          '  <div class="row"><button id="tf-dl" type="button" class="btn primary sm">' + SVG.download + '<span>Download .txt</span></button>' +
+          '  <div class="row"><button id="tf-dl" type="button" class="btn primary sm">' + SVG.download + '<span>Download .map</span></button>' +
           '  <button id="tf-copy" type="button" class="btn sm">' + SVG.copy + '<span>Copy Text</span></button></div></div>' +
-          '<div class="divider-top stack-sm"><div class="row-between"><strong style="font-size:13px;color:var(--color-accent)">Load Remote .txt URL</strong>' + pasteLinkBtnHtml('tf-remote-paste') + '</div>' +
-          '  <div class="row"><input id="tf-remote" class="input sm mono flex-1" type="url" placeholder="https://example.com/map.txt">' +
+          '<div class="divider-top stack-sm"><div><strong style="font-size:13px;color:var(--color-accent)">Load Remote .map URL</strong></div>' +
+          '  <div class="row"><input id="tf-remote" class="input sm mono flex-1" type="url" placeholder="https://example.com/map.map">' +
           '  <button id="tf-remote-btn" type="button" class="btn sm">Load URL</button></div></div>' +
-          '<div class="divider-top stack-sm"><div class="row-between" style="flex-wrap:wrap;gap:6px"><strong style="font-size:13px;color:var(--color-accent)">Load or Edit .txt Data</strong>' +
-          '  <div class="row" style="gap:6px"><label class="btn sm" style="cursor:pointer" title="Select .txt file (optionally with local images)">' + SVG.upload + '<span>Upload .txt</span><input id="tf-upload" type="file" accept=".txt,text/plain,image/*" multiple class="hidden"></label>' +
-          '  <label class="btn sm surface" style="cursor:pointer" title="Select folder with .txt and images"><span>Folder</span><input id="tf-folder-upload" type="file" webkitdirectory directory multiple class="hidden"></label></div></div>' +
+          '<div class="divider-top stack-sm"><div class="row-between" style="flex-wrap:wrap;gap:6px"><strong style="font-size:13px;color:var(--color-accent)">Load or Edit .map Data</strong>' +
+          '  <div class="row" style="gap:6px"><label class="btn sm" style="cursor:pointer" title="Select .map file (optionally with local images)">' + SVG.upload + '<span>Upload .map</span><input id="tf-upload" type="file" accept=".map,.txt,text/plain,image/*" multiple class="hidden"></label>' +
+          '  <label class="btn sm surface" style="cursor:pointer" title="Select folder with .map and images"><span>Folder</span><input id="tf-folder-upload" type="file" webkitdirectory directory multiple class="hidden"></label></div></div>' +
           '  <textarea id="tf-draft" class="textarea sm mono" rows="10" spellcheck="false">' + C.escapeHtml(currentTxt) + '</textarea>' +
           '  <button id="tf-apply" type="button" class="btn primary lg">Apply Text Config to Board</button></div>';
       }
@@ -3942,7 +6268,7 @@
         '  <button type="button" class="tab-btn js-dm-tab' + (dmPanelTab === 'tokens' ? ' active' : '') + '" data-tab="tokens">Tokens (' + state.tokens.length + ')</button>' +
         '  <button type="button" class="tab-btn js-dm-tab' + (dmPanelTab === 'items' ? ' active' : '') + '" data-tab="items">Items (' + (state.items || []).length + ')</button>' +
         '  <button type="button" class="tab-btn js-dm-tab' + (dmPanelTab === 'board' ? ' active' : '') + '" data-tab="board">Grid &amp; Map</button>' +
-        '  <button type="button" class="tab-btn js-dm-tab' + (dmPanelTab === 'textfile' ? ' active' : '') + '" data-tab="textfile">Text (.txt)</button>' +
+        '  <button type="button" class="tab-btn js-dm-tab' + (dmPanelTab === 'textfile' ? ' active' : '') + '" data-tab="textfile">Text (.map)</button>' +
         '</div></div>' +
         '<div class="dm-drawer-body">' + bodyHtml + '</div>';
 
@@ -3969,11 +6295,9 @@
             });
           });
         }
-        bindPasteLinkButton('nt-url-paste', 'nt-url', showToast);
         bindImageUploadInput('nt-url-upload', 'nt-url', 'token', showToast);
         var editForm = document.getElementById('dm-edit-tok');
         if (editForm && sel) {
-          bindPasteLinkButton('et-url-paste', 'et-url', showToast);
           bindImageUploadInput('et-url-upload', 'et-url', 'token', showToast);
           var etCondWrap = document.getElementById('et-cond-wrap');
           bindCondPicker(etCondWrap, null);
@@ -4083,7 +6407,6 @@
             sendMsg({ type: 'item:delete', itemId: btn.getAttribute('data-id') });
           });
         });
-        bindPasteLinkButton('ni-url-paste', 'ni-url', showToast);
         bindImageUploadInput('ni-url-upload', 'ni-url', 'item', showToast);
         document.getElementById('dm-new-item').addEventListener('submit', function (e) {
           e.preventDefault();
@@ -4107,7 +6430,6 @@
         });
       } else if (dmPanelTab === 'board') {
         bindImageUploadInput('bd-url-upload', 'bd-url', 'bg', showToast);
-        bindPasteLinkButton('bd-paste-bg', 'bd-url', showToast);
         document.getElementById('bd-clear-bg').addEventListener('click', function () {
           document.getElementById('bd-url').value = '';
         });
@@ -4140,7 +6462,6 @@
           if (url) jumpToMapTextWithSavePrompt({ type: 'board:loadText', configUrl: url });
         });
         bindImageUploadInput('bj-url-upload', 'bj-url', 'bg', showToast);
-        bindPasteLinkButton('bj-url-paste', 'bj-url', showToast);
         async function handleBjBundle(e) {
           var files = e.target.files;
           if (!files || !files.length) return;
@@ -4183,9 +6504,8 @@
         document.getElementById('tf-dl').addEventListener('click', exportTxtFile);
         document.getElementById('tf-copy').addEventListener('click', function () {
           if (navigator.clipboard) navigator.clipboard.writeText(document.getElementById('tf-draft').value).catch(function () {});
-          showToast('Copied map .txt config');
+          showToast('Copied map .map config');
         });
-        bindPasteLinkButton('tf-remote-paste', 'tf-remote', showToast);
         document.getElementById('tf-remote-btn').addEventListener('click', function () {
           var url = document.getElementById('tf-remote').value.trim();
           if (url) jumpToMapTextWithSavePrompt({ type: 'board:loadText', configUrl: url });
@@ -4644,7 +6964,7 @@
             '    <div><label class="field-label muted">Type</label><select id="cte-type" class="select sm"><option value="player"' + (editTok.tokenType !== 'monster' ? ' selected' : '') + '>Player</option><option value="monster"' + (editTok.tokenType === 'monster' ? ' selected' : '') + '>Monster</option></select></div>' +
             '  </div>' +
             '  <div><label class="field-label muted">Assigned Player</label><select id="cte-owner" class="select sm">' + teOwnerOpts + '</select></div>' +
-            '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label><span class="row">' + pasteLinkBtnHtml('cte-url-paste') + uploadLinkHtml('cte-url-upload', 'Upload') + '</span></div><input id="cte-url" class="input sm mono" required value="' + C.escapeHtml(editTok.imageUrl) + '"></div>' +
+            '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label>' + uploadLinkHtml('cte-url-upload', 'Upload') + '</div><input id="cte-url" class="input sm mono" required value="' + C.escapeHtml(editTok.imageUrl) + '"></div>' +
             '  <div class="grid-3">' +
             '    <div><label class="field-label muted">Cell</label><input id="cte-coord" class="input sm mono upper" required value="' + M.gridToChessCoord(editTok.gridX, editTok.gridY) + '"></div>' +
             '    <div><label class="field-label muted">Size</label><select id="cte-size" class="select sm mono">' +
@@ -4711,7 +7031,7 @@
             '    <div><label class="field-label muted">Item Name</label><input id="ie-name" class="input sm" required value="' + C.escapeHtml(editIt.name) + '"></div>' +
             '    <div><label class="field-label muted">Layer</label><select id="ie-layer" class="select sm"><option value="floor"' + (editIt.layer !== 'sky' ? ' selected' : '') + '>Floor (behind tokens)</option><option value="sky"' + (editIt.layer === 'sky' ? ' selected' : '') + '>Sky (over tokens)</option></select></div>' +
             '  </div>' +
-            '  <div><div class="row-between"><label class="field-label muted">Image URL</label><span class="row">' + pasteLinkBtnHtml('ie-url-paste') + uploadLinkHtml('ie-url-upload', 'Upload') + '</span></div><input id="ie-url" class="input sm mono" required value="' + C.escapeHtml(editIt.imageUrl) + '"></div>' +
+            '  <div><div class="row-between"><label class="field-label muted">Image URL</label>' + uploadLinkHtml('ie-url-upload', 'Upload') + '</div><input id="ie-url" class="input sm mono" required value="' + C.escapeHtml(editIt.imageUrl) + '"></div>' +
             '  <div class="grid-2">' +
             '    <div><label class="field-label muted">Location</label><input id="ie-coord" class="input sm mono upper" required value="' + M.gridToChessCoord(editIt.gridX, editIt.gridY) + '"></div>' +
             '    <div><label class="field-label muted">Rotation (° CW, 0–360)</label><input id="ie-rot" class="input sm mono" type="number" min="0" max="360" step="any" value="' + (editIt.rotation || 0) + '"></div>' +
@@ -4742,7 +7062,7 @@
             '    <div><label class="field-label muted">Item Name</label><input id="cii-name" class="input sm" required placeholder="e.g. Oak Canopy"></div>' +
             '    <div><label class="field-label muted">Layer</label><select id="cii-layer" class="select sm"><option value="floor">Floor (behind tokens)</option><option value="sky">Sky (over tokens)</option></select></div>' +
             '  </div>' +
-            '  <div><div class="row-between"><label class="field-label muted">Image URL</label><span class="row">' + pasteLinkBtnHtml('cii-url-paste') + uploadLinkHtml('cii-url-upload', 'Upload') + '</span></div><input id="cii-url" class="input sm mono" required placeholder="https://example.com/item.png or Upload"></div>' +
+            '  <div><div class="row-between"><label class="field-label muted">Image URL</label>' + uploadLinkHtml('cii-url-upload', 'Upload') + '</div><input id="cii-url" class="input sm mono" required placeholder="https://example.com/item.png or Upload"></div>' +
             '  <div class="grid-3">' +
             '    <div><label class="field-label muted">Width (1–12)</label><input id="cii-w" class="input sm mono" type="number" min="1" max="12" value="2"></div>' +
             '    <div><label class="field-label muted">Height (1–12)</label><input id="cii-h" class="input sm mono" type="number" min="1" max="12" value="2"></div>' +
@@ -4765,7 +7085,7 @@
             '  </div>' +
             '  <div><label class="field-label muted">Assign Control</label><select id="ci-owner" class="select sm"><option value="">DM Controlled</option>' +
                  state.players.map(function (p) { return '<option value="' + C.escapeHtml(p.id) + '">' + C.escapeHtml(p.name) + '</option>'; }).join('') + '</select></div>' +
-            '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label><span class="row">' + pasteLinkBtnHtml('ci-url-paste') + uploadLinkHtml('ci-url-upload', 'Upload') + '</span></div><input id="ci-url" class="input sm mono" required placeholder="https://example.com/token.png or Upload"></div>' +
+            '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label>' + uploadLinkHtml('ci-url-upload', 'Upload') + '</div><input id="ci-url" class="input sm mono" required placeholder="https://example.com/token.png or Upload"></div>' +
             '  <div class="grid-2">' +
             '    <div><label class="field-label muted">Size (@ ' + state.room.cellSize + ' DPI)</label><select id="ci-size" class="select sm mono"><option value="1">1×1</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option></select></div>' +
             '    <div><label class="field-label muted">Init Mod</label><input id="ci-init" class="input sm mono" type="number" min="1" max="99" step="1" value="1" title="Initiative Modifier (positive integer)"></div>' +
@@ -5049,7 +7369,6 @@
           });
         } else if (view === 'tokenEdit' && editTok) {
           bindImageUploadInput('cte-url-upload', 'cte-url', 'token', showToast);
-          bindPasteLinkButton('cte-url-paste', 'cte-url', showToast);
           document.getElementById('cte-del').addEventListener('click', function () {
             sendMsg({ type: 'token:delete', tokenId: editTok.id });
             close();
@@ -5077,7 +7396,6 @@
           });
         } else if (view === 'itemEdit' && editIt) {
           bindImageUploadInput('ie-url-upload', 'ie-url', 'item', showToast);
-          bindPasteLinkButton('ie-url-paste', 'ie-url', showToast);
           ctxRoot.querySelectorAll('.js-ie-nudge').forEach(function (nb) {
             nb.addEventListener('click', function () {
               var cur = getEditingItem();
@@ -5121,7 +7439,6 @@
           });
         } else if (view === 'itemImport') {
           bindImageUploadInput('cii-url-upload', 'cii-url', 'item', showToast);
-          bindPasteLinkButton('cii-url-paste', 'cii-url', showToast);
           document.getElementById('ctx-item-import-form').addEventListener('submit', function (e) {
             e.preventDefault();
             var iw = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('cii-w').value) || 1)));
@@ -5144,7 +7461,6 @@
           });
         } else if (view === 'import') {
           bindImageUploadInput('ci-url-upload', 'ci-url', 'token', showToast);
-          bindPasteLinkButton('ci-url-paste', 'ci-url', showToast);
           ctxRoot.querySelectorAll('.js-ctx-preset').forEach(function (b) {
             b.addEventListener('click', function () {
               var p = C.TOKEN_PRESETS[Number(b.getAttribute('data-idx'))];
@@ -5248,6 +7564,25 @@
       });
     }
 
+    var VALID_IMPORT_TYPES = ['map', 'floor', 'sky', 'player', 'monster', 'share'];
+    var lastImportAsMemory = null;
+
+    function getStoredImportAsType() {
+      try {
+        var t = localStorage.getItem('vtt_last_import_as');
+        if (VALID_IMPORT_TYPES.indexOf(t) !== -1) return t;
+      } catch (e) {}
+      return VALID_IMPORT_TYPES.indexOf(lastImportAsMemory) !== -1 ? lastImportAsMemory : null;
+    }
+
+    function setStoredImportAsType(type) {
+      if (VALID_IMPORT_TYPES.indexOf(type) === -1) return;
+      lastImportAsMemory = type;
+      try {
+        localStorage.setItem('vtt_last_import_as', type);
+      } catch (e) {}
+    }
+
     function enqueueDroppedImages(info) {
       if (!isDm || !info || !info.files || !info.files.length) return;
       for (var i = 0; i < info.files.length; i++) {
@@ -5303,7 +7638,8 @@
       var estRows = natH ? Math.max(4, Math.min(40, Math.round(natH / dpi))) : state.room.gridRows;
       var estItemW = natW ? Math.max(1, Math.min(12, Math.round(natW / dpi))) : 2;
       var estItemH = natH ? Math.max(1, Math.min(12, Math.round(natH / dpi))) : 2;
-      var selectedType = (natW && natH && Math.min(natW, natH) >= dpi * 8) ? 'map' : 'player';
+      var storedType = getStoredImportAsType();
+      var selectedType = storedType || ((natW && natH && Math.min(natW, natH) >= dpi * 8) ? 'map' : 'player');
       var draftName = baseName;
       var tokSize = 1;
       var itemW = estItemW;
@@ -5315,6 +7651,7 @@
       var tokInitMod = 1;
       var itemNotes = '';
       var tokColor = '#f59e0b';
+      var postToChatOnShare = true;
       var modalPos = null;
       var activeDrag = null;
 
@@ -5394,6 +7731,11 @@
       function updateResReadout() {
         var el = document.getElementById('di-res-readout');
         if (!el) return;
+        if (selectedType === 'share') {
+          el.textContent = (natW && natH ? ('Full resolution ' + natW + '×' + natH + ' px') : 'Original resolution') +
+            (isUrlEntry ? ' (external URL)' : '') + ' · Synced lightbox until you press ×';
+          return;
+        }
         var d = computeTargetDims();
         if (isUrlEntry) {
           el.textContent = d.sqW + '×' + d.sqH + ' sq @ ' + dpi + ' DPI (linked via external URL)';
@@ -5414,9 +7756,16 @@
         var isToken = selectedType === 'player' || selectedType === 'monster';
         var isItem = selectedType === 'floor' || selectedType === 'sky';
         var isMap = selectedType === 'map';
+        var isShare = selectedType === 'share';
 
         var sizeFields = '';
-        if (isMap) {
+        if (isShare) {
+          sizeFields =
+            '<label class="row" style="gap:8px;align-items:center;font-size:12px;color:var(--color-font);cursor:pointer;padding:2px 0">' +
+            '  <input id="di-share-chat" type="checkbox"' + (postToChatOnShare ? ' checked' : '') + ' style="accent-color:var(--color-accent)">' +
+            '  <span>Also post link in chat</span>' +
+            '</label>';
+        } else if (isMap) {
           sizeFields =
             '<div class="grid-2">' +
             '  <div><label class="field-label muted">Width (Columns, 4–52)</label><input id="di-map-w" class="input sm mono" type="number" min="4" max="52" value="' + mapCols + '"></div>' +
@@ -5472,13 +7821,14 @@
           '            <option value="sky"' + (selectedType === 'sky' ? ' selected' : '') + '>Sky Item (over tokens)</option>' +
           '            <option value="player"' + (selectedType === 'player' ? ' selected' : '') + '>Player Token</option>' +
           '            <option value="monster"' + (selectedType === 'monster' ? ' selected' : '') + '>Monster Token</option>' +
+          '            <option value="share"' + (selectedType === 'share' ? ' selected' : '') + '>Share with Players (Lightbox)</option>' +
           '          </select>' +
           '        </div>' +
                    sizeFields +
           '        <div id="di-res-readout" class="surface-box font-mono muted-note" style="padding:8px 10px;font-size:11px"></div>' +
           '        <div class="row-between" style="gap:8px;padding-top:4px">' +
           '          <button id="di-cancel" type="button" class="btn sm surface">' + (remaining ? 'Skip' : 'Cancel') + '</button>' +
-          '          <button id="di-submit" type="submit" class="btn sm primary">Import ' + (isMap ? 'Map' : (isItem ? 'Item' : 'Token')) + '</button>' +
+          '          <button id="di-submit" type="submit" class="btn sm primary">' + (isShare ? 'Share Image' : ('Import ' + (isMap ? 'Map' : (isItem ? 'Item' : 'Token')))) + '</button>' +
           '        </div>' +
           '      </form>' +
           '    </div>' +
@@ -5519,10 +7869,15 @@
         document.getElementById('di-name').addEventListener('input', function (ev) { draftName = ev.target.value; });
         document.getElementById('di-type').addEventListener('change', function (ev) {
           selectedType = ev.target.value;
+          setStoredImportAsType(selectedType);
           renderModal();
         });
 
-        if (isMap) {
+        if (isShare) {
+          document.getElementById('di-share-chat').addEventListener('change', function (ev) {
+            postToChatOnShare = Boolean(ev.target.checked);
+          });
+        } else if (isMap) {
           document.getElementById('di-map-w').addEventListener('input', function (ev) {
             mapCols = Math.max(4, Math.min(52, Math.round(Number(ev.target.value) || 4)));
             updateResReadout();
@@ -5558,71 +7913,85 @@
 
         document.getElementById('di-form').addEventListener('submit', async function (ev) {
           ev.preventDefault();
+          setStoredImportAsType(selectedType);
           var subBtn = document.getElementById('di-submit');
           subBtn.disabled = true;
-          subBtn.textContent = 'Importing...';
+          subBtn.textContent = isShare ? 'Sharing...' : 'Importing...';
           var finalName = (document.getElementById('di-name').value || '').trim() || baseName;
           var dims = computeTargetDims();
           var kind = isMap ? 'bg' : (isItem ? 'item' : 'token');
           try {
-            var finalUrl = isUrlEntry ? entry.url : await C.scaleImageFileToPixels(entry.file, dims.pxW, dims.pxH, kind);
-            if (isMap) {
-              sendMsg({
-                type: 'board:update',
-                patch: {
-                  name: finalName.slice(0, 60),
-                  bgImageUrl: finalUrl,
-                  gridCols: mapCols,
-                  gridRows: mapRows,
-                },
-              });
-              showToast('Imported map "' + finalName + '"' + (isUrlEntry ? ' (external URL)' : ' (' + dims.pxW + '×' + dims.pxH + ' px)'));
-            } else if (isItem) {
-              var gxI = Math.min(entry.gridX, Math.max(0, state.room.gridCols - itemW));
-              var gyI = Math.min(entry.gridY, Math.max(0, state.room.gridRows - itemH));
-              sendMsg({
-                type: 'item:create',
-                item: {
-                  name: finalName.slice(0, 48),
-                  layer: selectedType === 'sky' ? 'sky' : 'floor',
-                  imageUrl: finalUrl,
-                  gridX: gxI,
-                  gridY: gyI,
-                  widthCells: itemW,
-                  heightCells: itemH,
-                  rotation: M.normalizeRotation ? M.normalizeRotation(itemRotation) : 0,
-                  notes: itemNotes.trim().slice(0, 200),
-                },
-              });
-              if (!muted) S.playTokenMove();
-              showToast('Placed ' + (selectedType === 'sky' ? 'sky' : 'floor') + ' item "' + finalName + '"');
+            if (isShare) {
+              if (!isUrlEntry && entry.file && entry.file.size > 15 * 1024 * 1024) {
+                throw new Error('Image exceeds the 15 MB limit for P2P sharing.');
+              }
+              var shareUrl = isUrlEntry ? entry.url : await readImageFileForLightbox(entry.file);
+              forceOpenLightboxForAll({
+                title: finalName.slice(0, 120),
+                mediaType: 'image',
+                url: shareUrl,
+              }, postToChatOnShare);
+              showToast('Sharing "' + finalName + '" with all players.');
             } else {
-              var gxT = Math.min(entry.gridX, Math.max(0, state.room.gridCols - tokSize));
-              var gyT = Math.min(entry.gridY, Math.max(0, state.room.gridRows - tokSize));
-              sendMsg({
-                type: 'token:create',
-                token: {
-                  name: finalName.slice(0, 48),
-                  tokenType: selectedType === 'monster' ? 'monster' : 'player',
-                  imageUrl: finalUrl,
-                  gridX: gxT,
-                  gridY: gyT,
-                  sizeCells: tokSize,
-                  ownerPlayerId: ownerId || null,
-                  ringColor: tokColor,
-                  conditions: [],
-                  initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(tokInitMod) : 1,
-                  notes: '',
-                },
-              });
-              if (!muted) S.playTokenMove();
-              showToast('Placed ' + (selectedType === 'monster' ? 'monster' : 'player') + ' token "' + finalName + '"');
+              var finalUrl = isUrlEntry ? entry.url : await C.scaleImageFileToPixels(entry.file, dims.pxW, dims.pxH, kind);
+              if (isMap) {
+                sendMsg({
+                  type: 'board:update',
+                  patch: {
+                    name: finalName.slice(0, 60),
+                    bgImageUrl: finalUrl,
+                    gridCols: mapCols,
+                    gridRows: mapRows,
+                  },
+                });
+                showToast('Imported map "' + finalName + '"' + (isUrlEntry ? ' (external URL)' : ' (' + dims.pxW + '×' + dims.pxH + ' px)'));
+              } else if (isItem) {
+                var gxI = Math.min(entry.gridX, Math.max(0, state.room.gridCols - itemW));
+                var gyI = Math.min(entry.gridY, Math.max(0, state.room.gridRows - itemH));
+                sendMsg({
+                  type: 'item:create',
+                  item: {
+                    name: finalName.slice(0, 48),
+                    layer: selectedType === 'sky' ? 'sky' : 'floor',
+                    imageUrl: finalUrl,
+                    gridX: gxI,
+                    gridY: gyI,
+                    widthCells: itemW,
+                    heightCells: itemH,
+                    rotation: M.normalizeRotation ? M.normalizeRotation(itemRotation) : 0,
+                    notes: itemNotes.trim().slice(0, 200),
+                  },
+                });
+                if (!muted) S.playTokenMove();
+                showToast('Placed ' + (selectedType === 'sky' ? 'sky' : 'floor') + ' item "' + finalName + '"');
+              } else {
+                var gxT = Math.min(entry.gridX, Math.max(0, state.room.gridCols - tokSize));
+                var gyT = Math.min(entry.gridY, Math.max(0, state.room.gridRows - tokSize));
+                sendMsg({
+                  type: 'token:create',
+                  token: {
+                    name: finalName.slice(0, 48),
+                    tokenType: selectedType === 'monster' ? 'monster' : 'player',
+                    imageUrl: finalUrl,
+                    gridX: gxT,
+                    gridY: gyT,
+                    sizeCells: tokSize,
+                    ownerPlayerId: ownerId || null,
+                    ringColor: tokColor,
+                    conditions: [],
+                    initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(tokInitMod) : 1,
+                    notes: '',
+                  },
+                });
+                if (!muted) S.playTokenMove();
+                showToast('Placed ' + (selectedType === 'monster' ? 'monster' : 'player') + ' token "' + finalName + '"');
+              }
             }
             closeModal(true);
           } catch (err) {
             showToast((err && err.message) || 'Could not import image.', true);
             subBtn.disabled = false;
-            subBtn.textContent = 'Import ' + (isMap ? 'Map' : (isItem ? 'Item' : 'Token'));
+            subBtn.textContent = isShare ? 'Share Image' : ('Import ' + (isMap ? 'Map' : (isItem ? 'Item' : 'Token')));
           }
         });
       }
@@ -5683,6 +8052,46 @@
       };
       wireRoundInput(document.getElementById('hdr-round-input'));
       wireRoundInput(document.getElementById('mob-round-input'));
+
+      window.addEventListener('paste', function (e) {
+        var activeEl = document.activeElement;
+        var tag = activeEl ? (activeEl.tagName || '').toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (activeEl && activeEl.isContentEditable)) return;
+        var cd = e.clipboardData;
+        if (!cd) return;
+
+        var files = cd.files ? Array.prototype.slice.call(cd.files) : [];
+        var imgFiles = files.filter(function (f) {
+          return C.isSupportedImageFile ? C.isSupportedImageFile(f) : /^image\//i.test(String(f.type || ''));
+        });
+        if (imgFiles.length) {
+          e.preventDefault();
+          var centerGX = Math.max(0, Math.floor((state.room.gridCols || 20) / 2));
+          var centerGY = Math.max(0, Math.floor((state.room.gridRows || 20) / 2));
+          enqueueDroppedImages({
+            files: imgFiles,
+            gridX: centerGX,
+            gridY: centerGY,
+            clientX: Math.round(window.innerWidth / 2),
+            clientY: Math.round(window.innerHeight / 2),
+          });
+          return;
+        }
+
+        var text = (cd.getData('text/plain') || '').trim();
+        if (text && C.isValidImageUrl(text)) {
+          e.preventDefault();
+          var centerGX2 = Math.max(0, Math.floor((state.room.gridCols || 20) / 2));
+          var centerGY2 = Math.max(0, Math.floor((state.room.gridRows || 20) / 2));
+          enqueueDroppedImageUrls({
+            urls: [text],
+            gridX: centerGX2,
+            gridY: centerGY2,
+            clientX: Math.round(window.innerWidth / 2),
+            clientY: Math.round(window.innerHeight / 2),
+          });
+        }
+      });
     }
     var tabToolsBtn = document.getElementById('dm-tab-tools');
     if (tabToolsBtn) {
@@ -5708,15 +8117,30 @@
     var rightTabChatBtn = document.getElementById('right-tab-chat');
     if (rightTabChatBtn) {
       rightTabChatBtn.addEventListener('click', function () {
-        sidebarOpen = true;
-        syncSidebar();
+        if (sidebarOpen) {
+          sidebarOpen = false;
+        } else {
+          sidebarOpen = true;
+          if (handoutsDrawerOpen) {
+            captureHandoutDraftFromDom();
+            handoutsDrawerOpen = false;
+          }
+        }
+        syncRightDrawerRail();
+      });
+    }
+    var rightTabHandoutsBtn = document.getElementById('right-tab-handouts');
+    if (rightTabHandoutsBtn) {
+      rightTabHandoutsBtn.addEventListener('click', function () {
+        if (handoutsDrawerOpen) captureHandoutDraftFromDom();
+        setHandoutsDrawerOpen(!handoutsDrawerOpen);
       });
     }
     var closeSidebarBtn = document.getElementById('btn-close-sidebar');
     if (closeSidebarBtn) {
       closeSidebarBtn.addEventListener('click', function () {
         sidebarOpen = false;
-        syncSidebar();
+        syncRightDrawerRail();
       });
     }
     var onResizeSidebar = function () {
@@ -5729,6 +8153,43 @@
       if (!muted && S && typeof S.unlock === 'function') S.unlock();
       document.getElementById('btn-mute').innerHTML = muted ? SVG.mute : SVG.vol;
     });
+    var onDocDragOverAudio = function (e) {
+      if (!isDm || e.defaultPrevented) return;
+      var dt = e.dataTransfer;
+      if (!dt) return;
+      var types = Array.from(dt.types || []);
+      if (types.indexOf('Files') === -1) return;
+      e.preventDefault();
+      dt.dropEffect = 'copy';
+    };
+    var onDocDropAudio = function (e) {
+      if (!isDm || e.defaultPrevented) return;
+      var dt = e.dataTransfer;
+      if (!dt || !dt.files || !dt.files.length) return;
+      e.preventDefault();
+      var droppedFiles = Array.prototype.slice.call(dt.files);
+      var mapFiles = droppedFiles.filter(function (f) {
+        return /\.map$/i.test(String(f.name || ''));
+      });
+      if (mapFiles.length) {
+        handleDroppedMapFiles(droppedFiles);
+        return;
+      }
+      var audioFiles = droppedFiles.filter(isSupportedAudioFile);
+      if (audioFiles.length) {
+        openDroppedAudioPlayerMenu(e.clientX, e.clientY, audioFiles[0]);
+        return;
+      }
+      if (C.isSupportedImageFile && C.isSupportedImageFile(dt.files[0])) {
+        showToast('Drop images onto the map canvas to add tokens or backgrounds.', true);
+      } else {
+        showToast('Drop a .map file or an audio file (MP3, OGG, WAV, M4A, WebM).', true);
+      }
+    };
+    if (isDm) {
+      document.addEventListener('dragover', onDocDragOverAudio);
+      document.addEventListener('drop', onDocDropAudio);
+    }
     var onPlayerUnlockAudioGesture = function () {
       if (isDm || !ambienceCtrl) return;
       var curSnap = ambienceCtrl.getSnapshot();
@@ -5741,19 +8202,57 @@
       document.addEventListener('pointerdown', onPlayerUnlockAudioGesture, true);
       document.addEventListener('keydown', onPlayerUnlockAudioGesture, true);
     }
+    var onDocSelectionChange = function () {
+      if ((handoutEditorMode === 'edit' || handoutEditorMode === 'visual') && handoutsDrawerOpen) {
+        saveVisualRangeFromDom();
+      }
+    };
+    document.addEventListener('selectionchange', onDocSelectionChange);
+
+    var onRoomThemeChange = function (ev) {
+      var nextTheme = (ev && ev.detail) || C.getTheme();
+      var prevTheme = nextTheme === 'theme-light' ? 'theme-dark' : 'theme-light';
+      if (!isDm || !state || !state.room) return;
+      var curBg = String(state.room.bgColor || '').toLowerCase();
+      var curGrid = String(state.room.gridColor || '').toLowerCase();
+      var prevDefBg = C.getDefaultBgColor(prevTheme);
+      var prevDefGrid = C.getDefaultGridColor(prevTheme);
+      var patch = {};
+      var hasPatch = false;
+      if (!curBg || curBg === prevDefBg) {
+        patch.bgColor = C.getDefaultBgColor(nextTheme);
+        hasPatch = true;
+      }
+      if (!curGrid || curGrid === prevDefGrid) {
+        patch.gridColor = C.getDefaultGridColor(nextTheme);
+        hasPatch = true;
+      }
+      if (hasPatch) {
+        sendMsg({ type: 'board:update', patch: patch });
+      }
+    };
+    window.addEventListener('vtt-theme-change', onRoomThemeChange);
+
     function leaveRoomNow() {
+      document.removeEventListener('selectionchange', onDocSelectionChange);
+      window.removeEventListener('vtt-theme-change', onRoomThemeChange);
       window.removeEventListener('beforeunload', onBeforeUnload);
       window.removeEventListener('resize', onResizeSidebar);
       document.removeEventListener('click', onDocClickCloseDrawMenu);
       document.removeEventListener('keydown', onDocKeyCloseDrawMenu);
-      if (!isDm) {
+      if (isDm) {
+        document.removeEventListener('dragover', onDocDragOverAudio);
+        document.removeEventListener('drop', onDocDropAudio);
+      } else {
         document.removeEventListener('pointerdown', onPlayerUnlockAudioGesture, true);
         document.removeEventListener('keydown', onPlayerUnlockAudioGesture, true);
       }
+      closePlayerSelectMenu();
       clearTimeout(initModalFadeTimer);
       clearTimeout(ambienceVolTimer);
       unsubConn();
       unsubMsgs();
+      if (lightboxCtrl) lightboxCtrl.close(false);
       if (ambienceCtrl) { ambienceCtrl.destroy(); ambienceCtrl = null; }
       board.destroy();
       if (diceOverlay3D) diceOverlay3D.destroy();
@@ -5769,7 +8268,7 @@
     document.getElementById('btn-leave').addEventListener('click', function () {
       if (isDm) {
         confirmSaveBeforeAction(
-          'Save the current map setup as a .txt file before leaving the room?',
+          'Save the current map setup as a .map file before leaving the room?',
           'Leave Without Saving',
           leaveRoomNow
         );
@@ -5945,6 +8444,7 @@
       if (!muted && S && typeof S.unlock === 'function') S.unlock();
       sendMsg({ type: 'dice:roll', counts: Object.assign({}, diceCounts), modifier: diceMod, visibility: diceVisibility, label: diceLabel, animMode: diceAnimMode });
     });
+    bindMediaLinkInteractions(document.getElementById('chat-feed'));
     document.getElementById('chat-feed').addEventListener('click', function (e) {
       var whisperBtn = e.target.closest('.js-whisper-player');
       if (whisperBtn) {
@@ -6007,6 +8507,31 @@
           }
           if (isDm && orderDrawerOpen) syncOrderRowsWithTokens(false);
           if (ambienceCtrl && msg.state && msg.state.ambience) ambienceCtrl.applyRemoteState(msg.state.ambience);
+          if (msg.state && msg.state.handout) {
+            var incomingHo = Object.assign({}, msg.state.handout, {
+              content: sanitizeHandoutHtmlForSave(msg.state.handout.content || ''),
+            });
+            state.handout = incomingHo;
+            var incomingHasData = Boolean((incomingHo.content && incomingHo.content.trim()) || Number(incomingHo.revision) > 0);
+            if (isDm && !handoutIsDirty && (incomingHasData || !handoutDraftContent)) {
+              handoutDraftFilename = incomingHo.filename || handoutDraftFilename;
+              handoutDraftContent = incomingHo.content || '';
+            }
+            if (!isDm && handoutsDrawerOpen) {
+              lastSeenHandoutRevision = Math.max(lastSeenHandoutRevision, Number(incomingHo.revision) || 0);
+              renderHandoutsDrawer();
+            } else if (isDm && handoutsDrawerOpen && !handoutIsDirty && incomingHasData) {
+              renderHandoutsDrawer();
+            }
+            syncHandoutUnreadIndicator();
+          }
+          if (msg.state && msg.state.lightbox && lightboxCtrl) {
+            rememberClientLightboxMedia(msg.state.lightbox);
+            lightboxCtrl.open(Object.assign({}, msg.state.lightbox, {
+              controlledByDm: true,
+              isController: isDm,
+            }));
+          }
           break;
         case 'players:updated':
           state.players = msg.players;
@@ -6236,6 +8761,63 @@
         case 'ambience:updated':
           state.ambience = msg.ambience;
           if (ambienceCtrl && msg.ambience) ambienceCtrl.applyRemoteState(msg.ambience);
+          return;
+        case 'handout:updated':
+          if (msg.handout) {
+            var cleanUpdatedHo = Object.assign({}, msg.handout, {
+              content: sanitizeHandoutHtmlForSave(msg.handout.content || ''),
+            });
+            state.handout = cleanUpdatedHo;
+            if (isDm && !handoutIsDirty && (cleanUpdatedHo.content || !handoutDraftContent)) {
+              handoutDraftFilename = cleanUpdatedHo.filename || handoutDraftFilename;
+              handoutDraftContent = cleanUpdatedHo.content || '';
+              if (handoutsDrawerOpen) updateHandoutMetaLine();
+            } else if (!isDm) {
+              if (handoutsDrawerOpen) {
+                lastSeenHandoutRevision = Math.max(lastSeenHandoutRevision, Number(msg.handout.revision) || 0);
+                renderHandoutsDrawer();
+              }
+            }
+            syncHandoutUnreadIndicator();
+          }
+          return;
+        case 'lightbox:opened':
+          if (msg.lightbox) {
+            rememberClientLightboxMedia(msg.lightbox);
+            if (lightboxCtrl) {
+              lightboxCtrl.open(Object.assign({}, msg.lightbox, {
+                controlledByDm: true,
+                isController: isDm,
+              }));
+            }
+          }
+          return;
+        case 'lightbox:controlled':
+          if (msg.control && lightboxCtrl && !isDm) {
+            lightboxCtrl.applyRemoteControl(msg.control);
+          }
+          return;
+        case 'lightbox:closed':
+          if (lightboxCtrl) {
+            lightboxCtrl.close(false);
+          }
+          return;
+        case 'lightbox:mediaData':
+          if (msg.media) {
+            rememberClientLightboxMedia(msg.media);
+            if (pendingMediaOpenId && pendingMediaOpenId.id === msg.media.id) {
+              var pendingOpen = pendingMediaOpenId;
+              pendingMediaOpenId = null;
+              if (pendingOpen.forceForAll && isDm) {
+                forceOpenLightboxForAll(msg.media, false);
+              } else if (lightboxCtrl) {
+                lightboxCtrl.open(Object.assign({}, msg.media, {
+                  controlledByDm: false,
+                  isController: true,
+                }));
+              }
+            }
+          }
           return;
         case 'error':
           showToast(msg.message, true);

@@ -407,22 +407,28 @@
     } else if (parsedText) {
       chosenBg = String(parsedText.battlemapUrl || '').trim();
     } else {
-      chosenBg = C.MAP_PRESETS[0].url;
+      chosenBg = '';
     }
     if (chosenBg && !C.isValidImageUrl(chosenBg)) {
       try { peer.destroy(); } catch (e) {}
-      throw new Error('Could not load battlemap image "' + chosenBg + '". For local PC files, use "Upload .txt" together with the image (or "Folder") so it can be embedded.');
+      throw new Error('Could not load battlemap image "' + chosenBg + '". For local PC files, use "Upload .map" together with the image (or "Folder") so it can be embedded.');
     }
+
+    var defaultBg = C.getDefaultBgColor ? C.getDefaultBgColor() : '#000000';
+    var defaultGrid = C.getDefaultGridColor ? C.getDefaultGridColor() : '#ffffff';
+    var initialRoomName = params.roomName !== undefined
+      ? sanitizeText(params.roomName, 60, '')
+      : sanitizeText(parsedText && parsedText.roomName, 60, '');
 
     var roomConfig = {
       id: roomCode,
-      name: sanitizeText(params.roomName || (parsedText && parsedText.roomName), 60, 'Stone Keep Encounter'),
+      name: initialRoomName,
       bgImageUrl: chosenBg,
-      bgColor: validHex(params.bgColor || (parsedText && parsedText.bgColor), '#18181b'),
+      bgColor: validHex(params.bgColor || (parsedText && parsedText.bgColor), defaultBg),
       gridCols: clampInt(params.gridCols != null ? params.gridCols : (parsedText && parsedText.gridCols), 4, 52, 30),
       gridRows: clampInt(params.gridRows != null ? params.gridRows : (parsedText && parsedText.gridRows), 4, 40, 30),
       cellSize: clampInt(params.cellSize != null ? params.cellSize : (parsedText && parsedText.squareDpi), 28, 160, 70),
-      gridColor: validHex(parsedText && parsedText.gridColor, '#e2e8f0'),
+      gridColor: validHex(parsedText && parsedText.gridColor, defaultGrid),
       gridOpacity: clampFloat(parsedText && parsedText.gridOpacity, 0, 0.85, 0.28),
       fogExtend: M.normalizeFogExtend ? M.normalizeFogExtend(parsedText && parsedText.fogExtend) : 0,
       game: M.normalizeGame ? M.normalizeGame(parsedText && parsedText.game) : 'D&D',
@@ -435,7 +441,7 @@
       updatedAt: now,
     };
 
-    var dmName = sanitizeText(params.dmName, 40, 'Dungeon Master');
+    var dmName = sanitizeText(params.dmName, 40, '');
     var dmPasscode = sanitizeText(params.dmPasscode, 64, '') || randomCode(8);
     var dmPlayerId = randomId();
     var dmSessionToken = generateToken();
@@ -551,7 +557,7 @@
         senderRole: 'dm',
         messageType: 'system',
         visibility: 'public',
-        content: dmName + ' opened room ' + roomCode + ' as DM host (PeerJS P2P).',
+        content: (dmName || 'DM') + ' opened room ' + roomCode + ' as DM host (PeerJS P2P).',
         dicePayload: null,
         createdAt: now,
       },
@@ -559,6 +565,53 @@
 
     var shapes = [];
     var MAX_SHAPES = 120;
+    var savedHandout = (global.VTT_HANDOUTS && typeof global.VTT_HANDOUTS.loadStoredHandout === 'function')
+      ? global.VTT_HANDOUTS.loadStoredHandout()
+      : null;
+    var handoutState = savedHandout || {
+      filename: 'handout.handout',
+      content: '',
+      updatedAt: '',
+      revision: 0,
+    };
+    function cloneHandout() {
+      return {
+        filename: handoutState.filename,
+        content: handoutState.content,
+        updatedAt: handoutState.updatedAt,
+        revision: handoutState.revision,
+      };
+    }
+    var lightboxState = null;
+    var lightboxMediaById = new Map();
+    function isSafeLightboxUrl(raw) {
+      var u = String(raw || '').trim();
+      if (!u) return false;
+      if (/^(javascript|vbscript):/i.test(u)) return false;
+      if (/^data:text\/html/i.test(u)) return false;
+      if (/^(https?:|blob:|file:)/i.test(u)) return true;
+      if (/^data:image\/(png|jpe?g|webp|gif|avif|bmp|svg\+xml);base64,/i.test(u)) return true;
+      if (/^data:application\/pdf;base64,/i.test(u)) return true;
+      if (/^\.{0,2}\/[^\\]/.test(u)) return true;
+      return false;
+    }
+    function cloneLightbox() {
+      if (!lightboxState) return null;
+      return Object.assign({}, lightboxState);
+    }
+    function rememberLightboxMedia(entry) {
+      if (!entry || !entry.id || !entry.url) return;
+      lightboxMediaById.set(entry.id, {
+        id: entry.id,
+        title: entry.title,
+        mediaType: entry.mediaType,
+        url: entry.url,
+      });
+      if (lightboxMediaById.size > 16) {
+        var oldestKey = lightboxMediaById.keys().next().value;
+        lightboxMediaById.delete(oldestKey);
+      }
+    }
     var remoteClients = new Set();
     var localListeners = new Set();
     var connListeners = new Set();
@@ -953,6 +1006,8 @@
         shapes: shapes.slice(),
         messages: getMessagesForPlayer(requester),
         ambience: cloneAmbience(),
+        handout: cloneHandout(),
+        lightbox: cloneLightbox(),
       };
     }
 
@@ -994,8 +1049,8 @@
         }
         roomConfig.bgImageUrl = nextBg;
       }
-      if (patch.bgColor !== undefined) roomConfig.bgColor = validHex(patch.bgColor, roomConfig.bgColor || '#18181b');
-      if (patch.name !== undefined) roomConfig.name = sanitizeText(patch.name, 60, roomConfig.name);
+      if (patch.bgColor !== undefined) roomConfig.bgColor = validHex(patch.bgColor, roomConfig.bgColor || (C.getDefaultBgColor ? C.getDefaultBgColor() : '#000000'));
+      if (patch.name !== undefined) roomConfig.name = sanitizeText(patch.name, 60, '');
       if (patch.gridCols !== undefined) roomConfig.gridCols = clampInt(patch.gridCols, 4, 52, roomConfig.gridCols);
       if (patch.gridRows !== undefined) roomConfig.gridRows = clampInt(patch.gridRows, 4, 40, roomConfig.gridRows);
       if (patch.cellSize !== undefined) roomConfig.cellSize = clampInt(patch.cellSize, 28, 160, roomConfig.cellSize);
@@ -1077,16 +1132,16 @@
       var parsed = M.parseMapConfigText(rawText);
       var nextMapBg = String(parsed.battlemapUrl || '').trim();
       if (nextMapBg && !C.isValidImageUrl(nextMapBg)) {
-        throw new Error('Could not load BATTLEMAP_URL "' + nextMapBg + '". For local PC files, use "Upload .txt" together with the image (or "Folder") so it can be embedded.');
+        throw new Error('Could not load BATTLEMAP_URL "' + nextMapBg + '". For local PC files, use "Upload .map" together with the image (or "Folder") so it can be embedded.');
       }
       var ts = new Date().toISOString();
-      roomConfig.name = sanitizeText(parsed.roomName, 60, roomConfig.name);
+      roomConfig.name = sanitizeText(parsed.roomName, 60, '');
       roomConfig.bgImageUrl = nextMapBg;
-      roomConfig.bgColor = validHex(parsed.bgColor, roomConfig.bgColor || '#18181b');
+      roomConfig.bgColor = validHex(parsed.bgColor, C.getDefaultBgColor ? C.getDefaultBgColor() : '#000000');
       roomConfig.gridCols = clampInt(parsed.gridCols, 4, 52, 30);
       roomConfig.gridRows = clampInt(parsed.gridRows, 4, 40, 30);
       roomConfig.cellSize = clampInt(parsed.squareDpi, 28, 160, 70);
-      roomConfig.gridColor = validHex(parsed.gridColor, '#e2e8f0');
+      roomConfig.gridColor = validHex(parsed.gridColor, C.getDefaultGridColor ? C.getDefaultGridColor() : '#ffffff');
       roomConfig.gridOpacity = clampFloat(parsed.gridOpacity, 0, 0.85, 0.28);
       roomConfig.fogExtend = M.normalizeFogExtend ? M.normalizeFogExtend(parsed.fogExtend) : 0;
       roomConfig.game = M.normalizeGame ? M.normalizeGame(parsed.game) : 'D&D';
@@ -1416,7 +1471,7 @@
                 senderRole: 'dm',
                 messageType: 'system',
                 visibility: 'public',
-                content: actor.name + ' jumped the table to ' + roomConfig.name + '.',
+                content: (actor.name || 'DM') + ' jumped the table' + (roomConfig.name ? (' to ' + roomConfig.name) : '') + '.',
                 dicePayload: null,
               });
             }
@@ -1443,13 +1498,144 @@
               senderRole: 'dm',
               messageType: 'system',
               visibility: 'public',
-              content: actor.name + ' loaded a new map initialization file.',
+              content: (actor.name || 'DM') + ' loaded a new map initialization file.',
               dicePayload: null,
             });
             broadcastFullState();
             if (loadResult && loadResult.skipped && loadResult.skipped.length) {
-              replyError('Skipped ' + loadResult.skipped.length + ' entry(ies) with unloaded local/invalid image paths: ' + loadResult.skipped.slice(0, 3).join(', ') + '. Select images together via "Upload .txt" or "Folder".');
+              replyError('Skipped ' + loadResult.skipped.length + ' entry(ies) with unloaded local/invalid image paths: ' + loadResult.skipped.slice(0, 3).join(', ') + '. Select images together via "Upload .map" or "Folder".');
             }
+            break;
+          }
+          case 'handout:update': {
+            if (!isDm) { replyError('Only the DM can save and publish handouts.'); return; }
+            var H = global.VTT_HANDOUTS;
+            var rawFn = typeof msg.filename === 'string' ? msg.filename : handoutState.filename;
+            var nextFn = H && H.normalizeHandoutFilename
+              ? H.normalizeHandoutFilename(rawFn)
+              : (String(rawFn || 'handout.handout').trim() || 'handout.handout');
+            var maxLen = (H && H.MAX_CONTENT_LENGTH) ? H.MAX_CONTENT_LENGTH : 250000;
+            var nextContent = typeof msg.content === 'string' ? msg.content : '';
+            if (nextContent.length > maxLen) {
+              replyError('Handout exceeds the 250 KB size limit.');
+              return;
+            }
+            if (H && typeof H.sanitizeHandoutHtml === 'function') {
+              nextContent = H.sanitizeHandoutHtml(nextContent, { forView: false });
+            }
+            handoutState = {
+              filename: nextFn,
+              content: nextContent,
+              updatedAt: new Date().toISOString(),
+              revision: handoutState.revision + 1,
+            };
+            broadcastAll({
+              type: 'handout:updated',
+              handout: cloneHandout(),
+            });
+            break;
+          }
+          case 'lightbox:open': {
+            if (!isDm) { replyError('Only the DM can force-open media for all players.'); return; }
+            var lbUrl = typeof msg.url === 'string' ? msg.url.trim() : '';
+            if (!lbUrl || !isSafeLightboxUrl(lbUrl)) {
+              replyError('Unsupported or unsafe media URL.');
+              return;
+            }
+            if (lbUrl.length > 18000000) {
+              replyError('Media file is too large to broadcast.');
+              return;
+            }
+            var lbType = msg.mediaType === 'pdf' ? 'pdf' : 'image';
+            var lbTitle = sanitizeText(msg.title, 160, lbType === 'pdf' ? 'document.pdf' : 'image');
+            var lbId = sanitizeText(msg.id, 64, '') || ('lb_' + randomId());
+            lightboxState = {
+              id: lbId,
+              title: lbTitle,
+              mediaType: lbType,
+              url: lbUrl,
+              controlledByDm: true,
+              zoom: clampFloat(msg.zoom, 0.4, 6, 1),
+              panX: clampFloat(msg.panX, -5000, 5000, 0),
+              panY: clampFloat(msg.panY, -5000, 5000, 0),
+              page: Math.max(1, clampInt(msg.page, 1, 9999, 1)),
+              totalPages: Math.max(1, clampInt(msg.totalPages, 1, 9999, 1)),
+              turnDir: 0,
+              updatedAt: Date.now(),
+            };
+            rememberLightboxMedia(lightboxState);
+            broadcastAll({
+              type: 'lightbox:opened',
+              lightbox: cloneLightbox(),
+            });
+            if (msg.postToChat) {
+              var reportText = (actor.name || 'DM') + ' shared ' + (lbType === 'pdf' ? 'PDF' : 'image') + ': ' + lbTitle;
+              var reportMsg = pushMessage({
+                roomId: roomCode,
+                senderPlayerId: actor.id,
+                senderName: actor.name,
+                senderRole: actor.role,
+                messageType: 'chat',
+                visibility: 'public',
+                recipientPlayerId: null,
+                recipientName: null,
+                content: reportText,
+                mediaLink: {
+                  id: lbId,
+                  title: lbTitle,
+                  mediaType: lbType,
+                  url: /^https?:\/\//i.test(lbUrl) && lbUrl.length <= 2048 ? lbUrl : '',
+                },
+                dicePayload: null,
+              });
+              broadcastAll({ type: 'chat:message', message: reportMsg });
+            }
+            break;
+          }
+          case 'lightbox:control': {
+            if (!isDm || !lightboxState) return;
+            if (msg.id && lightboxState.id && msg.id !== lightboxState.id) return;
+            if (msg.zoom !== undefined) lightboxState.zoom = clampFloat(msg.zoom, 0.4, 6, lightboxState.zoom);
+            if (msg.panX !== undefined) lightboxState.panX = clampFloat(msg.panX, -5000, 5000, lightboxState.panX);
+            if (msg.panY !== undefined) lightboxState.panY = clampFloat(msg.panY, -5000, 5000, lightboxState.panY);
+            if (msg.page !== undefined) lightboxState.page = Math.max(1, clampInt(msg.page, 1, 9999, lightboxState.page));
+            if (msg.totalPages !== undefined) lightboxState.totalPages = Math.max(1, clampInt(msg.totalPages, 1, 9999, lightboxState.totalPages));
+            lightboxState.turnDir = clampInt(msg.turnDir, -1, 1, 0);
+            lightboxState.updatedAt = Date.now();
+            broadcastAll({
+              type: 'lightbox:controlled',
+              control: {
+                id: lightboxState.id,
+                zoom: lightboxState.zoom,
+                panX: lightboxState.panX,
+                panY: lightboxState.panY,
+                page: lightboxState.page,
+                totalPages: lightboxState.totalPages,
+                turnDir: lightboxState.turnDir,
+              },
+            });
+            break;
+          }
+          case 'lightbox:close': {
+            if (!isDm) return;
+            var closingId = lightboxState ? lightboxState.id : (msg.id || null);
+            lightboxState = null;
+            broadcastAll({
+              type: 'lightbox:closed',
+              id: closingId,
+            });
+            break;
+          }
+          case 'lightbox:requestMedia': {
+            var reqMediaId = sanitizeText(msg.id, 64, '');
+            if (!reqMediaId || !lightboxMediaById.has(reqMediaId)) {
+              replyError('That shared media is no longer cached by the DM.');
+              return;
+            }
+            var foundMedia = lightboxMediaById.get(reqMediaId);
+            broadcastAll({ type: 'lightbox:mediaData', media: Object.assign({}, foundMedia) }, function (target) {
+              return target.id === actor.id;
+            });
             break;
           }
           case 'turn:next': {
@@ -2039,7 +2225,7 @@
             }
             var newId = randomId();
             var sToken = generateToken();
-            var pName = sanitizeText(raw.playerName, 40, role === 'dm' ? 'Dungeon Master' : 'Adventurer');
+            var pName = role === 'dm' ? sanitizeText(raw.playerName, 40, '') : sanitizeText(raw.playerName, 40, 'Adventurer');
             var pColor = validHex(raw.color, role === 'dm' ? '#f59e0b' : '#3b82f6');
             var pInfo = {
               id: newId,
@@ -2061,7 +2247,7 @@
               senderRole: role,
               messageType: 'system',
               visibility: 'public',
-              content: pName + ' joined the table (' + (role === 'dm' ? 'DM' : 'Player') + ').',
+              content: (pName || (role === 'dm' ? 'DM' : 'Adventurer')) + ' joined the table (' + (role === 'dm' ? 'DM' : 'Player') + ').',
               dicePayload: null,
             });
             sendConn(conn, {
