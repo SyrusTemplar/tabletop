@@ -42,10 +42,14 @@
     move: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>',
     rotate: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><polyline points="21 3 21 8 16 8"/></svg>',
     fog: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M3 19h18M6 22h12"/></svg>',
+    undo: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
+    redo: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>',
     eye: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.8"/></svg>',
     eyeOff: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.9 17.9A10 10 0 0 1 12 18c-6.5 0-10-6-10-6a18.5 18.5 0 0 1 5.1-5.1M9.9 4.2A9.8 9.8 0 0 1 12 4c6.5 0 10 6 10 6a18.4 18.4 0 0 1-2.2 3.2M14.1 14.1a3 3 0 0 1-4.2-4.2M3 3l18 18"/></svg>',
     pencil: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
     chevronUp: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m18 15-6-6-6 6"/></svg>',
+    tag: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>',
+    tagOff: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><line x1="7" y1="7" x2="7.01" y2="7"/><line x1="2" y1="2" x2="22" y2="22"/></svg>',
   };
 
   function getRoot() {
@@ -684,6 +688,11 @@
     var handoutFileUnsaved = false;
     var handoutFileHandle = null;
     var lastSeenHandoutRevision = 0;
+    var handoutUndoStack = [];
+    var handoutRedoStack = [];
+    var handoutHistoryCurrent = handoutDraftContent || '';
+    var handoutTypingBase = null;
+    var handoutTypingTimer = null;
     var diceCounts = { 4: 0, 6: 0, 8: 0, 10: 0, 12: 0, 20: 1, 100: 0 };
     var diceMod = 0;
     var diceLabel = '';
@@ -702,6 +711,10 @@
     var premadeMaps = [];
     var toastTimer = null;
     var dmFogOpacityPct = 40;
+    var showTokenNames = true;
+    try {
+      if (localStorage.getItem('vtt_show_token_names') === '0') showTokenNames = false;
+    } catch (e) {}
     var currentToolMode = 'move';
     var orderDrawerOpen = false;
     var orderRows = [];
@@ -806,6 +819,7 @@
       '    </div>' +
       '    <div class="row" style="flex-shrink:0">' +
       '      <span id="hdr-live" class="live-badge hide-md"><span class="live-dot"></span><span id="hdr-live-text">P2P Live</span></span>' +
+      '      <button id="btn-token-names" type="button" class="btn surface theme-btn" aria-pressed="' + (showTokenNames ? 'true' : 'false') + '" aria-label="Toggle token names" title="' + (showTokenNames ? 'Hide token names' : 'Show token names') + '">' + (showTokenNames ? SVG.tag : SVG.tagOff) + '</button>' +
       themeButtonHtml(false) +
       '      <button id="btn-mute" type="button" class="btn surface icon" aria-label="Toggle audio">' + SVG.vol + '</button>' +
       '      <button id="btn-leave" type="button" class="btn surface icon" title="Leave room">' + SVG.logout + '</button>' +
@@ -819,8 +833,8 @@
       '      <div id="board-bottom-hud" class="board-bottom-hud">' +
       '        <div class="canvas-tools">' +
       '          <button id="tool-move" type="button" class="btn sm active-chip">Move</button>' +
-      '          <button id="tool-pan" type="button" class="btn sm ghost">Pan</button>' +
-      '          <button id="tool-ping" type="button" class="btn sm ghost" title="' + (isDm ? 'Ping map (Left-click to ping; Right-click to center all players)' : 'Ping map (Middle-click or Alt+Click)') + '">Ping</button>' +
+      '          <button id="tool-pan" type="button" class="btn sm ghost" title="Pan map (Drag or Middle-click anywhere)">Pan</button>' +
+      '          <button id="tool-ping" type="button" class="btn sm ghost" title="' + (isDm ? 'Ping map (Left-click to ping; Right-click to center all players)' : 'Ping map (Left-click in Ping mode or Alt+Click)') + '">Ping</button>' +
       '          <span class="tool-sep"></span>' +
       '          <div id="draw-menu-wrap" class="draw-menu-wrap">' +
       '            <button id="tool-draw-menu" type="button" class="btn sm ghost" aria-haspopup="menu" aria-expanded="false" title="Drawing tools">' +
@@ -969,8 +983,8 @@
       return state.tokens[state.room.activeTurnIndex % state.tokens.length] || null;
     }
 
-    function isHiddenMonsterForPlayer(token) {
-      if (isDm || !token || token.tokenType !== 'monster') return false;
+    function isHiddenEnemyForPlayer(token) {
+      if (isDm || !token || token.tokenType !== 'enemy') return false;
       var conds = C.normalizeConditions ? C.normalizeConditions(token.conditions) : [];
       return conds.indexOf('invisible') !== -1;
     }
@@ -978,7 +992,7 @@
     function getSelectedToken() {
       if (!selectedTokenId) return null;
       var found = state.tokens.find(function (t) { return t.id === selectedTokenId; }) || null;
-      if (found && isHiddenMonsterForPlayer(found)) return null;
+      if (found && isHiddenEnemyForPlayer(found)) return null;
       return found;
     }
 
@@ -1195,6 +1209,7 @@
       items: state.items || [],
       fogItems: state.fogItems || [],
       dmFogOpacity: dmFogOpacityPct / 100,
+      showTokenNames: showTokenNames,
       players: state.players,
       shapes: state.shapes || [],
       localColor: getLocalColor(),
@@ -1256,7 +1271,7 @@
             var nextRects = (target.rects || []).concat([rect]);
             sendMsg({ type: 'fog:update', fogId: fogId, patch: { rects: nextRects } });
             board.update({ selectedFogId: null });
-            showToast('Added ' + M.formatFogRect(rect) + ' to "' + target.name + '".');
+            showToast('Added ' + M.formatFogRect(rect, state.room.gridRows) + ' to "' + target.name + '".');
           }
         : null,
       onPingMap: function (col, row, opts) {
@@ -2310,11 +2325,18 @@
       var api = getHandoutsApi();
       if (api && typeof api.sanitizeHandoutHtml === 'function') {
         try {
-          return api.sanitizeHandoutHtml(src, { forView: true, autoLink: !forEditMode });
+          return api.sanitizeHandoutHtml(src, {
+            forView: true,
+            autoLink: !forEditMode,
+            forEdit: Boolean(forEditMode),
+          });
         } catch (e) {}
       }
       var hasTags = /<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s[^>]*)?\/?>/.test(src);
       var working = hasTags ? src : '<p>' + escapeHoText(src).replace(/\n/g, '<br>\n') + '</p>';
+      if (!forEditMode) {
+        working = working.replace(/<!--[\s\S]*?-->/g, '');
+      }
       if (typeof DOMParser !== 'undefined') {
         try {
           var doc = new DOMParser().parseFromString('<!doctype html><html><body>' + working + '</body></html>', 'text/html');
@@ -2828,18 +2850,22 @@
         if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') {
           var ve = document.getElementById('ho-visual-editor');
           if (ve) {
+            flushHandoutTypingUndo();
             var html = '<a href="' + escapeHoAttr(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHoText(lbl || url) + '</a>&nbsp;';
             insertHtmlAtVisualCursor(ve, html, modalSavedVisualRange);
             handoutIsDirty = true;
             handoutFileUnsaved = true;
             handoutEditModified = true;
             captureHandoutDraftFromDom();
+            recordHandoutHistoryDiscrete(handoutDraftContent);
             applyHeadingCollapseState(ve);
+            syncHandoutVisibilityButtonState();
             updateHandoutMetaLine();
           }
         } else {
           var re = document.getElementById('ho-raw-editor');
           if (re) {
+            flushHandoutTypingUndo();
             var snippet = '<a href="' + escapeHoAttr(url) + '">' + escapeHoText(lbl || url) + '</a> ';
             var start = modalSavedRawStart;
             var end = modalSavedRawEnd;
@@ -2850,7 +2876,9 @@
             handoutDraftContent = String(re.value || '').replace(/\r\n?/g, '\n');
             handoutIsDirty = true;
             handoutFileUnsaved = true;
+            recordHandoutHistoryDiscrete(handoutDraftContent);
             syncCodeEditorHighlight(re);
+            syncHandoutVisibilityButtonState();
             updateHandoutMetaLine();
           }
         }
@@ -2981,6 +3009,7 @@
       if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') {
         var ve = document.getElementById('ho-visual-editor');
         if (!ve) return;
+        flushHandoutTypingUndo();
         var tableId = 'ho-new-tbl-' + Date.now();
         var rawTable = buildTableHtmlString(rows, cols, withHeader, false).replace('<table>', '<table id="' + tableId + '">');
         insertHtmlAtVisualCursor(ve, '<div class="handout-table-wrap">' + rawTable + '</div><p><br></p>');
@@ -2994,13 +3023,16 @@
         handoutFileUnsaved = true;
         handoutEditModified = true;
         captureHandoutDraftFromDom();
+        recordHandoutHistoryDiscrete(handoutDraftContent);
         applyHeadingCollapseState(ve);
         syncHandoutTableToolsState();
+        syncHandoutVisibilityButtonState();
         updateHandoutMetaLine();
         return;
       }
       var re = document.getElementById('ho-raw-editor');
       if (!re) return;
+      flushHandoutTypingUndo();
       var s = typeof re.selectionStart === 'number' ? re.selectionStart : (savedRawSelection ? savedRawSelection.start : re.value.length);
       var e = typeof re.selectionEnd === 'number' ? re.selectionEnd : s;
       var snippet = buildTableHtmlString(rows, cols, withHeader, true);
@@ -3014,7 +3046,9 @@
       handoutDraftContent = String(re.value || '').replace(/\r\n?/g, '\n');
       handoutIsDirty = true;
       handoutFileUnsaved = true;
+      recordHandoutHistoryDiscrete(handoutDraftContent);
       syncCodeEditorHighlight(re);
+      syncHandoutVisibilityButtonState();
       updateHandoutMetaLine();
     }
 
@@ -3114,6 +3148,465 @@
       }
     }
 
+    function syncHandoutUndoButtons() {
+      var undoBtn = document.getElementById('ho-undo-btn');
+      var redoBtn = document.getElementById('ho-redo-btn');
+      var canUndo = handoutUndoStack.length > 0 || (handoutTypingBase !== null && handoutHistoryCurrent !== handoutTypingBase);
+      var canRedo = handoutRedoStack.length > 0;
+      if (undoBtn) undoBtn.disabled = !canUndo;
+      if (redoBtn) redoBtn.disabled = !canRedo;
+    }
+
+    function flushHandoutTypingUndo() {
+      if (handoutTypingTimer) {
+        clearTimeout(handoutTypingTimer);
+        handoutTypingTimer = null;
+      }
+      if (handoutTypingBase !== null) {
+        if (handoutHistoryCurrent !== handoutTypingBase) {
+          handoutUndoStack.push(handoutTypingBase);
+          if (handoutUndoStack.length > 80) handoutUndoStack.shift();
+          handoutRedoStack = [];
+        }
+        handoutTypingBase = null;
+      }
+      syncHandoutUndoButtons();
+    }
+
+    function resetHandoutHistory(initialHtml) {
+      if (handoutTypingTimer) {
+        clearTimeout(handoutTypingTimer);
+        handoutTypingTimer = null;
+      }
+      handoutUndoStack = [];
+      handoutRedoStack = [];
+      handoutTypingBase = null;
+      handoutHistoryCurrent = String(initialHtml == null ? '' : initialHtml);
+      syncHandoutUndoButtons();
+    }
+
+    function recordHandoutHistoryDiscrete(nextHtml) {
+      var val = String(nextHtml == null ? '' : nextHtml);
+      flushHandoutTypingUndo();
+      if (val !== handoutHistoryCurrent) {
+        handoutUndoStack.push(handoutHistoryCurrent);
+        if (handoutUndoStack.length > 80) handoutUndoStack.shift();
+        handoutHistoryCurrent = val;
+        handoutRedoStack = [];
+      }
+      syncHandoutUndoButtons();
+    }
+
+    function recordHandoutHistoryTyping(nextHtml) {
+      var val = String(nextHtml == null ? '' : nextHtml);
+      if (handoutTypingBase === null) {
+        handoutTypingBase = handoutHistoryCurrent;
+      }
+      handoutHistoryCurrent = val;
+      if (handoutTypingTimer) clearTimeout(handoutTypingTimer);
+      handoutTypingTimer = setTimeout(function () {
+        handoutTypingTimer = null;
+        flushHandoutTypingUndo();
+      }, 650);
+      syncHandoutUndoButtons();
+    }
+
+    function createHiddenBlockElement() {
+      var box = document.createElement('div');
+      box.className = 'handout-hidden-block';
+      box.setAttribute('data-ho-hidden', '1');
+      box.setAttribute('contenteditable', 'false');
+
+      var bar = document.createElement('div');
+      bar.className = 'handout-hidden-bar';
+      bar.setAttribute('contenteditable', 'false');
+
+      var lbl = document.createElement('span');
+      lbl.className = 'handout-hidden-label';
+      lbl.textContent = 'Hidden from players';
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'handout-hidden-reveal-btn js-ho-reveal-block';
+      btn.title = 'Remove comment start/end tags and reveal to players';
+      btn.textContent = 'Reveal';
+
+      bar.appendChild(lbl);
+      bar.appendChild(btn);
+
+      var content = document.createElement('div');
+      content.className = 'handout-hidden-content';
+      content.setAttribute('contenteditable', 'true');
+
+      box.appendChild(bar);
+      box.appendChild(content);
+      return { box: box, content: content };
+    }
+
+    function unwrapHiddenBlockEl(blockEl) {
+      if (!blockEl || !blockEl.parentNode) return null;
+      var parent = blockEl.parentNode;
+      var contentEl = blockEl.querySelector ? blockEl.querySelector('.handout-hidden-content') : null;
+      var frag = document.createDocumentFragment();
+      var firstChild = null;
+      var lastChild = null;
+      var kids = contentEl ? Array.prototype.slice.call(contentEl.childNodes || []) : [];
+      kids.forEach(function (child) {
+        if (child.nodeType === 1 && child.classList) {
+          child.classList.remove('is-ho-folded');
+        }
+        if (!firstChild) firstChild = child;
+        lastChild = child;
+        frag.appendChild(child);
+      });
+      if (!firstChild) {
+        var emptyP = document.createElement('p');
+        emptyP.innerHTML = '<br>';
+        firstChild = emptyP;
+        lastChild = emptyP;
+        frag.appendChild(emptyP);
+      }
+      parent.insertBefore(frag, blockEl);
+      parent.removeChild(blockEl);
+      return { first: firstChild, last: lastChild };
+    }
+
+    function findEnclosingCodeCommentRange(val, selStart, selEnd) {
+      var openBefore = val.lastIndexOf('<!--', selStart);
+      if (openBefore === -1) return null;
+      var closeBefore = val.lastIndexOf('-->', selStart - 1);
+      if (closeBefore > openBefore) return null;
+      var closeAfter = val.indexOf('-->', Math.max(openBefore + 4, selEnd));
+      if (closeAfter === -1) return null;
+      return { openIdx: openBefore, closeIdx: closeAfter };
+    }
+
+    function syncHandoutVisibilityButtonState() {
+      var visBtn = document.getElementById('ho-vis-btn');
+      if (!visBtn) return;
+      var isInsideHidden = false;
+      if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') {
+        var ve = document.getElementById('ho-visual-editor');
+        if (ve) {
+          var range = null;
+          var sel = window.getSelection ? window.getSelection() : null;
+          if (sel && sel.rangeCount > 0) {
+            try {
+              var rc = sel.getRangeAt(0);
+              if (ve === rc.commonAncestorContainer || ve.contains(rc.commonAncestorContainer)) range = rc;
+            } catch (e) {}
+          }
+          if (!range && savedVisualRange) {
+            try {
+              if (ve === savedVisualRange.commonAncestorContainer || ve.contains(savedVisualRange.commonAncestorContainer)) {
+                range = savedVisualRange;
+              }
+            } catch (e2) {}
+          }
+          if (range) {
+            var n = range.startContainer;
+            var el = n && n.nodeType === 1 ? n : (n ? n.parentElement : null);
+            var hb = el && el.closest ? el.closest('.handout-hidden-block') : null;
+            if (hb && ve.contains(hb)) isInsideHidden = true;
+          }
+        }
+      } else if (handoutEditorMode === 'code' || handoutEditorMode === 'markdown') {
+        var re = document.getElementById('ho-raw-editor');
+        if (re) {
+          var rs = typeof re.selectionStart === 'number' ? re.selectionStart : (savedRawSelection ? savedRawSelection.start : 0);
+          var rn = typeof re.selectionEnd === 'number' ? re.selectionEnd : rs;
+          isInsideHidden = Boolean(findEnclosingCodeCommentRange(re.value || '', rs, rn));
+        }
+      }
+      visBtn.classList.toggle('is-active', isInsideHidden);
+      visBtn.title = isInsideHidden
+        ? 'Reveal block to players (uncomment)'
+        : 'Hide block from players (wrap in HTML comment)';
+    }
+
+    function applyHandoutSnapshotToDom(targetHtml) {
+      var val = String(targetHtml == null ? '' : targetHtml);
+      handoutDraftContent = val;
+      handoutIsDirty = true;
+      handoutFileUnsaved = true;
+      if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') {
+        var ve = document.getElementById('ho-visual-editor');
+        if (ve) {
+          handoutEditModified = true;
+          ve.innerHTML = val ? renderHandoutSafeHtml(val, true) : '';
+          applyHeadingCollapseState(ve);
+          ve.focus();
+          try {
+            var sel = window.getSelection ? window.getSelection() : null;
+            if (sel) {
+              var r = document.createRange();
+              r.selectNodeContents(ve);
+              r.collapse(false);
+              sel.removeAllRanges();
+              sel.addRange(r);
+              savedVisualRange = r.cloneRange();
+            }
+          } catch (e) {}
+          syncHandoutTableToolsState();
+        }
+      } else if (handoutEditorMode === 'code' || handoutEditorMode === 'markdown') {
+        var re = document.getElementById('ho-raw-editor');
+        if (re) {
+          re.value = val.replace(/\r\n?/g, '\n');
+          syncCodeEditorHighlight(re);
+          re.focus();
+          savedRawSelection = {
+            start: typeof re.selectionStart === 'number' ? re.selectionStart : 0,
+            end: typeof re.selectionEnd === 'number' ? re.selectionEnd : 0,
+          };
+        }
+      }
+      syncHandoutVisibilityButtonState();
+      syncHandoutUndoButtons();
+      updateHandoutMetaLine();
+    }
+
+    function performHandoutUndo() {
+      flushHandoutTypingUndo();
+      if (!handoutUndoStack.length) return;
+      handoutRedoStack.push(handoutHistoryCurrent);
+      var prev = handoutUndoStack.pop();
+      handoutHistoryCurrent = prev;
+      applyHandoutSnapshotToDom(prev);
+    }
+
+    function performHandoutRedo() {
+      flushHandoutTypingUndo();
+      if (!handoutRedoStack.length) return;
+      handoutUndoStack.push(handoutHistoryCurrent);
+      var next = handoutRedoStack.pop();
+      handoutHistoryCurrent = next;
+      applyHandoutSnapshotToDom(next);
+    }
+
+    function revealHiddenBlockInEditor(ve, blockEl) {
+      if (!ve || !blockEl || !ve.contains(blockEl)) return;
+      flushHandoutTypingUndo();
+      var res = unwrapHiddenBlockEl(blockEl);
+      if (res && res.first) {
+        if (res.first.nodeType === 1) {
+          placeVisualCursorInElement(ve, res.first);
+        } else {
+          try {
+            ve.focus();
+            var s = window.getSelection ? window.getSelection() : null;
+            if (s) {
+              var r = document.createRange();
+              r.selectNodeContents(res.first);
+              r.collapse(true);
+              s.removeAllRanges();
+              s.addRange(r);
+              savedVisualRange = r.cloneRange();
+            }
+          } catch (e) {}
+        }
+      }
+      var nextHtml = extractHandoutHtml(ve);
+      handoutDraftContent = nextHtml;
+      handoutIsDirty = true;
+      handoutFileUnsaved = true;
+      handoutEditModified = true;
+      recordHandoutHistoryDiscrete(nextHtml);
+      applyHeadingCollapseState(ve);
+      syncHandoutTableToolsState();
+      syncHandoutVisibilityButtonState();
+      updateHandoutMetaLine();
+    }
+
+    function toggleHandoutSelectionVisibility() {
+      if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') {
+        var ve = document.getElementById('ho-visual-editor');
+        if (!ve) return;
+        flushHandoutTypingUndo();
+        var range = restoreVisualRange(ve, true);
+
+        if (range) {
+          var sNode = range.startContainer;
+          var eNode = range.endContainer;
+          var sEl = sNode && sNode.nodeType === 1 ? sNode : (sNode ? sNode.parentElement : null);
+          var eEl = eNode && eNode.nodeType === 1 ? eNode : (eNode ? eNode.parentElement : null);
+          var sHidden = sEl && sEl.closest ? sEl.closest('.handout-hidden-block') : null;
+          var eHidden = eEl && eEl.closest ? eEl.closest('.handout-hidden-block') : null;
+          if (sHidden && ve.contains(sHidden) && sHidden === eHidden) {
+            revealHiddenBlockInEditor(ve, sHidden);
+            return;
+          }
+        }
+
+        var topKids = Array.prototype.slice.call(ve.childNodes || []).filter(function (n) {
+          return n.nodeType === 1 || (n.nodeType === 3 && String(n.nodeValue || '').trim() !== '');
+        });
+
+        if (!topKids.length) {
+          var createdEmpty = createHiddenBlockElement();
+          var pInit = document.createElement('p');
+          pInit.innerHTML = '<br>';
+          createdEmpty.content.appendChild(pInit);
+          ve.appendChild(createdEmpty.box);
+          placeVisualCursorInElement(ve, pInit);
+          var emptyHtml = extractHandoutHtml(ve);
+          handoutDraftContent = emptyHtml;
+          handoutIsDirty = true;
+          handoutFileUnsaved = true;
+          handoutEditModified = true;
+          recordHandoutHistoryDiscrete(emptyHtml);
+          applyHeadingCollapseState(ve);
+          syncHandoutTableToolsState();
+          syncHandoutVisibilityButtonState();
+          updateHandoutMetaLine();
+          return;
+        }
+
+        function getTopVeChild(targetNode, edgeOffset) {
+          if (!targetNode) return null;
+          if (targetNode === ve) {
+            var allChildren = ve.childNodes || [];
+            if (!allChildren.length) return null;
+            var idx = Math.max(0, Math.min(allChildren.length - 1, Number(edgeOffset) || 0));
+            return allChildren[idx];
+          }
+          var cur = targetNode;
+          while (cur && cur.parentNode !== ve) {
+            cur = cur.parentNode;
+          }
+          return cur;
+        }
+
+        var startTop = range ? getTopVeChild(range.startContainer, range.startOffset) : topKids[0];
+        var endTop = range ? getTopVeChild(range.endContainer, Math.max(0, (range.endOffset || 1) - 1)) : startTop;
+        if (!startTop || startTop.parentNode !== ve) startTop = topKids[0];
+        if (!endTop || endTop.parentNode !== ve) endTop = startTop;
+
+        var rawList = Array.prototype.slice.call(ve.childNodes || []);
+        var iStart = rawList.indexOf(startTop);
+        var iEnd = rawList.indexOf(endTop);
+        if (iStart === -1) iStart = 0;
+        if (iEnd === -1) iEnd = iStart;
+        if (iStart > iEnd) {
+          var swap = iStart;
+          iStart = iEnd;
+          iEnd = swap;
+        }
+
+        var sliceNodes = rawList.slice(iStart, iEnd + 1).filter(function (n) {
+          return n.nodeType === 1 || (n.nodeType === 3 && String(n.nodeValue || '').trim() !== '');
+        });
+        if (!sliceNodes.length) sliceNodes = [topKids[topKids.length - 1]];
+
+        var onlyHiddenSelected = sliceNodes.every(function (n) {
+          return n.nodeType === 1 && n.classList && n.classList.contains('handout-hidden-block');
+        });
+        if (onlyHiddenSelected) {
+          var firstRevealed = null;
+          sliceNodes.forEach(function (hb) {
+            var res = unwrapHiddenBlockEl(hb);
+            if (!firstRevealed && res && res.first) firstRevealed = res.first;
+          });
+          if (firstRevealed && firstRevealed.nodeType === 1) {
+            placeVisualCursorInElement(ve, firstRevealed);
+          }
+        } else {
+          var created = createHiddenBlockElement();
+          ve.insertBefore(created.box, sliceNodes[0]);
+          sliceNodes.forEach(function (n) {
+            if (n.nodeType === 1 && n.classList && n.classList.contains('handout-hidden-block')) {
+              var innerEl = n.querySelector ? n.querySelector('.handout-hidden-content') : null;
+              if (innerEl) {
+                while (innerEl.firstChild) {
+                  if (innerEl.firstChild.nodeType === 1 && innerEl.firstChild.classList) {
+                    innerEl.firstChild.classList.remove('is-ho-folded');
+                  }
+                  created.content.appendChild(innerEl.firstChild);
+                }
+              }
+              if (n.parentNode) n.parentNode.removeChild(n);
+            } else if (n.nodeType === 3) {
+              var pWrap = document.createElement('p');
+              pWrap.textContent = n.nodeValue || '';
+              created.content.appendChild(pWrap);
+              if (n.parentNode) n.parentNode.removeChild(n);
+            } else {
+              if (n.classList) n.classList.remove('is-ho-folded');
+              created.content.appendChild(n);
+            }
+          });
+          var focusTarget = created.content.firstElementChild || created.content;
+          placeVisualCursorInElement(ve, focusTarget);
+        }
+
+        var updatedHtml = extractHandoutHtml(ve);
+        handoutDraftContent = updatedHtml;
+        handoutIsDirty = true;
+        handoutFileUnsaved = true;
+        handoutEditModified = true;
+        recordHandoutHistoryDiscrete(updatedHtml);
+        applyHeadingCollapseState(ve);
+        syncHandoutTableToolsState();
+        syncHandoutVisibilityButtonState();
+        updateHandoutMetaLine();
+        return;
+      }
+
+      var re = document.getElementById('ho-raw-editor');
+      if (!re) return;
+      flushHandoutTypingUndo();
+      var val = re.value || '';
+      var s = typeof re.selectionStart === 'number' ? re.selectionStart : (savedRawSelection ? savedRawSelection.start : val.length);
+      var e = typeof re.selectionEnd === 'number' ? re.selectionEnd : s;
+      var selected = val.slice(s, e);
+      var trimmedSel = selected.trim();
+
+      if (/^<!--[\s\S]*-->$/.test(trimmedSel)) {
+        var inner = trimmedSel.slice(4, -3).replace(/^\n+|\n+$/g, '').trim();
+        re.value = val.slice(0, s) + inner + val.slice(e);
+        re.focus();
+        re.selectionStart = s;
+        re.selectionEnd = s + inner.length;
+      } else {
+        var enclosing = findEnclosingCodeCommentRange(val, s, e);
+        if (enclosing) {
+          var inside = val.slice(enclosing.openIdx + 4, enclosing.closeIdx).replace(/^\n+|\n+$/g, '').trim();
+          re.value = val.slice(0, enclosing.openIdx) + inside + val.slice(enclosing.closeIdx + 3);
+          re.focus();
+          re.selectionStart = enclosing.openIdx;
+          re.selectionEnd = enclosing.openIdx + inside.length;
+        } else {
+          var targetStart = s;
+          var targetEnd = e;
+          if (s === e) {
+            var lineStart = val.lastIndexOf('\n', Math.max(0, s - 1)) + 1;
+            var lineEnd = val.indexOf('\n', s);
+            if (lineEnd === -1) lineEnd = val.length;
+            targetStart = lineStart;
+            targetEnd = lineEnd;
+          }
+          var blockText = val.slice(targetStart, targetEnd);
+          var wrapped = !blockText.trim()
+            ? '<!-- Hidden note -->'
+            : (blockText.indexOf('\n') !== -1 || /<\/?(?:h[1-6]|p|div|ul|ol|blockquote|pre|table)\b/i.test(blockText)
+              ? '<!--\n' + blockText.replace(/^\n+|\n+$/g, '') + '\n-->'
+              : '<!-- ' + blockText.trim() + ' -->');
+          re.value = val.slice(0, targetStart) + wrapped + val.slice(targetEnd);
+          re.focus();
+          re.selectionStart = targetStart;
+          re.selectionEnd = targetStart + wrapped.length;
+        }
+      }
+      savedRawSelection = { start: re.selectionStart, end: re.selectionEnd };
+      handoutDraftContent = String(re.value || '').replace(/\r\n?/g, '\n');
+      handoutIsDirty = true;
+      handoutFileUnsaved = true;
+      recordHandoutHistoryDiscrete(handoutDraftContent);
+      syncCodeEditorHighlight(re);
+      syncHandoutVisibilityButtonState();
+      updateHandoutMetaLine();
+    }
+
     function applyVisualTableCommand(cmd) {
       var ve = document.getElementById('ho-visual-editor');
       if (!ve) return;
@@ -3122,6 +3615,7 @@
         showToast('Place the cursor inside a table cell first.', true);
         return;
       }
+      flushHandoutTypingUndo();
       var table = ctx.table;
       var row = ctx.row;
       var cell = ctx.cell;
@@ -3210,12 +3704,17 @@
       handoutFileUnsaved = true;
       handoutEditModified = true;
       captureHandoutDraftFromDom();
+      recordHandoutHistoryDiscrete(handoutDraftContent);
       applyHeadingCollapseState(ve);
       syncHandoutTableToolsState();
+      syncHandoutVisibilityButtonState();
       updateHandoutMetaLine();
     }
 
     function applyHandoutFormat(cmd) {
+      if (cmd === 'undo') { closeHandoutTablePopover(); performHandoutUndo(); return; }
+      if (cmd === 'redo') { closeHandoutTablePopover(); performHandoutRedo(); return; }
+      if (cmd === 'toggle-hidden') { closeHandoutTablePopover(); toggleHandoutSelectionVisibility(); return; }
       if (cmd === 'link') { closeHandoutTablePopover(); openHandoutInsertModal(); return; }
       if (cmd === 'table') { toggleHandoutTablePopover(); return; }
       closeHandoutTablePopover();
@@ -3227,9 +3726,10 @@
       if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') {
         var ve = document.getElementById('ho-visual-editor');
         if (!ve) return;
+        flushHandoutTypingUndo();
         restoreVisualRange(ve);
         try { document.execCommand('styleWithCSS', false, false); } catch (e) {}
-        if (cmd === 'h1' || cmd === 'h2' || cmd === 'h3' || cmd === 'p') {
+        if (cmd === 'h1' || cmd === 'h2' || cmd === 'h3' || cmd === 'h4' || cmd === 'p') {
           document.execCommand('formatBlock', false, '<' + cmd.toUpperCase() + '>');
         } else if (cmd === 'bold') {
           document.execCommand('bold', false, null);
@@ -3263,14 +3763,17 @@
         handoutFileUnsaved = true;
         handoutEditModified = true;
         captureHandoutDraftFromDom();
+        recordHandoutHistoryDiscrete(handoutDraftContent);
         applyHeadingCollapseState(ve);
         syncHandoutTableToolsState();
+        syncHandoutVisibilityButtonState();
         updateHandoutMetaLine();
         return;
       }
 
       var re = document.getElementById('ho-raw-editor');
       if (!re) return;
+      flushHandoutTypingUndo();
       var s = re.selectionStart || 0;
       var e = re.selectionEnd || 0;
       var val = re.value;
@@ -3281,6 +3784,7 @@
       if (cmd === 'h1') { replacement = '<h1>' + (selected || 'Heading') + '</h1>'; }
       else if (cmd === 'h2') { replacement = '<h2>' + (selected || 'Heading') + '</h2>'; }
       else if (cmd === 'h3') { replacement = '<h3>' + (selected || 'Heading') + '</h3>'; }
+      else if (cmd === 'h4') { replacement = '<h4>' + (selected || 'Heading') + '</h4>'; }
       else if (cmd === 'p') { replacement = '<p>' + (selected || 'Paragraph') + '</p>'; }
       else if (cmd === 'bold') { replacement = '<strong>' + (selected || 'bold') + '</strong>'; }
       else if (cmd === 'italic') { replacement = '<em>' + (selected || 'italic') + '</em>'; }
@@ -3306,7 +3810,9 @@
       handoutDraftContent = String(re.value || '').replace(/\r\n?/g, '\n');
       handoutIsDirty = true;
       handoutFileUnsaved = true;
+      recordHandoutHistoryDiscrete(handoutDraftContent);
       syncCodeEditorHighlight(re);
+      syncHandoutVisibilityButtonState();
       updateHandoutMetaLine();
     }
 
@@ -3331,6 +3837,7 @@
         handoutIsDirty = true;
         handoutFileUnsaved = false;
         handoutEditModified = false;
+        resetHandoutHistory(cleanHtml);
         renderHandoutsDrawer();
         showToast('Opened ' + handoutDraftFilename + ' — click Post to share with players.');
       } catch (err) {
@@ -3408,9 +3915,13 @@
 
       var toolbarHtml = isViewMode ? '' : (
         '<div class="handouts-toolbar" role="toolbar" aria-label="Formatting tools">' +
+        '  <button id="ho-undo-btn" type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="undo" title="Undo (Ctrl+Z)" disabled>' + SVG.undo + '</button>' +
+        '  <button id="ho-redo-btn" type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="redo" title="Redo (Ctrl+Y)" disabled>' + SVG.redo + '</button>' +
+        '  <span class="handouts-tb-sep" aria-hidden="true"></span>' +
         '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="h1" title="Heading 1">H1</button>' +
         '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="h2" title="Heading 2">H2</button>' +
         '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="h3" title="Heading 3">H3</button>' +
+        '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="h4" title="Heading 4">H4</button>' +
         '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="p" title="Paragraph">P</button>' +
         '  <span class="handouts-tb-sep" aria-hidden="true"></span>' +
         '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="bold" title="Bold"><strong>B</strong></button>' +
@@ -3424,6 +3935,7 @@
         '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="hr" title="Horizontal Rule">&mdash;</button>' +
         '  <span class="handouts-tb-sep" aria-hidden="true"></span>' +
         '  <button type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="link" title="Insert Link">Link</button>' +
+        '  <button id="ho-vis-btn" type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="toggle-hidden" title="Hide/Reveal block for players (comment/uncomment)">' + SVG.eyeOff + '</button>' +
         '  <span class="handouts-tb-sep" aria-hidden="true"></span>' +
         '  <button id="ho-tbl-btn" type="button" class="handouts-tb-btn js-ho-fmt" data-cmd="table" title="Insert Table" aria-haspopup="true" aria-expanded="false">Table</button>' +
         tableCtxToolsHtml +
@@ -3474,21 +3986,40 @@
             handoutFileUnsaved = true;
             handoutEditModified = true;
             handoutDraftContent = extractHandoutHtml(ve);
+            recordHandoutHistoryTyping(handoutDraftContent);
             applyHeadingCollapseState(ve);
             saveVisualRangeFromDom();
             syncHandoutTableToolsState();
+            syncHandoutVisibilityButtonState();
             updateHandoutMetaLine();
           };
           var trackVisualSelection = function () {
             saveVisualRangeFromDom();
             syncHandoutTableToolsState();
+            syncHandoutVisibilityButtonState();
           };
           ve.addEventListener('input', syncVisual);
           ve.addEventListener('keyup', trackVisualSelection);
           ve.addEventListener('mouseup', trackVisualSelection);
           ve.addEventListener('pointerup', trackVisualSelection);
-          ve.addEventListener('click', function () {
+          ve.addEventListener('mousedown', function (ev) {
+            var rev = ev.target && ev.target.closest ? ev.target.closest('.js-ho-reveal-block') : null;
+            if (rev) {
+              ev.preventDefault();
+            }
+          });
+          ve.addEventListener('click', function (ev) {
             closeHandoutTablePopover();
+            var revBtn = ev.target && ev.target.closest ? ev.target.closest('.js-ho-reveal-block') : null;
+            if (revBtn) {
+              ev.preventDefault();
+              ev.stopPropagation();
+              var blockEl = revBtn.closest ? revBtn.closest('.handout-hidden-block') : null;
+              if (blockEl && ve.contains(blockEl)) {
+                revealHiddenBlockInEditor(ve, blockEl);
+              }
+              return;
+            }
             trackVisualSelection();
           });
           ve.addEventListener('focus', trackVisualSelection);
@@ -3496,6 +4027,20 @@
             if (ev.key === 'Escape') {
               closeHandoutTablePopover();
               return;
+            }
+            if ((ev.ctrlKey || ev.metaKey) && !ev.altKey) {
+              var kLow = String(ev.key || '').toLowerCase();
+              if (kLow === 'z') {
+                ev.preventDefault();
+                if (ev.shiftKey) performHandoutRedo();
+                else performHandoutUndo();
+                return;
+              }
+              if (kLow === 'y' && !ev.shiftKey) {
+                ev.preventDefault();
+                performHandoutRedo();
+                return;
+              }
             }
             if (ev.key === 'Tab') {
               var tblCtx = getActiveVisualTableContext(ve);
@@ -3520,6 +4065,7 @@
             if (handoutEditModified) {
               handoutDraftContent = extractHandoutHtml(ve);
             }
+            flushHandoutTypingUndo();
           });
           ve.addEventListener('paste', function (ev) {
             var cb = ev.clipboardData || window.clipboardData;
@@ -3527,17 +4073,29 @@
               var pastedHtml = cb.getData('text/html');
               if (pastedHtml) {
                 ev.preventDefault();
+                flushHandoutTypingUndo();
                 var safePasted = renderHandoutSafeHtml(pastedHtml, true);
                 if (safePasted) {
                   insertHtmlAtVisualCursor(ve, safePasted);
                 }
-                syncVisual();
+                handoutIsDirty = true;
+                handoutFileUnsaved = true;
+                handoutEditModified = true;
+                handoutDraftContent = extractHandoutHtml(ve);
+                recordHandoutHistoryDiscrete(handoutDraftContent);
+                applyHeadingCollapseState(ve);
+                saveVisualRangeFromDom();
+                syncHandoutTableToolsState();
+                syncHandoutVisibilityButtonState();
+                updateHandoutMetaLine();
                 return;
               }
             }
             setTimeout(syncVisual, 0);
           });
           syncHandoutTableToolsState();
+          syncHandoutVisibilityButtonState();
+          syncHandoutUndoButtons();
         }
       } else {
         var re = document.getElementById('ho-raw-editor');
@@ -3550,11 +4108,13 @@
               start: typeof re.selectionStart === 'number' ? re.selectionStart : 0,
               end: typeof re.selectionEnd === 'number' ? re.selectionEnd : 0,
             };
+            syncHandoutVisibilityButtonState();
           };
           re.addEventListener('input', function () {
             handoutDraftContent = re.value;
             handoutIsDirty = true;
             handoutFileUnsaved = true;
+            recordHandoutHistoryTyping(handoutDraftContent);
             trackRawSelection();
             syncCodeEditorHighlight(re);
             updateHandoutMetaLine();
@@ -3570,8 +4130,23 @@
               closeHandoutTablePopover();
               return;
             }
+            if ((ev.ctrlKey || ev.metaKey) && !ev.altKey) {
+              var kLow2 = String(ev.key || '').toLowerCase();
+              if (kLow2 === 'z') {
+                ev.preventDefault();
+                if (ev.shiftKey) performHandoutRedo();
+                else performHandoutUndo();
+                return;
+              }
+              if (kLow2 === 'y' && !ev.shiftKey) {
+                ev.preventDefault();
+                performHandoutRedo();
+                return;
+              }
+            }
             if (ev.key === 'Tab') {
               ev.preventDefault();
+              flushHandoutTypingUndo();
               var ts = typeof re.selectionStart === 'number' ? re.selectionStart : 0;
               var te = typeof re.selectionEnd === 'number' ? re.selectionEnd : ts;
               re.value = re.value.slice(0, ts) + '  ' + re.value.slice(te);
@@ -3580,7 +4155,9 @@
               handoutDraftContent = re.value;
               handoutIsDirty = true;
               handoutFileUnsaved = true;
+              recordHandoutHistoryDiscrete(handoutDraftContent);
               syncCodeEditorHighlight(re);
+              syncHandoutVisibilityButtonState();
               updateHandoutMetaLine();
             }
           });
@@ -3594,7 +4171,10 @@
           re.addEventListener('blur', function () {
             trackRawSelection();
             handoutDraftContent = re.value;
+            flushHandoutTypingUndo();
           });
+          syncHandoutVisibilityButtonState();
+          syncHandoutUndoButtons();
         }
       }
 
@@ -3609,6 +4189,7 @@
           if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') {
             var veCur = document.getElementById('ho-visual-editor');
             if (veCur) {
+              flushHandoutTypingUndo();
               var htmlSnippet = '<a href="' + escapeHoAttr(safeUrl) + '"' + targetAttr + mediaAttr + '>' + escapeHoText(cleanLabel) + '</a>&nbsp;';
               var inserted = insertHtmlAtVisualCursor(veCur, htmlSnippet, targetRange);
               if (!inserted) {
@@ -3620,13 +4201,16 @@
               handoutFileUnsaved = true;
               handoutEditModified = true;
               handoutDraftContent = extractHandoutHtml(veCur);
+              recordHandoutHistoryDiscrete(handoutDraftContent);
               applyHeadingCollapseState(veCur);
+              syncHandoutVisibilityButtonState();
               updateHandoutMetaLine();
               return true;
             }
           } else if (handoutEditorMode === 'code' || handoutEditorMode === 'markdown') {
             var reCur = document.getElementById('ho-raw-editor');
             if (reCur) {
+              flushHandoutTypingUndo();
               var snippet = '<a href="' + escapeHoAttr(safeUrl) + '"' + mediaAttr + '>' + escapeHoText(cleanLabel) + '</a> ';
               var st = typeof reCur.selectionStart === 'number' ? reCur.selectionStart : (savedRawSelection ? savedRawSelection.start : reCur.value.length);
               var en = typeof reCur.selectionEnd === 'number' ? reCur.selectionEnd : st;
@@ -3637,16 +4221,20 @@
               handoutDraftContent = String(reCur.value || '').replace(/\r\n?/g, '\n');
               handoutIsDirty = true;
               handoutFileUnsaved = true;
+              recordHandoutHistoryDiscrete(handoutDraftContent);
               syncCodeEditorHighlight(reCur);
+              syncHandoutVisibilityButtonState();
               updateHandoutMetaLine();
               return true;
             }
           } else {
+            flushHandoutTypingUndo();
             var viewSnippet = '<p><a href="' + escapeHoAttr(safeUrl) + '"' + mediaAttr + '>' + escapeHoText(cleanLabel) + '</a></p>';
             var existingDraft = String(handoutDraftContent || '');
             handoutDraftContent = existingDraft ? (existingDraft.replace(/\s+$/, '') + '\n' + viewSnippet) : viewSnippet;
             handoutIsDirty = true;
             handoutFileUnsaved = true;
+            recordHandoutHistoryDiscrete(handoutDraftContent);
             renderHandoutsDrawer();
             return true;
           }
@@ -3827,6 +4415,7 @@
 
       document.getElementById('ho-mode-view').addEventListener('click', function () {
         if (handoutEditorMode === 'view') return;
+        flushHandoutTypingUndo();
         captureHandoutDraftFromDom();
         handoutEditModified = false;
         handoutEditorMode = 'view';
@@ -3834,6 +4423,7 @@
       });
       document.getElementById('ho-mode-edit').addEventListener('click', function () {
         if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') return;
+        flushHandoutTypingUndo();
         captureHandoutDraftFromDom();
         handoutEditModified = false;
         handoutEditorMode = 'edit';
@@ -3841,6 +4431,7 @@
       });
       document.getElementById('ho-mode-code').addEventListener('click', function () {
         if (handoutEditorMode === 'code' || handoutEditorMode === 'markdown') return;
+        flushHandoutTypingUndo();
         captureHandoutDraftFromDom();
         handoutEditModified = false;
         handoutEditorMode = 'code';
@@ -3917,12 +4508,12 @@
     }
 
     function makeOrderRowFromToken(tok) {
-      var isMon = tok.tokenType === 'monster';
+      var isMon = tok.tokenType === 'enemy';
       var modVal = isMon ? String(M.normalizeInitiativeMod ? M.normalizeInitiativeMod(tok.initiativeMod) : (tok.initiativeMod || 1)) : '';
       return {
         tokenId: tok.id,
         name: tok.name,
-        tokenType: isMon ? 'monster' : 'player',
+        tokenType: isMon ? 'enemy' : 'player',
         sizeCells: Number(tok.sizeCells) || 1,
         ownerPlayerId: tok.ownerPlayerId || null,
         modifier: modVal,
@@ -3953,7 +4544,7 @@
         kept.push({
           tokenId: t.id,
           name: t.name,
-          tokenType: t.tokenType === 'monster' ? 'monster' : 'player',
+          tokenType: t.tokenType === 'enemy' ? 'enemy' : 'player',
           sizeCells: Number(t.sizeCells) || 1,
           ownerPlayerId: t.ownerPlayerId || null,
           modifier: r.modifier,
@@ -5695,8 +6286,8 @@
     }
 
     function getOrderRowSubtitle(row) {
-      if (row.tokenType === 'monster') {
-        return 'Monster · ' + row.sizeCells + '×' + row.sizeCells;
+      if (row.tokenType === 'enemy') {
+        return 'Enemy · ' + row.sizeCells + '×' + row.sizeCells;
       }
       if (!row.ownerPlayerId) return 'Player · Unassigned';
       var owner = (state.players || []).find(function (p) { return p.id === row.ownerPlayerId; });
@@ -5724,7 +6315,7 @@
             var sc = computeOrderScore(r);
             var isPend = !!pendingSet[r.tokenId];
             var sub = getOrderRowSubtitle(r);
-            var cls = 'order-row' + (r.tokenType === 'monster' ? ' is-monster' : '') + (isPend ? ' is-pending' : '');
+            var cls = 'order-row' + (r.tokenType === 'enemy' ? ' is-enemy' : '') + (isPend ? ' is-pending' : '');
             return '<div class="' + cls + '" draggable="true" data-ord-idx="' + idx + '" data-ord-id="' + C.escapeHtml(r.tokenId) + '">' +
               '  <span class="order-grip" data-grip="1" title="Drag to reorder">&#8942;&#8942;</span>' +
               '  <div class="order-name-cell">' +
@@ -5750,10 +6341,10 @@
         '  <button id="ord-close-x" type="button" class="btn ghost icon" title="Hide Initiative drawer" aria-label="Hide Initiative drawer">' + SVG.x + '</button>' +
         '</div>' +
         '<div class="order-actions">' +
-        '  <button id="ord-new" type="button" class="btn sm surface" title="Reset ' + getRoundWord() + ' to 1, lock turns, and reset matrix">New</button>' +
+        '  <button id="ord-new" type="button" class="btn sm surface" title="Reset ' + getRoundWord() + ' to 1, lock turns, and reset matrix">New Encounter</button>' +
         '  <button id="ord-pub" type="button" class="btn sm surface" title="Prompt online players to roll publicly in 3D">Public Roll</button>' +
         '  <button id="ord-sil" type="button" class="btn sm surface" title="Prompt players to post modifiers silently">Silent Roll</button>' +
-        '  <button id="ord-mon" type="button" class="btn sm surface" title="Silently roll d' + sides + ' for all monsters">Roll Monsters</button>' +
+        '  <button id="ord-mon" type="button" class="btn sm surface" title="Silently roll d' + sides + ' for all enemies">Roll Enemies</button>' +
         '  <button id="ord-go" type="button" class="btn sm primary"' + (ready ? '' : ' disabled') + ' title="Apply this turn order and start at first token">GO</button>' +
         '  <button id="ord-cancel" type="button" class="btn sm danger" title="Close drawer and unlock Turn Lock">Cancel</button>' +
         '</div>' +
@@ -5808,7 +6399,7 @@
       });
       document.getElementById('ord-mon').addEventListener('click', function () {
         orderAutoSortArmed = true;
-        sendMsg({ type: 'init:rollMonsters' });
+        sendMsg({ type: 'init:rollEnemies' });
       });
       document.getElementById('ord-go').addEventListener('click', function () {
         if (!allOrderRowsScored()) return;
@@ -6091,28 +6682,20 @@
 
       var bodyHtml = '';
       if (dmPanelTab === 'tokens') {
-        var namesShown = state.room.showTokenNames !== false;
-        bodyHtml +=
-          '<div class="surface-box row-between">' +
-          '  <div>' +
-          '    <div style="font-size:12px;font-weight:700">Token Name Labels</div>' +
-          '    <div class="muted-note">Show or hide token names on the map</div>' +
-          '  </div>' +
-          '  <button id="dm-toggle-names" type="button" class="btn sm' + (namesShown ? ' primary' : ' surface') + '">' + (namesShown ? 'Names: ON' : 'Names: OFF') + '</button>' +
-          '</div>';
         if (sel) {
+          var selOffMap = (sel.gridX + (sel.sizeCells || 1) <= 0 || sel.gridX >= state.room.gridCols || sel.gridY + (sel.sizeCells || 1) <= 0 || sel.gridY >= state.room.gridRows);
           bodyHtml +=
             '<form id="dm-edit-tok" class="surface-box stack-sm" style="border-color:var(--color-accent)">' +
-            '  <div class="row-between"><strong style="font-size:13px;color:var(--color-accent)">Selected: ' + C.escapeHtml(sel.name) + '</strong>' +
+            '  <div class="row-between"><strong style="font-size:13px;color:var(--color-accent)">Selected: ' + C.escapeHtml(sel.name) + (selOffMap ? ' <span class="offmap-badge">OFF-MAP</span>' : '') + '</strong>' +
             '  <button id="dm-del-tok" type="button" class="btn danger sm">' + SVG.trash + '<span>Remove</span></button></div>' +
             '  <div class="grid-2">' +
             '    <div><label class="field-label muted">Name</label><input id="et-name" class="input sm" required value="' + C.escapeHtml(sel.name) + '"></div>' +
-            '    <div><label class="field-label muted">Type</label><select id="et-type" class="select sm"><option value="player"' + (sel.tokenType !== 'monster' ? ' selected' : '') + '>Player</option><option value="monster"' + (sel.tokenType === 'monster' ? ' selected' : '') + '>Monster</option></select></div>' +
+            '    <div><label class="field-label muted">Type</label><select id="et-type" class="select sm"><option value="player"' + (sel.tokenType !== 'enemy' ? ' selected' : '') + '>Player</option><option value="enemy"' + (sel.tokenType === 'enemy' ? ' selected' : '') + '>Enemy</option></select></div>' +
             '  </div>' +
             '  <div><label class="field-label muted">Assigned Player</label><select id="et-owner" class="select sm">' + ownerOpts(sel.ownerPlayerId) + '</select></div>' +
             '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label>' + uploadLinkHtml('et-url-upload', 'Upload') + '</div><input id="et-url" class="input sm mono" required value="' + C.escapeHtml(sel.imageUrl) + '"></div>' +
             '  <div class="grid-3">' +
-            '    <div><label class="field-label muted">Cell</label><input id="et-coord" class="input sm mono upper" value="' + M.gridToChessCoord(sel.gridX, sel.gridY) + '"></div>' +
+            '    <div><label class="field-label muted">Cell</label><input id="et-coord" class="input sm mono upper" value="' + M.gridToChessCoord(sel.gridX, sel.gridY, state.room.gridRows, sel.sizeCells || 1) + '"></div>' +
             '    <div><label class="field-label muted">Size</label><select id="et-size" class="select sm mono">' +
                  [1, 2, 3, 4].map(function (n) { return '<option value="' + n + '"' + (sel.sizeCells === n ? ' selected' : '') + '>' + n + '×' + n + '</option>'; }).join('') +
             '    </select></div>' +
@@ -6135,7 +6718,7 @@
             : '') +
           '  <div class="grid-2">' +
           '    <div><label class="field-label muted">Token Name</label><input id="nt-name" class="input sm" required placeholder="e.g. Goblin Skirmisher"></div>' +
-          '    <div><label class="field-label muted">Type</label><select id="nt-type" class="select sm"><option value="player">Player</option><option value="monster">Monster</option></select></div>' +
+          '    <div><label class="field-label muted">Type</label><select id="nt-type" class="select sm"><option value="player">Player</option><option value="enemy">Enemy</option></select></div>' +
           '  </div>' +
           '  <div><label class="field-label muted">Assign Owner</label><select id="nt-owner" class="select sm">' + ownerOpts('') + '</select></div>' +
           '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label>' + uploadLinkHtml('nt-url-upload', 'Upload') + '</div><input id="nt-url" class="input sm mono" required placeholder="https://example.com/token.png or Upload"></div>' +
@@ -6159,12 +6742,16 @@
             ? itemsList.map(function (it) {
                 var badge = it.layer === 'sky' ? 'SKY' : 'FLOOR';
                 var badgeColor = it.layer === 'sky' ? 'var(--color-accent)' : 'var(--color-muted)';
+                var iwItem = it.widthCells || 1;
+                var ihItem = it.heightCells || 1;
+                var itOffMap = (it.gridX + iwItem <= 0 || it.gridX >= state.room.gridCols || it.gridY + ihItem <= 0 || it.gridY >= state.room.gridRows);
                 return (
                   '<div class="map-item" style="gap:8px">' +
                   '  <div style="min-width:0;flex:1">' +
                   '    <div class="row" style="gap:6px"><span class="font-mono" style="font-size:10px;font-weight:700;color:' + badgeColor + '">[' + badge + ']</span>' +
-                  '    <span style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + C.escapeHtml(it.name) + '</span></div>' +
-                  '    <div class="muted-note font-mono">' + M.gridToChessCoord(it.gridX, it.gridY) + ' · ' + (it.widthCells || 1) + '×' + (it.heightCells || 1) + (it.rotation ? ' · ' + it.rotation + '°' : '') + '</div>' +
+                  '    <span style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + C.escapeHtml(it.name) + '</span>' +
+                  (itOffMap ? '<span class="offmap-badge">OFF-MAP</span>' : '') + '</div>' +
+                  '    <div class="muted-note font-mono">' + M.gridToChessCoord(it.gridX, it.gridY, state.room.gridRows, ihItem) + ' · ' + iwItem + '×' + ihItem + (it.rotation ? ' · ' + it.rotation + '°' : '') + '</div>' +
                   '  </div>' +
                   '  <div class="row" style="gap:4px;flex-shrink:0">' +
                   '    <button type="button" class="btn sm surface js-item-edit" data-id="' + C.escapeHtml(it.id) + '">Edit</button>' +
@@ -6199,10 +6786,18 @@
           '  <div><label class="field-label">Room Name</label><input id="bd-name" class="input" maxlength="60" placeholder="Optional room title" value="' + C.escapeHtml(state.room.name) + '"></div>' +
           '  <div><div class="row-between"><label class="field-label">Battlemap Link</label><span class="row">' + uploadLinkHtml('bd-url-upload', 'Upload') + '<button id="bd-clear-bg" type="button" class="link-accent">No Image</button></span></div>' +
           '  <input id="bd-url" class="input mono" placeholder="URL, uploaded image, or blank for grid + color" value="' + C.escapeHtml(state.room.bgImageUrl) + '"></div>' +
-          '  <div class="grid-3">' +
+          '  <div class="grid-2">' +
           '    <div><label class="field-label muted">Columns (A..)</label><input id="bd-cols" class="input mono" type="number" min="4" max="52" value="' + state.room.gridCols + '"></div>' +
           '    <div><label class="field-label muted">Lines (1..)</label><input id="bd-rows" class="input mono" type="number" min="4" max="40" value="' + state.room.gridRows + '"></div>' +
-          '    <div><label class="field-label muted">Square DPI</label><input id="bd-dpi" class="input mono" type="number" min="28" max="160" value="' + state.room.cellSize + '"></div>' +
+          '  </div>' +
+          '  <div class="board-scale-section">' +
+          '    <div class="board-scale-title">Scale</div>' +
+          '    <div class="grid-2 align-end">' +
+          '      <div><label class="field-label muted" for="bd-dpi">Square DPI</label><input id="bd-dpi" class="input mono" type="number" min="28" max="160" value="' + state.room.cellSize + '"></div>' +
+          '      <div><div id="bd-scale-readout" class="board-scale-readout mono" aria-live="polite"></div></div>' +
+          '      <div><label class="field-label muted" for="bd-units-per-sq">Units per Square</label><input id="bd-units-per-sq" class="input mono" type="number" min="0.01" max="10000" step="any" value="' + (M.normalizeUnitsPerSquare ? M.normalizeUnitsPerSquare(state.room.unitsPerSquare) : 5) + '"></div>' +
+          '      <div><label class="field-label muted" for="bd-unit-type">Unit Type</label><input id="bd-unit-type" class="input" maxlength="16" placeholder="e.g. ft, m" value="' + C.escapeHtml(M.normalizeUnitType ? M.normalizeUnitType(state.room.unitType) : '') + '"></div>' +
+          '    </div>' +
           '  </div>' +
           '  <div class="grid-3">' +
           '    <div><label class="field-label muted">Background</label><input id="bd-bg-color" type="color" value="' + C.escapeHtml(state.room.bgColor || C.getDefaultBgColor()) + '" style="width:100%;height:34px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input)"></div>' +
@@ -6215,6 +6810,12 @@
           '      <option value="D&amp;D"' + ((M.normalizeGame ? M.normalizeGame(state.room.game) : 'D&D') === 'D&D' ? ' selected' : '') + '>D&amp;D</option>' +
           '    </select></div>' +
           '    <div><label class="field-label muted">Fog Extend (0–4 squares)</label><input id="bd-fog-extend" class="input mono" type="number" min="0" max="4" step="any" value="' + (M.normalizeFogExtend ? M.normalizeFogExtend(state.room.fogExtend) : 0) + '" title="Extend every fog edge on all sides (clamped to map borders). 0 = exact grid cells."></div>' +
+          '  </div>' +
+          '  <div>' +
+          '    <button id="bd-grid-snap-btn" type="button" class="btn grid-snap-toggle' + (state.room.gridSnap === false ? ' is-unbound' : '') + '" aria-pressed="' + (state.room.gridSnap !== false ? 'true' : 'false') + '" title="Saved in .map as GRID_SNAP=1 (bound) or GRID_SNAP=0 (free)">' +
+          '      <span>Bind Tokens to Grid</span>' +
+          '      <span class="grid-snap-state">' + (state.room.gridSnap !== false ? 'ON' : 'OFF (FREE)') + '</span>' +
+          '    </button>' +
           '  </div>' +
           '  <button type="submit" class="btn primary lg">Update Board for All Players</button>' +
           '</form>' +
@@ -6286,15 +6887,6 @@
       });
 
       if (dmPanelTab === 'tokens') {
-        var toggleNamesBtn = document.getElementById('dm-toggle-names');
-        if (toggleNamesBtn) {
-          toggleNamesBtn.addEventListener('click', function () {
-            sendMsg({
-              type: 'board:update',
-              patch: { showTokenNames: !(state.room.showTokenNames !== false) },
-            });
-          });
-        }
         bindImageUploadInput('nt-url-upload', 'nt-url', 'token', showToast);
         var editForm = document.getElementById('dm-edit-tok');
         if (editForm && sel) {
@@ -6307,13 +6899,13 @@
           editForm.addEventListener('submit', function (e) {
             e.preventDefault();
             var sz = Number(document.getElementById('et-size').value) || 1;
-            var pos = M.chessCoordToGrid(document.getElementById('et-coord').value, Math.max(1, state.room.gridCols - sz + 1), Math.max(1, state.room.gridRows - sz + 1));
+            var pos = M.chessCoordToGrid(document.getElementById('et-coord').value, state.room.gridCols, state.room.gridRows, { widthCells: sz, heightCells: sz, allowOffMap: isDm, allowFloat: isDm });
             sendMsg({
               type: 'token:update',
               tokenId: sel.id,
               patch: {
                 name: document.getElementById('et-name').value.trim(),
-                tokenType: document.getElementById('et-type').value === 'monster' ? 'monster' : 'player',
+                tokenType: document.getElementById('et-type').value === 'enemy' ? 'enemy' : 'player',
                 imageUrl: document.getElementById('et-url').value.trim(),
                 ownerPlayerId: document.getElementById('et-owner').value || null,
                 ringColor: document.getElementById('et-color').value,
@@ -6352,7 +6944,7 @@
             }
             var payload = {
               name: document.getElementById('nt-name').value.trim() || 'Token',
-              tokenType: document.getElementById('nt-type').value === 'monster' ? 'monster' : 'player',
+              tokenType: document.getElementById('nt-type').value === 'enemy' ? 'enemy' : 'player',
               imageUrl: dragUrl,
               sizeCells: Math.max(1, Math.min(4, Number(document.getElementById('nt-size').value) || 1)),
               ownerPlayerId: document.getElementById('nt-owner').value || null,
@@ -6369,12 +6961,12 @@
         document.getElementById('dm-new-tok').addEventListener('submit', function (e) {
           e.preventDefault();
           var sz = Number(document.getElementById('nt-size').value) || 1;
-          var pos = M.chessCoordToGrid(document.getElementById('nt-coord').value, Math.max(1, state.room.gridCols - sz + 1), Math.max(1, state.room.gridRows - sz + 1));
+          var pos = M.chessCoordToGrid(document.getElementById('nt-coord').value, state.room.gridCols, state.room.gridRows, { widthCells: sz, heightCells: sz, allowOffMap: isDm, allowFloat: isDm });
           sendMsg({
             type: 'token:create',
             token: {
               name: document.getElementById('nt-name').value.trim(),
-              tokenType: document.getElementById('nt-type').value === 'monster' ? 'monster' : 'player',
+              tokenType: document.getElementById('nt-type').value === 'enemy' ? 'enemy' : 'player',
               imageUrl: document.getElementById('nt-url').value.trim(),
               gridX: pos.gridX, gridY: pos.gridY, sizeCells: sz,
               ownerPlayerId: document.getElementById('nt-owner').value || null,
@@ -6412,7 +7004,7 @@
           e.preventDefault();
           var iw = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ni-w').value) || 1)));
           var ih = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ni-h').value) || 1)));
-          var ipos = M.chessCoordToGrid(document.getElementById('ni-coord').value, Math.max(1, state.room.gridCols - iw + 1), Math.max(1, state.room.gridRows - ih + 1));
+          var ipos = M.chessCoordToGrid(document.getElementById('ni-coord').value, state.room.gridCols, state.room.gridRows, { widthCells: iw, heightCells: ih, allowOffMap: isDm, allowFloat: false });
           sendMsg({
             type: 'item:create',
             item: {
@@ -6433,6 +7025,37 @@
         document.getElementById('bd-clear-bg').addEventListener('click', function () {
           document.getElementById('bd-url').value = '';
         });
+        function updateBoardScaleReadout() {
+          var ro = document.getElementById('bd-scale-readout');
+          var dpiEl = document.getElementById('bd-dpi');
+          var upsEl = document.getElementById('bd-units-per-sq');
+          var utEl = document.getElementById('bd-unit-type');
+          if (!ro || !dpiEl || !upsEl || !utEl) return;
+          var dpiVal = Number(dpiEl.value);
+          var upsVal = Number(upsEl.value);
+          var unitLabel = String(utEl.value || '').trim() || 'unit';
+          if (isFinite(dpiVal) && dpiVal > 0 && isFinite(upsVal) && upsVal > 0) {
+            var pxPerUnit = Math.round((dpiVal / upsVal) * 100) / 100;
+            ro.textContent = '1 ' + unitLabel + ' = ' + pxPerUnit + ' px';
+          } else {
+            ro.textContent = '1 ' + unitLabel + ' = \u2014 px';
+          }
+        }
+        ['bd-dpi', 'bd-units-per-sq', 'bd-unit-type'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.addEventListener('input', updateBoardScaleReadout);
+        });
+        updateBoardScaleReadout();
+        var gridSnapBtn = document.getElementById('bd-grid-snap-btn');
+        if (gridSnapBtn) {
+          gridSnapBtn.addEventListener('click', function () {
+            var nextSnap = !(state.room.gridSnap !== false);
+            sendMsg({
+              type: 'board:update',
+              patch: { gridSnap: nextSnap },
+            });
+          });
+        }
         document.getElementById('dm-board-form').addEventListener('submit', function (e) {
           e.preventDefault();
           sendMsg({
@@ -6444,6 +7067,9 @@
               gridCols: Number(document.getElementById('bd-cols').value),
               gridRows: Number(document.getElementById('bd-rows').value),
               cellSize: Number(document.getElementById('bd-dpi').value),
+              unitsPerSquare: M.normalizeUnitsPerSquare ? M.normalizeUnitsPerSquare(document.getElementById('bd-units-per-sq').value) : 5,
+              unitType: M.normalizeUnitType ? M.normalizeUnitType(document.getElementById('bd-unit-type').value) : '',
+              gridSnap: state.room.gridSnap !== false,
               gridColor: document.getElementById('bd-color').value,
               gridOpacity: Number(document.getElementById('bd-opacity').value),
               fogExtend: M.normalizeFogExtend ? M.normalizeFogExtend(document.getElementById('bd-fog-extend').value) : 0,
@@ -6718,7 +7344,7 @@
       var ctxRoot = document.getElementById('ctx-root');
       var menuW = Math.min(320, window.innerWidth - 16);
       var posState = clampPopupToViewport(clientX, clientY, menuW, 250);
-      var rectStr = M.formatFogRect(rect);
+      var rectStr = M.formatFogRect(rect, state.room.gridRows);
       var defName = 'Fog Area ' + ((state.fogItems || []).length + 1);
       ctxRoot.innerHTML =
         '<div id="fog-new-bg" class="ctx-backdrop">' +
@@ -6777,7 +7403,7 @@
       var hitFogs = Array.isArray(ctx.fogItems) ? ctx.fogItems : [];
       var editingFogId = (hitFogs[0] && hitFogs[0].id) || '';
       var fogMode = Boolean(ctx.fogMode);
-      var coord = M.gridToChessCoord(ctx.gridX, ctx.gridY);
+      var coord = M.gridToChessCoord(ctx.gridX, ctx.gridY, state.room.gridRows, 1);
       var menuPos = null;
       var cleanupCtxDrag = function () {};
 
@@ -6876,7 +7502,7 @@
 
           var tokenEditButtons = hitTokens.map(function (ht) {
             var liveTok = (state.tokens || []).find(function (x) { return x.id === ht.id; }) || ht;
-            var typeLbl = liveTok.tokenType === 'monster' ? 'MONSTER' : 'PLAYER';
+            var typeLbl = liveTok.tokenType === 'enemy' ? 'ENEMY' : 'PLAYER';
             return (
               '<button type="button" class="ctx-action js-token-edit" data-token-id="' + C.escapeHtml(liveTok.id) + '">' + SVG.sliders +
               '<div><div style="font-size:12px;font-weight:700">Edit ' + C.escapeHtml(liveTok.name) + '</div>' +
@@ -6898,7 +7524,7 @@
             return (
               '<button type="button" class="ctx-action js-fog-edit" data-fog-id="' + C.escapeHtml(liveFi.id) + '">' + SVG.sliders +
               '<div><div style="font-size:12px;font-weight:700">Edit ' + C.escapeHtml(liveFi.name) + '</div>' +
-              '<div class="muted-note">FOG · ' + (liveFi.active ? 'Hidden' : 'Open') + ' · ' + (liveFi.rects || []).length + ' rect(s) · ' + C.escapeHtml(M.formatFogRects(liveFi.rects)) + '</div></div></button>'
+              '<div class="muted-note">FOG · ' + (liveFi.active ? 'Hidden' : 'Open') + ' · ' + (liveFi.rects || []).length + ' rect(s) · ' + C.escapeHtml(M.formatFogRects(liveFi.rects, state.room.gridRows)) + '</div></div></button>'
             );
           }).join('');
 
@@ -6961,12 +7587,12 @@
             '<form id="ctx-token-edit-form" class="stack-sm">' +
             '  <div class="grid-2">' +
             '    <div><label class="field-label muted">Token Name</label><input id="cte-name" class="input sm" required value="' + C.escapeHtml(editTok.name) + '"></div>' +
-            '    <div><label class="field-label muted">Type</label><select id="cte-type" class="select sm"><option value="player"' + (editTok.tokenType !== 'monster' ? ' selected' : '') + '>Player</option><option value="monster"' + (editTok.tokenType === 'monster' ? ' selected' : '') + '>Monster</option></select></div>' +
+            '    <div><label class="field-label muted">Type</label><select id="cte-type" class="select sm"><option value="player"' + (editTok.tokenType !== 'enemy' ? ' selected' : '') + '>Player</option><option value="enemy"' + (editTok.tokenType === 'enemy' ? ' selected' : '') + '>Enemy</option></select></div>' +
             '  </div>' +
             '  <div><label class="field-label muted">Assigned Player</label><select id="cte-owner" class="select sm">' + teOwnerOpts + '</select></div>' +
             '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label>' + uploadLinkHtml('cte-url-upload', 'Upload') + '</div><input id="cte-url" class="input sm mono" required value="' + C.escapeHtml(editTok.imageUrl) + '"></div>' +
             '  <div class="grid-3">' +
-            '    <div><label class="field-label muted">Cell</label><input id="cte-coord" class="input sm mono upper" required value="' + M.gridToChessCoord(editTok.gridX, editTok.gridY) + '"></div>' +
+            '    <div><label class="field-label muted">Cell</label><input id="cte-coord" class="input sm mono upper" required value="' + M.gridToChessCoord(editTok.gridX, editTok.gridY, state.room.gridRows, editTok.sizeCells || 1) + '"></div>' +
             '    <div><label class="field-label muted">Size</label><select id="cte-size" class="select sm mono">' +
                  [1, 2, 3, 4].map(function (n) { return '<option value="' + n + '"' + (editTok.sizeCells === n ? ' selected' : '') + '>' + n + '×' + n + '</option>'; }).join('') +
             '    </select></div>' +
@@ -6991,7 +7617,7 @@
                     '<button type="button" class="ctx-action js-fog-pick-add" data-fog-id="' + C.escapeHtml(fi.id) + '">' +
                     SVG.rect +
                     '<div><div style="font-size:12px;font-weight:700">' + C.escapeHtml(fi.name) + '</div>' +
-                    '<div class="muted-note">' + (fi.active ? 'Hidden' : 'Open') + ' · ' + rList.length + ' rect(s) · ' + C.escapeHtml(M.formatFogRects(rList)) + '</div></div></button>'
+                    '<div class="muted-note">' + (fi.active ? 'Hidden' : 'Open') + ' · ' + rList.length + ' rect(s) · ' + C.escapeHtml(M.formatFogRects(rList, state.room.gridRows)) + '</div></div></button>'
                   );
                 }).join('') +
               '</div>'
@@ -7008,7 +7634,7 @@
             '    <div class="row-between"><label class="field-label muted">Rectangles (' + fRects.length + ')</label><button type="button" id="fe-draw-more" class="link-accent" style="font-size:11px">+ Draw on map</button></div>' +
             '    <div class="fog-rect-list">' +
                   fRects.map(function (r, idx) {
-                    return '<div class="fog-rect-row"><span class="font-mono">' + C.escapeHtml(M.formatFogRect(r)) + '</span>' +
+                    return '<div class="fog-rect-row"><span class="font-mono">' + C.escapeHtml(M.formatFogRect(r, state.room.gridRows)) + '</span>' +
                       (fRects.length > 1 ? '<button type="button" class="btn ghost icon js-fe-rm-rect" data-idx="' + idx + '" title="Remove rectangle" style="padding:2px">' + SVG.trash + '</button>' : '<span class="muted-note">min 1</span>') +
                       '</div>';
                   }).join('') +
@@ -7033,7 +7659,7 @@
             '  </div>' +
             '  <div><div class="row-between"><label class="field-label muted">Image URL</label>' + uploadLinkHtml('ie-url-upload', 'Upload') + '</div><input id="ie-url" class="input sm mono" required value="' + C.escapeHtml(editIt.imageUrl) + '"></div>' +
             '  <div class="grid-2">' +
-            '    <div><label class="field-label muted">Location</label><input id="ie-coord" class="input sm mono upper" required value="' + M.gridToChessCoord(editIt.gridX, editIt.gridY) + '"></div>' +
+            '    <div><label class="field-label muted">Location</label><input id="ie-coord" class="input sm mono upper" required value="' + M.gridToChessCoord(editIt.gridX, editIt.gridY, state.room.gridRows, editIt.heightCells || 1) + '"></div>' +
             '    <div><label class="field-label muted">Rotation (° CW, 0–360)</label><input id="ie-rot" class="input sm mono" type="number" min="0" max="360" step="any" value="' + (editIt.rotation || 0) + '"></div>' +
             '  </div>' +
             '  <div class="grid-2">' +
@@ -7081,7 +7707,7 @@
               : '') +
             '  <div class="grid-2">' +
             '    <div><label class="field-label muted">Token Name</label><input id="ci-name" class="input sm" required placeholder="e.g. Goblin"></div>' +
-            '    <div><label class="field-label muted">Type</label><select id="ci-type" class="select sm"><option value="player">Player</option><option value="monster">Monster</option></select></div>' +
+            '    <div><label class="field-label muted">Type</label><select id="ci-type" class="select sm"><option value="player">Player</option><option value="enemy">Enemy</option></select></div>' +
             '  </div>' +
             '  <div><label class="field-label muted">Assign Control</label><select id="ci-owner" class="select sm"><option value="">DM Controlled</option>' +
                  state.players.map(function (p) { return '<option value="' + C.escapeHtml(p.id) + '">' + C.escapeHtml(p.name) + '</option>'; }).join('') + '</select></div>' +
@@ -7109,7 +7735,7 @@
           body = !state.tokens.length
             ? '<div class="muted-note" style="padding:12px;text-align:center">No tokens on the board yet.</div>'
             : '<div class="stack-sm"><select id="ca-tok" class="select sm">' +
-                state.tokens.map(function (t) { return '<option value="' + C.escapeHtml(t.id) + '"' + (t.id === assignTokenId ? ' selected' : '') + '>' + C.escapeHtml(t.name) + ' (' + M.gridToChessCoord(t.gridX, t.gridY) + ')</option>'; }).join('') +
+                state.tokens.map(function (t) { return '<option value="' + C.escapeHtml(t.id) + '"' + (t.id === assignTokenId ? ' selected' : '') + '>' + C.escapeHtml(t.name) + ' (' + M.gridToChessCoord(t.gridX, t.gridY, state.room.gridRows, t.sizeCells || 1) + ')</option>'; }).join('') +
               '</select>' +
               '<button type="button" class="assign-row js-assign' + (target && target.ownerPlayerId === null ? ' active' : '') + '" data-owner=""><span>DM Controlled (Default)</span>' + (target && target.ownerPlayerId === null ? SVG.check : '') + '</button>' +
               state.players.map(function (p) {
@@ -7232,7 +7858,7 @@
                 type: 'token:create',
                 token: {
                   name: src.name,
-                  tokenType: src.tokenType === 'monster' ? 'monster' : 'player',
+                  tokenType: src.tokenType === 'enemy' ? 'enemy' : 'player',
                   imageUrl: src.imageUrl,
                   gridX: spot.gridX,
                   gridY: spot.gridY,
@@ -7244,7 +7870,7 @@
                   notes: src.notes || '',
                 },
               });
-              showToast('Cloned "' + src.name + '" to ' + M.gridToChessCoord(spot.gridX, spot.gridY) + '.');
+              showToast('Cloned "' + src.name + '" to ' + M.gridToChessCoord(spot.gridX, spot.gridY, state.room.gridRows, sz) + '.');
               close();
             });
           }
@@ -7290,7 +7916,7 @@
                   notes: src.notes || '',
                 },
               });
-              showToast('Cloned "' + src.name + '" to ' + M.gridToChessCoord(spot.gridX, spot.gridY) + '.');
+              showToast('Cloned "' + src.name + '" to ' + M.gridToChessCoord(spot.gridX, spot.gridY, state.room.gridRows, ih) + '.');
               close();
             });
           }
@@ -7376,13 +8002,13 @@
           document.getElementById('ctx-token-edit-form').addEventListener('submit', function (e) {
             e.preventDefault();
             var sz = Number(document.getElementById('cte-size').value) || 1;
-            var pos = M.chessCoordToGrid(document.getElementById('cte-coord').value, Math.max(1, state.room.gridCols - sz + 1), Math.max(1, state.room.gridRows - sz + 1));
+            var pos = M.chessCoordToGrid(document.getElementById('cte-coord').value, state.room.gridCols, state.room.gridRows, { widthCells: sz, heightCells: sz, allowOffMap: isDm, allowFloat: isDm });
             sendMsg({
               type: 'token:update',
               tokenId: editTok.id,
               patch: {
                 name: document.getElementById('cte-name').value.trim() || editTok.name,
-                tokenType: document.getElementById('cte-type').value === 'monster' ? 'monster' : 'player',
+                tokenType: document.getElementById('cte-type').value === 'enemy' ? 'enemy' : 'player',
                 imageUrl: document.getElementById('cte-url').value.trim(),
                 ownerPlayerId: document.getElementById('cte-owner').value || null,
                 ringColor: document.getElementById('cte-color').value,
@@ -7404,9 +8030,9 @@
               var dy = Number(nb.getAttribute('data-dy')) || 0;
               var iw = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ie-w').value) || cur.widthCells || 1)));
               var ih = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ie-h').value) || cur.heightCells || 1)));
-              var nx = Math.max(0, Math.min(Math.max(0, state.room.gridCols - iw), cur.gridX + dx));
-              var ny = Math.max(0, Math.min(Math.max(0, state.room.gridRows - ih), cur.gridY + dy));
-              document.getElementById('ie-coord').value = M.gridToChessCoord(nx, ny);
+              var nx = isDm ? Math.max(-50, Math.min(state.room.gridCols + 50, cur.gridX + dx)) : Math.max(0, Math.min(Math.max(0, state.room.gridCols - iw), cur.gridX + dx));
+              var ny = isDm ? Math.max(-50, Math.min(state.room.gridRows + 50, cur.gridY + dy)) : Math.max(0, Math.min(Math.max(0, state.room.gridRows - ih), cur.gridY + dy));
+              document.getElementById('ie-coord').value = M.gridToChessCoord(nx, ny, state.room.gridRows, ih);
               ctx.item = Object.assign({}, cur, { gridX: nx, gridY: ny, widthCells: iw, heightCells: ih });
               sendMsg({ type: 'item:update', itemId: cur.id, patch: { gridX: nx, gridY: ny, widthCells: iw, heightCells: ih } });
             });
@@ -7419,7 +8045,7 @@
             e.preventDefault();
             var iw = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ie-w').value) || 1)));
             var ih = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ie-h').value) || 1)));
-            var ipos = M.chessCoordToGrid(document.getElementById('ie-coord').value, Math.max(1, state.room.gridCols - iw + 1), Math.max(1, state.room.gridRows - ih + 1));
+            var ipos = M.chessCoordToGrid(document.getElementById('ie-coord').value, state.room.gridCols, state.room.gridRows, { widthCells: iw, heightCells: ih, allowOffMap: isDm, allowFloat: false });
             sendMsg({
               type: 'item:update',
               itemId: editIt.id,
@@ -7449,8 +8075,8 @@
                 name: document.getElementById('cii-name').value.trim() || 'Map Item',
                 layer: document.getElementById('cii-layer').value === 'sky' ? 'sky' : 'floor',
                 imageUrl: document.getElementById('cii-url').value.trim(),
-                gridX: Math.min(ctx.gridX, Math.max(0, state.room.gridCols - iw)),
-                gridY: Math.min(ctx.gridY, Math.max(0, state.room.gridRows - ih)),
+                gridX: isDm ? ctx.gridX : Math.min(ctx.gridX, Math.max(0, state.room.gridCols - iw)),
+                gridY: isDm ? ctx.gridY : Math.min(ctx.gridY, Math.max(0, state.room.gridRows - ih)),
                 widthCells: iw,
                 heightCells: ih,
                 rotation: M.normalizeRotation ? M.normalizeRotation(document.getElementById('cii-rot').value) : 0,
@@ -7476,10 +8102,10 @@
               type: 'token:create',
               token: {
                 name: document.getElementById('ci-name').value.trim() || 'New Token',
-                tokenType: document.getElementById('ci-type').value === 'monster' ? 'monster' : 'player',
+                tokenType: document.getElementById('ci-type').value === 'enemy' ? 'enemy' : 'player',
                 imageUrl: document.getElementById('ci-url').value.trim(),
-                gridX: Math.min(ctx.gridX, Math.max(0, state.room.gridCols - sz)),
-                gridY: Math.min(ctx.gridY, Math.max(0, state.room.gridRows - sz)),
+                gridX: isDm ? ctx.gridX : Math.min(ctx.gridX, Math.max(0, state.room.gridCols - sz)),
+                gridY: isDm ? ctx.gridY : Math.min(ctx.gridY, Math.max(0, state.room.gridRows - sz)),
                 sizeCells: sz,
                 ownerPlayerId: document.getElementById('ci-owner').value || null,
                 ringColor: document.getElementById('ci-color').value,
@@ -7564,12 +8190,13 @@
       });
     }
 
-    var VALID_IMPORT_TYPES = ['map', 'floor', 'sky', 'player', 'monster', 'share'];
+    var VALID_IMPORT_TYPES = ['map', 'floor', 'sky', 'player', 'enemy', 'share'];
     var lastImportAsMemory = null;
 
     function getStoredImportAsType() {
       try {
         var t = localStorage.getItem('vtt_last_import_as');
+        if (t === 'monster') t = 'enemy';
         if (VALID_IMPORT_TYPES.indexOf(t) !== -1) return t;
       } catch (e) {}
       return VALID_IMPORT_TYPES.indexOf(lastImportAsMemory) !== -1 ? lastImportAsMemory : null;
@@ -7631,7 +8258,7 @@
       var ctxRoot = document.getElementById('ctx-root');
       var dpi = state.room.cellSize || 70;
       var baseName = isUrlEntry ? nameFromImageUrl(entry.url) : stripFileExtension(entry.file.name);
-      var coord = M.gridToChessCoord(entry.gridX, entry.gridY);
+      var coord = M.gridToChessCoord(entry.gridX, entry.gridY, state.room.gridRows, 1);
       var natW = meta.width || 0;
       var natH = meta.height || 0;
       var estCols = natW ? Math.max(4, Math.min(52, Math.round(natW / dpi))) : state.room.gridCols;
@@ -7753,7 +8380,7 @@
         var desiredTop = modalPos ? modalPos.top : (entry.clientY ? entry.clientY : (stage.top + Math.max(16, (stage.height - estH) / 2)));
         var pos = clampToStage(desiredLeft, desiredTop, menuW, estH);
         var maxH = Math.max(220, Math.floor(stage.height - 16));
-        var isToken = selectedType === 'player' || selectedType === 'monster';
+        var isToken = selectedType === 'player' || selectedType === 'enemy';
         var isItem = selectedType === 'floor' || selectedType === 'sky';
         var isMap = selectedType === 'map';
         var isShare = selectedType === 'share';
@@ -7820,7 +8447,7 @@
           '            <option value="floor"' + (selectedType === 'floor' ? ' selected' : '') + '>Floor Item (behind tokens)</option>' +
           '            <option value="sky"' + (selectedType === 'sky' ? ' selected' : '') + '>Sky Item (over tokens)</option>' +
           '            <option value="player"' + (selectedType === 'player' ? ' selected' : '') + '>Player Token</option>' +
-          '            <option value="monster"' + (selectedType === 'monster' ? ' selected' : '') + '>Monster Token</option>' +
+          '            <option value="enemy"' + (selectedType === 'enemy' ? ' selected' : '') + '>Enemy Token</option>' +
           '            <option value="share"' + (selectedType === 'share' ? ' selected' : '') + '>Share with Players (Lightbox)</option>' +
           '          </select>' +
           '        </div>' +
@@ -7971,7 +8598,7 @@
                   type: 'token:create',
                   token: {
                     name: finalName.slice(0, 48),
-                    tokenType: selectedType === 'monster' ? 'monster' : 'player',
+                    tokenType: selectedType === 'enemy' ? 'enemy' : 'player',
                     imageUrl: finalUrl,
                     gridX: gxT,
                     gridY: gyT,
@@ -7984,7 +8611,7 @@
                   },
                 });
                 if (!muted) S.playTokenMove();
-                showToast('Placed ' + (selectedType === 'monster' ? 'monster' : 'player') + ' token "' + finalName + '"');
+                showToast('Placed ' + (selectedType === 'enemy' ? 'enemy' : 'player') + ' token "' + finalName + '"');
               }
             }
             closeModal(true);
@@ -8148,6 +8775,17 @@
       syncLeftDrawerRail();
     };
     window.addEventListener('resize', onResizeSidebar);
+    var tokenNamesBtn = document.getElementById('btn-token-names');
+    if (tokenNamesBtn) {
+      tokenNamesBtn.addEventListener('click', function () {
+        showTokenNames = !showTokenNames;
+        try { localStorage.setItem('vtt_show_token_names', showTokenNames ? '1' : '0'); } catch (e) {}
+        tokenNamesBtn.setAttribute('aria-pressed', showTokenNames ? 'true' : 'false');
+        tokenNamesBtn.title = showTokenNames ? 'Hide token names' : 'Show token names';
+        tokenNamesBtn.innerHTML = showTokenNames ? SVG.tag : SVG.tagOff;
+        board.update({ showTokenNames: showTokenNames });
+      });
+    }
     document.getElementById('btn-mute').addEventListener('click', function () {
       muted = !muted;
       if (!muted && S && typeof S.unlock === 'function') S.unlock();
@@ -8205,6 +8843,7 @@
     var onDocSelectionChange = function () {
       if ((handoutEditorMode === 'edit' || handoutEditorMode === 'visual') && handoutsDrawerOpen) {
         saveVisualRangeFromDom();
+        syncHandoutVisibilityButtonState();
       }
     };
     document.addEventListener('selectionchange', onDocSelectionChange);
@@ -8248,6 +8887,7 @@
         document.removeEventListener('keydown', onPlayerUnlockAudioGesture, true);
       }
       closePlayerSelectMenu();
+      clearTimeout(handoutTypingTimer);
       clearTimeout(initModalFadeTimer);
       clearTimeout(ambienceVolTimer);
       unsubConn();
@@ -8645,7 +9285,7 @@
             orderPendingIds = Array.isArray(msg.pendingTokenIds) ? msg.pendingTokenIds.slice() : [];
             orderStatusText = orderPendingIds.length
               ? ('Waiting for ' + orderPendingIds.length + ' player token' + (orderPendingIds.length === 1 ? '' : 's') + ' (' + (msg.mode === 'silent' ? 'Silent' : 'Public') + ')...')
-              : (msg.mode === 'silent' ? 'No online player tokens — rolled monsters.' : 'No online player tokens to prompt. Roll remaining rows.');
+              : 'No online player tokens to prompt. Roll remaining rows.';
             if (!orderDrawerOpen) setOrderDrawerOpen(true, false);
             else renderOrderDrawer();
           }
@@ -8670,7 +9310,7 @@
             if (orderDrawerOpen) renderOrderDrawer();
           }
           return;
-        case 'init:monsterResults':
+        case 'init:enemyResults':
           if (isDm && Array.isArray(msg.results)) {
             if (!orderRows.length) syncOrderRowsWithTokens(true);
             msg.results.forEach(function (res) {
@@ -8682,7 +9322,7 @@
               }
               mRow.roll = String(res.roll);
             });
-            orderStatusText = 'Rolled d' + (msg.dieSides || getInitDieSides()) + ' for ' + msg.results.length + ' monster' + (msg.results.length === 1 ? '' : 's') + '.';
+            orderStatusText = 'Rolled d' + (msg.dieSides || getInitDieSides()) + ' for ' + msg.results.length + ' ' + (msg.results.length === 1 ? 'enemy' : 'enemies') + '.';
             maybeAutoSortOrder();
             if (orderDrawerOpen) renderOrderDrawer();
           }
@@ -8825,7 +9465,7 @@
       }
       if (selectedTokenId && !getSelectedToken()) selectedTokenId = null;
       var act = getActiveToken();
-      board.update({ room: state.room, tokens: state.tokens, items: state.items || [], fogItems: state.fogItems || [], dmFogOpacity: dmFogOpacityPct / 100, players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act ? act.id : null, selectedTokenId: selectedTokenId });
+      board.update({ room: state.room, tokens: state.tokens, items: state.items || [], fogItems: state.fogItems || [], dmFogOpacity: dmFogOpacityPct / 100, showTokenNames: showTokenNames, players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act ? act.id : null, selectedTokenId: selectedTokenId });
       syncHeader();
       syncFogToolbar();
       if (msg.type === 'players:updated' || msg.type === 'room:state') {
@@ -8855,7 +9495,7 @@
 
     // Initial paint
     var act0 = getActiveToken();
-    board.update({ room: state.room, tokens: state.tokens, items: state.items || [], fogItems: state.fogItems || [], dmFogOpacity: dmFogOpacityPct / 100, players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act0 ? act0.id : null, selectedTokenId: null });
+    board.update({ room: state.room, tokens: state.tokens, items: state.items || [], fogItems: state.fogItems || [], dmFogOpacity: dmFogOpacityPct / 100, showTokenNames: showTokenNames, players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act0 ? act0.id : null, selectedTokenId: null });
     syncHeader();
     syncFogToolbar();
     syncChatComposer();

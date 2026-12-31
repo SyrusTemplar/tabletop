@@ -68,8 +68,8 @@
   }
 
   function compareDefaultOrder(a, b) {
-    var aIsMon = a && a.tokenType === 'monster';
-    var bIsMon = b && b.tokenType === 'monster';
+    var aIsMon = a && a.tokenType === 'enemy';
+    var bIsMon = b && b.tokenType === 'enemy';
     if (aIsMon !== bIsMon) return aIsMon ? 1 : -1;
     if (!aIsMon) {
       return compareTokens(a, b);
@@ -91,8 +91,8 @@
     if (Number.isFinite(aMod) && Number.isFinite(bMod) && aMod !== bMod) {
       return isAdd ? (aMod - bMod) : (bMod - aMod);
     }
-    var aIsMon = a && a.tokenType === 'monster';
-    var bIsMon = b && b.tokenType === 'monster';
+    var aIsMon = a && a.tokenType === 'enemy';
+    var bIsMon = b && b.tokenType === 'enemy';
     if (aIsMon !== bIsMon) return aIsMon ? 1 : -1;
     if (!aIsMon) {
       return String(a.name || '').localeCompare(String(b.name || '')) ||
@@ -428,6 +428,9 @@
       gridCols: clampInt(params.gridCols != null ? params.gridCols : (parsedText && parsedText.gridCols), 4, 52, 30),
       gridRows: clampInt(params.gridRows != null ? params.gridRows : (parsedText && parsedText.gridRows), 4, 40, 30),
       cellSize: clampInt(params.cellSize != null ? params.cellSize : (parsedText && parsedText.squareDpi), 28, 160, 70),
+      unitsPerSquare: M.normalizeUnitsPerSquare ? M.normalizeUnitsPerSquare(params.unitsPerSquare != null ? params.unitsPerSquare : (parsedText && parsedText.unitsPerSquare)) : 5,
+      unitType: M.normalizeUnitType ? M.normalizeUnitType(params.unitType != null ? params.unitType : (parsedText && parsedText.unitType)) : '',
+      gridSnap: M.normalizeGridSnap ? M.normalizeGridSnap(params.gridSnap != null ? params.gridSnap : (parsedText && parsedText.gridSnap)) : true,
       gridColor: validHex(parsedText && parsedText.gridColor, defaultGrid),
       gridOpacity: clampFloat(parsedText && parsedText.gridOpacity, 0, 0.85, 0.28),
       fogExtend: M.normalizeFogExtend ? M.normalizeFogExtend(parsedText && parsedText.fogExtend) : 0,
@@ -458,24 +461,39 @@
     var playersMap = new Map();
     playersMap.set(dmPlayerId, { info: dmPlayer, sessionToken: dmSessionToken });
 
+    var OFF_MAP_LIMIT = 50;
+    function clampCoord(val, min, max, fallback, snapInt) {
+      var n = Number(val);
+      if (!isFinite(n)) return fallback;
+      if (snapInt) n = Math.round(n);
+      else n = Math.round(n * 100) / 100;
+      return Math.max(min, Math.min(max, n));
+    }
+    function isEntityOutsideBoard(entity, isItem) {
+      if (!entity) return false;
+      var w = isItem ? Math.max(1, Number(entity.widthCells) || 1) : Math.max(1, Number(entity.sizeCells) || 1);
+      var h = isItem ? Math.max(1, Number(entity.heightCells) || 1) : w;
+      var gx = Number(entity.gridX) || 0;
+      var gy = Number(entity.gridY) || 0;
+      return (gx + w <= 0) || (gx >= roomConfig.gridCols) || (gy + h <= 0) || (gy >= roomConfig.gridRows);
+    }
+
     var tokensMap = new Map();
     if (parsedText) {
       parsedText.tokens.forEach(function (pt) {
         if (!C.isValidImageUrl(pt.imageUrl)) return;
-        var maxX = Math.max(0, roomConfig.gridCols - pt.sizeCells);
-        var maxY = Math.max(0, roomConfig.gridRows - pt.sizeCells);
         var id = randomId();
         tokensMap.set(id, {
           id: id,
           roomId: roomCode,
           name: pt.name,
-          tokenType: pt.tokenType === 'monster' ? 'monster' : 'player',
+          tokenType: pt.tokenType === 'enemy' ? 'enemy' : 'player',
           imageUrl: pt.imageUrl,
-          gridX: Math.min(pt.gridX, maxX),
-          gridY: Math.min(pt.gridY, maxY),
+          gridX: clampCoord(pt.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, false),
+          gridY: clampCoord(pt.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, Math.max(0, roomConfig.gridRows - pt.sizeCells), false),
           sizeCells: pt.sizeCells,
           ownerPlayerId: null,
-          ownerPlayerName: pt.tokenType === 'monster' ? '' : sanitizeText(pt.ownerPlayerName || '', 40, ''),
+          ownerPlayerName: pt.tokenType === 'enemy' ? '' : sanitizeText(pt.ownerPlayerName || '', 40, ''),
           ringColor: pt.ringColor,
           conditions: C.normalizeConditions(pt.conditions),
           initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(pt.initiativeMod) : 1,
@@ -498,8 +516,8 @@
           name: sanitizeText(pi.name, 48, 'Item'),
           layer: pi.layer === 'sky' ? 'sky' : 'floor',
           imageUrl: String(pi.imageUrl).trim(),
-          gridX: Math.min(clampInt(pi.gridX, 0, roomConfig.gridCols - 1, 0), Math.max(0, roomConfig.gridCols - w)),
-          gridY: Math.min(clampInt(pi.gridY, 0, roomConfig.gridRows - 1, 0), Math.max(0, roomConfig.gridRows - h)),
+          gridX: clampCoord(pi.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, true),
+          gridY: clampCoord(pi.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, Math.max(0, roomConfig.gridRows - h), true),
           widthCells: w,
           heightCells: h,
           rotation: normalizeRotation(pi.rotation || 0),
@@ -574,10 +592,14 @@
       updatedAt: '',
       revision: 0,
     };
-    function cloneHandout() {
+    function cloneHandout(forRole) {
+      var content = handoutState.content || '';
+      if (forRole && forRole !== 'dm' && global.VTT_HANDOUTS && typeof global.VTT_HANDOUTS.stripHiddenComments === 'function') {
+        content = global.VTT_HANDOUTS.stripHiddenComments(content);
+      }
       return {
         filename: handoutState.filename,
-        content: handoutState.content,
+        content: content,
         updatedAt: handoutState.updatedAt,
         revision: handoutState.revision,
       };
@@ -929,11 +951,6 @@
       var results = [];
       var seen = Object.create(null);
       var targets = initSession.rollTargetTokenIds.slice();
-      tokensMap.forEach(function (tok) {
-        if (tok.tokenType === 'monster' && targets.indexOf(tok.id) === -1) {
-          targets.push(tok.id);
-        }
-      });
       for (var i = 0; i < targets.length; i++) {
         var tid = targets[i];
         if (seen[tid]) continue;
@@ -943,7 +960,7 @@
         var rollVal = cryptoRandomInt(1, sides + 1);
         var modVal = Object.prototype.hasOwnProperty.call(initSession.postedMods, tid)
           ? initSession.postedMods[tid]
-          : (tok.tokenType === 'monster' ? getDefaultInitMod(tok) : undefined);
+          : undefined;
         results.push({
           tokenId: tid,
           roll: rollVal,
@@ -997,16 +1014,23 @@
     }
 
     function buildStateForPlayer(requester) {
+      var isReqDm = requester && requester.role === 'dm';
+      var visTokens = isReqDm
+        ? getSortedTokens()
+        : getSortedTokens().filter(function (t) { return !isEntityOutsideBoard(t, false); });
+      var visItems = isReqDm
+        ? getSortedItems()
+        : getSortedItems().filter(function (it) { return !isEntityOutsideBoard(it, true); });
       return {
         room: Object.assign({}, roomConfig),
         players: getPublicPlayers(),
-        tokens: getSortedTokens(),
-        items: getSortedItems(),
+        tokens: visTokens,
+        items: visItems,
         fogItems: getSortedFogItems(),
         shapes: shapes.slice(),
         messages: getMessagesForPlayer(requester),
         ambience: cloneAmbience(),
-        handout: cloneHandout(),
+        handout: cloneHandout(requester && requester.role),
         lightbox: cloneLightbox(),
       };
     }
@@ -1054,6 +1078,9 @@
       if (patch.gridCols !== undefined) roomConfig.gridCols = clampInt(patch.gridCols, 4, 52, roomConfig.gridCols);
       if (patch.gridRows !== undefined) roomConfig.gridRows = clampInt(patch.gridRows, 4, 40, roomConfig.gridRows);
       if (patch.cellSize !== undefined) roomConfig.cellSize = clampInt(patch.cellSize, 28, 160, roomConfig.cellSize);
+      if (patch.unitsPerSquare !== undefined) roomConfig.unitsPerSquare = M.normalizeUnitsPerSquare ? M.normalizeUnitsPerSquare(patch.unitsPerSquare) : roomConfig.unitsPerSquare;
+      if (patch.unitType !== undefined) roomConfig.unitType = M.normalizeUnitType ? M.normalizeUnitType(patch.unitType) : roomConfig.unitType;
+      if (patch.gridSnap !== undefined) roomConfig.gridSnap = M.normalizeGridSnap ? M.normalizeGridSnap(patch.gridSnap) : Boolean(patch.gridSnap);
       if (patch.gridColor !== undefined) roomConfig.gridColor = validHex(patch.gridColor, roomConfig.gridColor);
       if (patch.gridOpacity !== undefined) roomConfig.gridOpacity = clampFloat(patch.gridOpacity, 0, 0.85, roomConfig.gridOpacity);
       if (patch.fogExtend !== undefined) roomConfig.fogExtend = M.normalizeFogExtend ? M.normalizeFogExtend(patch.fogExtend) : roomConfig.fogExtend;
@@ -1079,12 +1106,12 @@
         roomConfig.roundNumber = 1;
       } else {
         tokensMap.forEach(function (t) {
-          t.gridX = Math.min(t.gridX, Math.max(0, roomConfig.gridCols - t.sizeCells));
-          t.gridY = Math.min(t.gridY, Math.max(0, roomConfig.gridRows - t.sizeCells));
+          t.gridX = clampCoord(t.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, false);
+          t.gridY = clampCoord(t.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, 0, false);
         });
         itemsMap.forEach(function (it) {
-          it.gridX = Math.min(it.gridX, Math.max(0, roomConfig.gridCols - it.widthCells));
-          it.gridY = Math.min(it.gridY, Math.max(0, roomConfig.gridRows - it.heightCells));
+          it.gridX = clampCoord(it.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, true);
+          it.gridY = clampCoord(it.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, 0, true);
         });
         fogItemsMap.forEach(function (fi) {
           fi.rects = normalizeFogRects(fi.rects);
@@ -1111,7 +1138,7 @@
       var updated = [];
       var ts = new Date().toISOString();
       tokensMap.forEach(function (tok) {
-        if (!tok || tok.tokenType === 'monster') return;
+        if (!tok || tok.tokenType === 'enemy') return;
         var desiredName = String(tok.ownerPlayerName || '').trim();
         if (!desiredName) return;
         if (tok.ownerPlayerId && playersMap.has(tok.ownerPlayerId)) return;
@@ -1141,6 +1168,9 @@
       roomConfig.gridCols = clampInt(parsed.gridCols, 4, 52, 30);
       roomConfig.gridRows = clampInt(parsed.gridRows, 4, 40, 30);
       roomConfig.cellSize = clampInt(parsed.squareDpi, 28, 160, 70);
+      roomConfig.unitsPerSquare = M.normalizeUnitsPerSquare ? M.normalizeUnitsPerSquare(parsed.unitsPerSquare) : 5;
+      roomConfig.unitType = M.normalizeUnitType ? M.normalizeUnitType(parsed.unitType) : '';
+      roomConfig.gridSnap = M.normalizeGridSnap ? M.normalizeGridSnap(parsed.gridSnap) : true;
       roomConfig.gridColor = validHex(parsed.gridColor, C.getDefaultGridColor ? C.getDefaultGridColor() : '#ffffff');
       roomConfig.gridOpacity = clampFloat(parsed.gridOpacity, 0, 0.85, 0.28);
       roomConfig.fogExtend = M.normalizeFogExtend ? M.normalizeFogExtend(parsed.fogExtend) : 0;
@@ -1164,13 +1194,13 @@
           id: id,
           roomId: roomCode,
           name: pt.name,
-          tokenType: pt.tokenType === 'monster' ? 'monster' : 'player',
+          tokenType: pt.tokenType === 'enemy' ? 'enemy' : 'player',
           imageUrl: pt.imageUrl,
-          gridX: Math.min(pt.gridX, Math.max(0, roomConfig.gridCols - pt.sizeCells)),
-          gridY: Math.min(pt.gridY, Math.max(0, roomConfig.gridRows - pt.sizeCells)),
+          gridX: clampCoord(pt.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, false),
+          gridY: clampCoord(pt.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, Math.max(0, roomConfig.gridRows - pt.sizeCells), false),
           sizeCells: pt.sizeCells,
           ownerPlayerId: null,
-          ownerPlayerName: pt.tokenType === 'monster' ? '' : sanitizeText(pt.ownerPlayerName || '', 40, ''),
+          ownerPlayerName: pt.tokenType === 'enemy' ? '' : sanitizeText(pt.ownerPlayerName || '', 40, ''),
           ringColor: pt.ringColor,
           conditions: C.normalizeConditions(pt.conditions),
           initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(pt.initiativeMod) : 1,
@@ -1190,8 +1220,8 @@
           name: sanitizeText(pi.name, 48, 'Item'),
           layer: pi.layer === 'sky' ? 'sky' : 'floor',
           imageUrl: String(pi.imageUrl).trim(),
-          gridX: Math.min(clampInt(pi.gridX, 0, roomConfig.gridCols - 1, 0), Math.max(0, roomConfig.gridCols - w)),
-          gridY: Math.min(clampInt(pi.gridY, 0, roomConfig.gridRows - 1, 0), Math.max(0, roomConfig.gridRows - h)),
+          gridX: clampCoord(pi.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, true),
+          gridY: clampCoord(pi.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, Math.max(0, roomConfig.gridRows - h), true),
           widthCells: w,
           heightCells: h,
           rotation: normalizeRotation(pi.rotation || 0),
@@ -1242,12 +1272,28 @@
                 }
               }
             }
-            var maxX = Math.max(0, roomConfig.gridCols - token.sizeCells);
-            var maxY = Math.max(0, roomConfig.gridRows - token.sizeCells);
-            token.gridX = clampInt(msg.gridX, 0, maxX, token.gridX);
-            token.gridY = clampInt(msg.gridY, 0, maxY, token.gridY);
+            var wasTokOutside = isEntityOutsideBoard(token, false);
+            var snapTok = roomConfig.gridSnap !== false;
+            if (isDm) {
+              token.gridX = clampCoord(msg.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, token.gridX, snapTok);
+              token.gridY = clampCoord(msg.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, token.gridY, snapTok);
+            } else {
+              var maxX = Math.max(0, roomConfig.gridCols - token.sizeCells);
+              var maxY = Math.max(0, roomConfig.gridRows - token.sizeCells);
+              token.gridX = clampCoord(msg.gridX, 0, maxX, token.gridX, snapTok);
+              token.gridY = clampCoord(msg.gridY, 0, maxY, token.gridY, snapTok);
+            }
+            var nowTokOutside = isEntityOutsideBoard(token, false);
             token.updatedAt = roomConfig.updatedAt = new Date().toISOString();
-            broadcastAll({ type: 'token:updated', token: Object.assign({}, token) });
+            var tokCopy = Object.assign({}, token);
+            broadcastAll({ type: 'token:updated', token: tokCopy }, function (pl) { return pl.role === 'dm'; });
+            if (!wasTokOutside && !nowTokOutside) {
+              broadcastAll({ type: 'token:updated', token: tokCopy }, function (pl) { return pl.role !== 'dm'; });
+            } else if (wasTokOutside && !nowTokOutside) {
+              broadcastAll({ type: 'token:created', token: tokCopy }, function (pl) { return pl.role !== 'dm'; });
+            } else if (!wasTokOutside && nowTokOutside) {
+              broadcastAll({ type: 'token:deleted', tokenId: token.id }, function (pl) { return pl.role !== 'dm'; });
+            }
             break;
           }
           case 'token:create': {
@@ -1260,13 +1306,13 @@
               id: randomId(),
               roomId: roomCode,
               name: sanitizeText(msg.token.name, 48, 'New Token'),
-              tokenType: msg.token.tokenType === 'monster' ? 'monster' : 'player',
+              tokenType: msg.token.tokenType === 'enemy' ? 'enemy' : 'player',
               imageUrl: String(msg.token.imageUrl).trim(),
-              gridX: clampInt(msg.token.gridX, 0, Math.max(0, roomConfig.gridCols - sizeCells), 0),
-              gridY: clampInt(msg.token.gridY, 0, Math.max(0, roomConfig.gridRows - sizeCells), 0),
+              gridX: clampCoord(msg.token.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, false),
+              gridY: clampCoord(msg.token.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, Math.max(0, roomConfig.gridRows - sizeCells), false),
               sizeCells: sizeCells,
               ownerPlayerId: validOwner,
-              ownerPlayerName: msg.token.tokenType === 'monster'
+              ownerPlayerName: msg.token.tokenType === 'enemy'
                 ? ''
                 : (validOwner
                   ? sanitizeText(playersMap.get(validOwner).info.name, 40, '')
@@ -1279,7 +1325,11 @@
             };
             tokensMap.set(created.id, created);
             roomConfig.updatedAt = ts;
-            broadcastAll({ type: 'token:created', token: Object.assign({}, created) });
+            var createdOut = isEntityOutsideBoard(created, false);
+            broadcastAll(
+              { type: 'token:created', token: Object.assign({}, created) },
+              createdOut ? function (pl) { return pl.role === 'dm'; } : null
+            );
             break;
           }
           case 'token:setConditions': {
@@ -1291,13 +1341,18 @@
             }
             condTok.conditions = C.normalizeConditions(msg.conditions);
             condTok.updatedAt = roomConfig.updatedAt = new Date().toISOString();
-            broadcastAll({ type: 'token:updated', token: Object.assign({}, condTok) });
+            var condOut = isEntityOutsideBoard(condTok, false);
+            broadcastAll(
+              { type: 'token:updated', token: Object.assign({}, condTok) },
+              condOut ? function (pl) { return pl.role === 'dm'; } : null
+            );
             break;
           }
           case 'token:update': {
             if (!isDm) { replyError('Only the DM can edit token properties.'); return; }
             var existing = tokensMap.get(msg.tokenId);
             if (!existing) return;
+            var wasExOutside = isEntityOutsideBoard(existing, false);
             var p = msg.patch || {};
             if (p.imageUrl !== undefined) {
               if (!C.isValidImageUrl(p.imageUrl)) throw new Error('Invalid token image URL.');
@@ -1306,27 +1361,36 @@
             var ns = p.sizeCells !== undefined ? clampInt(p.sizeCells, 1, 4, existing.sizeCells) : existing.sizeCells;
             existing.sizeCells = ns;
             existing.gridX = p.gridX !== undefined
-              ? clampInt(p.gridX, 0, Math.max(0, roomConfig.gridCols - ns), existing.gridX)
-              : clampInt(existing.gridX, 0, Math.max(0, roomConfig.gridCols - ns), 0);
+              ? clampCoord(p.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, existing.gridX, false)
+              : clampCoord(existing.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, false);
             existing.gridY = p.gridY !== undefined
-              ? clampInt(p.gridY, 0, Math.max(0, roomConfig.gridRows - ns), existing.gridY)
-              : clampInt(existing.gridY, 0, Math.max(0, roomConfig.gridRows - ns), 0);
+              ? clampCoord(p.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, existing.gridY, false)
+              : clampCoord(existing.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, 0, false);
             if (p.ownerPlayerId !== undefined) {
               existing.ownerPlayerId = p.ownerPlayerId && playersMap.has(p.ownerPlayerId) ? p.ownerPlayerId : null;
               existing.ownerPlayerName = existing.ownerPlayerId
                 ? sanitizeText(playersMap.get(existing.ownerPlayerId).info.name, 40, '')
                 : (p.ownerPlayerName !== undefined ? sanitizeText(p.ownerPlayerName, 40, '') : '');
             } else if (p.ownerPlayerName !== undefined) {
-              existing.ownerPlayerName = existing.tokenType === 'monster' ? '' : sanitizeText(p.ownerPlayerName, 40, '');
+              existing.ownerPlayerName = existing.tokenType === 'enemy' ? '' : sanitizeText(p.ownerPlayerName, 40, '');
             }
             if (p.name !== undefined) existing.name = sanitizeText(p.name, 48, existing.name);
-            if (p.tokenType === 'player' || p.tokenType === 'monster') existing.tokenType = p.tokenType;
+            if (p.tokenType === 'player' || p.tokenType === 'enemy') existing.tokenType = p.tokenType;
             if (p.ringColor !== undefined) existing.ringColor = validHex(p.ringColor, existing.ringColor);
             if (p.conditions !== undefined) existing.conditions = C.normalizeConditions(p.conditions);
             if (p.initiativeMod !== undefined) existing.initiativeMod = M.normalizeInitiativeMod ? M.normalizeInitiativeMod(p.initiativeMod) : existing.initiativeMod;
             if (p.notes !== undefined) existing.notes = sanitizeText(p.notes, 200, '');
             existing.updatedAt = roomConfig.updatedAt = new Date().toISOString();
-            broadcastAll({ type: 'token:updated', token: Object.assign({}, existing) });
+            var nowExOutside = isEntityOutsideBoard(existing, false);
+            var exCopy = Object.assign({}, existing);
+            broadcastAll({ type: 'token:updated', token: exCopy }, function (pl) { return pl.role === 'dm'; });
+            if (!wasExOutside && !nowExOutside) {
+              broadcastAll({ type: 'token:updated', token: exCopy }, function (pl) { return pl.role !== 'dm'; });
+            } else if (wasExOutside && !nowExOutside) {
+              broadcastAll({ type: 'token:created', token: exCopy }, function (pl) { return pl.role !== 'dm'; });
+            } else if (!wasExOutside && nowExOutside) {
+              broadcastAll({ type: 'token:deleted', tokenId: existing.id }, function (pl) { return pl.role !== 'dm'; });
+            }
             break;
           }
           case 'token:delete': {
@@ -1349,8 +1413,8 @@
               name: sanitizeText(rawItem.name, 48, 'Map Item'),
               layer: rawItem.layer === 'sky' ? 'sky' : 'floor',
               imageUrl: String(rawItem.imageUrl).trim(),
-              gridX: clampInt(rawItem.gridX, 0, Math.max(0, roomConfig.gridCols - iw), 0),
-              gridY: clampInt(rawItem.gridY, 0, Math.max(0, roomConfig.gridRows - ih), 0),
+              gridX: clampCoord(rawItem.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, true),
+              gridY: clampCoord(rawItem.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, Math.max(0, roomConfig.gridRows - ih), true),
               widthCells: iw,
               heightCells: ih,
               rotation: normalizeRotation(rawItem.rotation || 0),
@@ -1359,13 +1423,18 @@
             };
             itemsMap.set(createdItem.id, createdItem);
             roomConfig.updatedAt = its;
-            broadcastAll({ type: 'item:created', item: Object.assign({}, createdItem) });
+            var itemCreatedOut = isEntityOutsideBoard(createdItem, true);
+            broadcastAll(
+              { type: 'item:created', item: Object.assign({}, createdItem) },
+              itemCreatedOut ? function (pl) { return pl.role === 'dm'; } : null
+            );
             break;
           }
           case 'item:update': {
             if (!isDm) { replyError('Only the DM can move or resize map items.'); return; }
             var exItem = itemsMap.get(msg.itemId);
             if (!exItem) return;
+            var wasItemOutside = isEntityOutsideBoard(exItem, true);
             var ip = msg.patch || {};
             if (ip.imageUrl !== undefined) {
               if (!C.isValidImageUrl(ip.imageUrl)) throw new Error('Invalid item image URL.');
@@ -1376,17 +1445,26 @@
             exItem.widthCells = nw;
             exItem.heightCells = nh;
             exItem.gridX = ip.gridX !== undefined
-              ? clampInt(ip.gridX, 0, Math.max(0, roomConfig.gridCols - nw), exItem.gridX)
-              : clampInt(exItem.gridX, 0, Math.max(0, roomConfig.gridCols - nw), 0);
+              ? clampCoord(ip.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, exItem.gridX, true)
+              : clampCoord(exItem.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, true);
             exItem.gridY = ip.gridY !== undefined
-              ? clampInt(ip.gridY, 0, Math.max(0, roomConfig.gridRows - nh), exItem.gridY)
-              : clampInt(exItem.gridY, 0, Math.max(0, roomConfig.gridRows - nh), 0);
+              ? clampCoord(ip.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, exItem.gridY, true)
+              : clampCoord(exItem.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, 0, true);
             if (ip.name !== undefined) exItem.name = sanitizeText(ip.name, 48, exItem.name);
             if (ip.layer === 'floor' || ip.layer === 'sky') exItem.layer = ip.layer;
             if (ip.rotation !== undefined) exItem.rotation = normalizeRotation(ip.rotation);
             if (ip.notes !== undefined) exItem.notes = sanitizeText(ip.notes, 200, '');
             exItem.updatedAt = roomConfig.updatedAt = new Date().toISOString();
-            broadcastAll({ type: 'item:updated', item: Object.assign({}, exItem) });
+            var nowItemOutside = isEntityOutsideBoard(exItem, true);
+            var itemCopy = Object.assign({}, exItem);
+            broadcastAll({ type: 'item:updated', item: itemCopy }, function (pl) { return pl.role === 'dm'; });
+            if (!wasItemOutside && !nowItemOutside) {
+              broadcastAll({ type: 'item:updated', item: itemCopy }, function (pl) { return pl.role !== 'dm'; });
+            } else if (wasItemOutside && !nowItemOutside) {
+              broadcastAll({ type: 'item:created', item: itemCopy }, function (pl) { return pl.role !== 'dm'; });
+            } else if (!wasItemOutside && nowItemOutside) {
+              broadcastAll({ type: 'item:deleted', itemId: exItem.id }, function (pl) { return pl.role !== 'dm'; });
+            }
             break;
           }
           case 'item:delete': {
@@ -1531,8 +1609,12 @@
             };
             broadcastAll({
               type: 'handout:updated',
-              handout: cloneHandout(),
-            });
+              handout: cloneHandout('dm'),
+            }, function (target) { return target.role === 'dm'; });
+            broadcastAll({
+              type: 'handout:updated',
+              handout: cloneHandout('player'),
+            }, function (target) { return target.role !== 'dm'; });
             break;
           }
           case 'lightbox:open': {
@@ -1912,7 +1994,7 @@
             var pendingTokenIds = [];
             var rollTargetTokenIds = [];
             tokensMap.forEach(function (tok) {
-              if (tok.tokenType === 'monster') return;
+              if (tok.tokenType === 'enemy') return;
               var pid = getOnlineAssignedPlayerIdsForToken(tok);
               if (!pid) return;
               var pe = playersMap.get(pid);
@@ -1957,7 +2039,7 @@
               promptedPlayerCount: promptedPlayerIds.length,
             });
             if (mode === 'silent' && pendingTokenIds.length === 0) {
-              finalizeSilentInitSession();
+              initSession = null;
             }
             break;
           }
@@ -2072,17 +2154,17 @@
             }
             break;
           }
-          case 'init:rollMonsters': {
-            if (!isDm) { replyError('Only the DM can roll monster initiative.'); return; }
+          case 'init:rollEnemies': {
+            if (!isDm) { replyError('Only the DM can roll enemy initiative.'); return; }
             var mSides = getInitDieSides();
             var mResults = [];
             tokensMap.forEach(function (tok) {
-              if (tok.tokenType !== 'monster') return;
+              if (tok.tokenType !== 'enemy') return;
               var mRoll = cryptoRandomInt(1, mSides + 1);
               mResults.push({ tokenId: tok.id, roll: mRoll, dieSides: mSides });
             });
             sendToDms({
-              type: 'init:monsterResults',
+              type: 'init:enemyResults',
               dieSides: mSides,
               results: mResults,
             });

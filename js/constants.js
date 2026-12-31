@@ -70,6 +70,7 @@
   var DEFAULT_STONE_KEEP_TXT = [
     '# Ironbound Table - Map Initialization File',
     '# Lines starting with # are comments.',
+    '# Scale parameters: SQUARE_DPI (px/sq), UNITS_PER_SQUARE (e.g. 5), UNIT_TYPE (e.g. ft, m)',
     '# Format for tokens:',
     '# TOKEN=Name | ImageURL | Size | ChessLocation | RingColor | Conditions | Notes',
     '',
@@ -77,6 +78,9 @@
     'GRID_COLS=30',
     'GRID_ROWS=30',
     'SQUARE_DPI=70',
+    'UNITS_PER_SQUARE=5',
+    'UNIT_TYPE=ft',
+    'GRID_SNAP=1',
     'GRID_COLOR=#ffffff',
     'GRID_OPACITY=0.28',
     'BATTLEMAP_URL=images/battlemap_stone_keep_1796366930073.jpg',

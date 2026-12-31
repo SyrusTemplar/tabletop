@@ -46,9 +46,31 @@
     'is-ho-folded': true,
     'ho-heading-btn': true,
     'is-dm-press-holding': true,
+    'handout-hidden-block': true,
+    'handout-hidden-bar': true,
+    'handout-hidden-content': true,
+    'handout-hidden-label': true,
+    'handout-hidden-reveal-btn': true,
+    'js-ho-reveal-block': true,
   };
 
-  /* Escape only HTML syntax characters for text nodes — preserves quotes, apostrophes, and Unicode */
+  function filterClasses(classAttr) {
+    if (!classAttr) return '';
+    var parts = String(classAttr).split(/\s+/).filter(Boolean);
+    var kept = [];
+    parts.forEach(function (cls) {
+      if (UI_CLASSES[cls]) return;
+      if (cls === 'handout-img' || cls === 'handout-table-wrap' || cls === 'handout-task-item' || /^lang-[a-zA-Z0-9_-]+$/.test(cls)) {
+        kept.push(cls);
+      }
+    });
+    return kept.join(' ');
+  }
+
+  function normalizeNewlines(str) {
+    return String(str == null ? '' : str).replace(/\r\n?/g, '\n');
+  }
+
   function escapeHtmlText(str) {
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;')
@@ -56,17 +78,12 @@
       .replace(/>/g, '&gt;');
   }
 
-  /* Escape HTML attribute value for double-quoted attributes — keeps apostrophes untouched */
   function escapeHtmlAttr(str) {
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
-  }
-
-  function normalizeNewlines(str) {
-    return String(str == null ? '' : str).replace(/\r\n?/g, '\n');
   }
 
   function sanitizeLinkUrl(raw) {
@@ -89,27 +106,40 @@
     if (/^https?:\/\//i.test(u)) return u;
     if (/^(blob:|file:)/i.test(u)) return u;
     if (/^data:image\/(png|jpe?g|webp|gif|avif|bmp|svg\+xml);base64,/i.test(u)) return u;
-    if (/^\.{0,2}\/[^\\]/.test(u) && u.indexOf('..') === -1) return u;
-    if (/^[a-zA-Z0-9._\/-]+\.(png|jpe?g|webp|gif|avif|bmp|svg|jfif)(\?.*)?$/i.test(u) && u.indexOf('..') === -1) return u;
+    if (/^[a-zA-Z0-9._\/-]+\.(png|jpe?g|webp|gif|avif|bmp|svg)(\?.*)?$/i.test(u) && u.indexOf('..') === -1) return u;
     return '';
   }
 
   function detectMediaLinkKind(url, label) {
     if (global.VTT_LIGHTBOX && typeof global.VTT_LIGHTBOX.detectMediaKind === 'function') {
-      return global.VTT_LIGHTBOX.detectMediaKind(url, '', String(label || '').replace(/<[^>]+>/g, '').trim());
+      return global.VTT_LIGHTBOX.detectMediaKind(url, null, label);
     }
-    var u = String(url || '').split('#')[0].split('?')[0].replace(/:(?:large|orig|medium|small|thumb)$/i, '').toLowerCase();
-    var l = String(label || '').replace(/<[^>]+>/g, '').trim().toLowerCase();
-    var full = String(url || '').toLowerCase();
-    if (/^data:application\/pdf/i.test(url) || /\.pdf$/.test(u) || /\.pdf$/.test(l) || /[?&](?:format|fm|ext)=pdf\b/i.test(full)) return 'pdf';
-    if (/^data:image\//i.test(url) ||
-        /\.(png|jpe?g|webp|gif|avif|bmp|svg|jfif|tiff?|heic|ico)$/.test(u) ||
-        /\.(png|jpe?g|webp|gif|avif|bmp|svg|jfif|tiff?|heic|ico)$/.test(l) ||
-        /[?&](?:format|fm|ext)=(?:png|jpe?g|webp|gif|avif|bmp|svg|jfif)\b/i.test(full) ||
-        /^https?:\/\/(?:lh[3-6]\.googleusercontent\.com\/|images\.unsplash\.com\/photo-|pbs\.twimg\.com\/media\/|drive\.google\.com\/thumbnail)/i.test(url)) {
-      return 'image';
-    }
+    var u = String(url || '').toLowerCase();
+    var lbl = String(label || '').toLowerCase();
+    if (/\.pdf(?:[?#]|$)/i.test(u) || /\.pdf$/i.test(lbl)) return 'pdf';
+    if (/\.(png|jpe?g|webp|gif|avif|bmp|svg)(?:[?#]|$)/i.test(u) || /\.(png|jpe?g|webp|gif|avif|bmp|svg)$/i.test(lbl)) return 'image';
     return '';
+  }
+
+  function hasHtmlMarkup(str) {
+    return /<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s[^>]*)?\/?>|<!--/.test(str);
+  }
+
+  function parseHtmlDocument(html) {
+    return new DOMParser().parseFromString(html, 'text/html');
+  }
+
+  function extractBodyFragment(html) {
+    var s = normalizeNewlines(html);
+    if (!s) return '';
+    var bodyMatch = /<body\b[^>]*>([\s\S]*?)<\/body>/i.exec(s);
+    if (bodyMatch) {
+      return bodyMatch[1].trim();
+    }
+    return s
+      .replace(/<!doctype[^>]*>/gi, '')
+      .replace(/<\/?(?:html|head|meta|title|link|style|script)\b[^>]*>/gi, '')
+      .trim();
   }
 
   function normalizeHandoutFilename(name) {
@@ -123,85 +153,46 @@
     return base.slice(0, 100);
   }
 
-  function isSupportedHandoutFile(file) {
-    if (!file) return false;
-    var name = String(file.name || '').toLowerCase();
-    return /\.(handout|html)$/.test(name);
-  }
-
-  function parseHtmlDocument(raw) {
-    var parser = new DOMParser();
-    return parser.parseFromString(raw, 'text/html');
-  }
-
-  function extractBodyFragment(raw) {
-    var src = normalizeNewlines(raw);
-    if (!src.trim()) return '';
-    // If the file is a full HTML document, extract the inner <body> content
-    if (/<body\b/i.test(src) || /<!doctype\s+html/i.test(src) || /<html\b/i.test(src)) {
-      if (typeof DOMParser !== 'undefined') {
-        try {
-          var doc = parseHtmlDocument(src);
-          if (doc && doc.body) {
-            return normalizeNewlines(doc.body.innerHTML || '');
-          }
-        } catch (e) {}
-      }
-      var match = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(src);
-      if (match) return normalizeNewlines(match[1]);
-    }
-    return src;
-  }
-
-  function hasHtmlMarkup(str) {
-    var s = String(str || '');
-    return /<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s[^>]*)?\/?>/.test(s) || /<!--[\s\S]*?-->/.test(s);
+  function isSupportedHandoutFile(fileOrName) {
+    if (!fileOrName) return false;
+    var name = typeof fileOrName === 'string' ? fileOrName : (fileOrName.name || '');
+    return /\.(handout|html)$/i.test(String(name).trim());
   }
 
   function loadStoredHandout() {
+    if (typeof localStorage === 'undefined') return null;
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
-      var parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object') return null;
-      var rawContent = typeof parsed.content === 'string' ? parsed.content.slice(0, MAX_CONTENT_LENGTH) : '';
+      var data = JSON.parse(raw);
+      if (!data || typeof data !== 'object') return null;
+      var fn = normalizeHandoutFilename(data.filename);
+      var content = typeof data.content === 'string' ? data.content.slice(0, MAX_CONTENT_LENGTH) : '';
+      var rev = Number.isFinite(Number(data.revision)) ? Math.max(0, Math.floor(Number(data.revision))) : 0;
       return {
-        filename: normalizeHandoutFilename(parsed.filename),
-        content: sanitizeHandoutHtml(rawContent, { forView: false }),
-        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
-        revision: Number.isFinite(Number(parsed.revision)) ? Math.max(0, Math.floor(Number(parsed.revision))) : 0,
+        filename: fn,
+        content: content,
+        updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '',
+        revision: rev,
       };
     } catch (e) {
       return null;
     }
   }
 
-  function saveStoredHandout(handout) {
-    if (!handout) return;
+  function saveStoredHandout(record) {
+    if (typeof localStorage === 'undefined' || !record) return;
     try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          filename: normalizeHandoutFilename(handout.filename),
-          content: sanitizeHandoutHtml(String(handout.content || '').slice(0, MAX_CONTENT_LENGTH), { forView: false }),
-          updatedAt: String(handout.updatedAt || ''),
-          revision: Number.isFinite(Number(handout.revision)) ? Math.max(0, Math.floor(Number(handout.revision))) : 0,
-        })
-      );
+      var fn = normalizeHandoutFilename(record.filename);
+      var content = typeof record.content === 'string' ? record.content.slice(0, MAX_CONTENT_LENGTH) : '';
+      var rev = Number.isFinite(Number(record.revision)) ? Math.max(0, Math.floor(Number(record.revision))) : 0;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        filename: fn,
+        content: content,
+        updatedAt: String(record.updatedAt || ''),
+        revision: rev,
+      }));
     } catch (e) {}
-  }
-
-  function filterClasses(classAttr) {
-    if (!classAttr) return '';
-    var parts = String(classAttr).split(/\s+/).filter(Boolean);
-    var kept = [];
-    parts.forEach(function (cls) {
-      if (UI_CLASSES[cls]) return;
-      if (cls === 'handout-img' || cls === 'handout-table-wrap' || cls === 'handout-task-item' || /^lang-[a-zA-Z0-9_-]+$/.test(cls)) {
-        kept.push(cls);
-      }
-    });
-    return kept.join(' ');
   }
 
   function serializeAutoLinkedText(text) {
@@ -343,7 +334,54 @@
     return parts.length ? ' ' + parts.join(' ') : '';
   }
 
-  function serializeSanitizedNode(srcNode, forView, autoLink, insideLinkOrPre, parentTag) {
+  function buildHiddenBlockHtml(innerHtml) {
+    return (
+      '<div class="handout-hidden-block" data-ho-hidden="1" contenteditable="false">' +
+      '<div class="handout-hidden-bar" contenteditable="false">' +
+      '<span class="handout-hidden-label">Hidden from players</span>' +
+      '<button type="button" class="handout-hidden-reveal-btn js-ho-reveal-block" title="Remove comment start/end tags and reveal to players">Reveal</button>' +
+      '</div>' +
+      '<div class="handout-hidden-content" contenteditable="true">' + innerHtml + '</div>' +
+      '</div>'
+    );
+  }
+
+  function sanitizeCommentInnerHtml(rawComment, forView, autoLink) {
+    var src = normalizeNewlines(rawComment);
+    if (!src.trim()) return '';
+    if (!forView && !hasHtmlMarkup(src)) {
+      return src.replace(/-->/g, '--&gt;');
+    }
+    var working = hasHtmlMarkup(src) ? src : sanitizePlainTextToHtml(src);
+    if (!working.trim() || typeof DOMParser === 'undefined') {
+      return forView ? '' : src.replace(/-->/g, '--&gt;');
+    }
+    try {
+      var doc = parseHtmlDocument('<!doctype html><html><head></head><body>' + working + '</body></html>');
+      var out = '';
+      var kids = doc.body ? (doc.body.childNodes || []) : [];
+      for (var i = 0; i < kids.length; i++) {
+        out += serializeSanitizedNode(kids[i], forView, autoLink, false, 'BODY', false, true);
+      }
+      return normalizeNewlines(out);
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function formatSerializedComment(innerHtml) {
+    var safeBody = normalizeNewlines(innerHtml).replace(/-->/g, '--&gt;');
+    if (!safeBody.trim()) return '';
+    var trimmedEdges = safeBody.replace(/^\n+|\n+$/g, '');
+    var isMultiOrBlock = trimmedEdges.indexOf('\n') !== -1 ||
+      /<\/?(?:h[1-6]|p|div|ul|ol|li|blockquote|pre|table|section|article|aside|details|figure|hr)\b/i.test(trimmedEdges);
+    if (isMultiOrBlock) {
+      return '<!--\n' + trimmedEdges + '\n-->';
+    }
+    return '<!-- ' + safeBody.trim() + ' -->';
+  }
+
+  function serializeSanitizedNode(srcNode, forView, autoLink, insideLinkOrPre, parentTag, forEdit, stripComments) {
     if (!srcNode) return '';
     if (srcNode.nodeType === 3) {
       var val = normalizeNewlines(srcNode.nodeValue || '');
@@ -352,7 +390,41 @@
       }
       return escapeHtmlText(val);
     }
+    if (srcNode.nodeType === 8) {
+      if (stripComments || (forView && !forEdit)) return '';
+      var commentRaw = normalizeNewlines(srcNode.nodeValue || '');
+      if (!commentRaw.trim()) return '';
+      if (!forView) {
+        var cleanInner = sanitizeCommentInnerHtml(commentRaw, false, false);
+        return formatSerializedComment(cleanInner);
+      }
+      var editInner = sanitizeCommentInnerHtml(commentRaw, true, false);
+      if (!editInner.trim()) return '';
+      return buildHiddenBlockHtml(editInner);
+    }
     if (srcNode.nodeType !== 1) return '';
+
+    var rawCls = String(srcNode.getAttribute('class') || '');
+    var isHiddenBlock = srcNode.getAttribute('data-ho-hidden') === '1' || /\bhandout-hidden-block\b/.test(rawCls);
+    if (isHiddenBlock) {
+      if (stripComments || (forView && !forEdit)) return '';
+      var contentEl = srcNode.querySelector ? srcNode.querySelector('.handout-hidden-content') : null;
+      var innerNodes = contentEl ? (contentEl.childNodes || []) : (srcNode.childNodes || []);
+      var hiddenBuf = '';
+      for (var hi = 0; hi < innerNodes.length; hi++) {
+        var hChild = innerNodes[hi];
+        if (hChild.nodeType === 1 && /\bhandout-hidden-bar\b/.test(String(hChild.getAttribute('class') || ''))) {
+          continue;
+        }
+        hiddenBuf += serializeSanitizedNode(hChild, forView, autoLink, false, 'BODY', false, true);
+      }
+      if (!hiddenBuf.trim()) return '';
+      if (!forView) {
+        return formatSerializedComment(hiddenBuf);
+      }
+      return buildHiddenBlockHtml(hiddenBuf);
+    }
+    if (/\bhandout-hidden-bar\b/.test(rawCls)) return '';
 
     var tag = (srcNode.tagName || '').toUpperCase();
     if (DROP_CONTENT_TAGS[tag]) return '';
@@ -361,10 +433,14 @@
     var serializeKids = function (childInsideSpecial) {
       var buf = '';
       for (var i = 0; i < childNodes.length; i++) {
-        buf += serializeSanitizedNode(childNodes[i], forView, autoLink, childInsideSpecial, tag);
+        buf += serializeSanitizedNode(childNodes[i], forView, autoLink, childInsideSpecial, tag, forEdit, stripComments);
       }
       return buf;
     };
+
+    if (/\bhandout-hidden-content\b/.test(rawCls)) {
+      return serializeKids(insideLinkOrPre);
+    }
 
     // Unwrap disallowed tags, preserving safe inner content
     if (!ALLOWED_TAGS[tag]) {
@@ -420,6 +496,8 @@
 
   function sanitizeHandoutHtml(rawHtml, opts) {
     var forView = Boolean(opts && opts.forView);
+    var forEdit = Boolean(opts && opts.forEdit);
+    var stripComments = Boolean(opts && opts.stripComments);
     var autoLink = !opts || opts.autoLink !== false;
     var src = normalizeNewlines(rawHtml);
     if (!src.trim()) return '';
@@ -428,11 +506,15 @@
     if (!fragment.trim()) return '';
 
     if (typeof DOMParser === 'undefined') {
-      return fragment
+      var fallbackOut = fragment
         .replace(/<(script|style|iframe|object|embed|noscript|svg|math|form|head|title)[^>]*>[\s\S]*?<\/\1>/gi, '')
         .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
         .replace(/\s+style\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
         .replace(/\s+(href|src)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*'|\s*javascript:[^\s>]+)/gi, '');
+      if (stripComments || (forView && !forEdit)) {
+        fallbackOut = fallbackOut.replace(/<!--[\s\S]*?-->/g, '');
+      }
+      return fallbackOut;
     }
 
     var working = hasHtmlMarkup(fragment) ? fragment : sanitizePlainTextToHtml(fragment);
@@ -443,7 +525,7 @@
       var out = '';
       var kids = srcDoc.body ? (srcDoc.body.childNodes || []) : [];
       for (var i = 0; i < kids.length; i++) {
-        out += serializeSanitizedNode(kids[i], forView, autoLink, false, 'BODY');
+        out += serializeSanitizedNode(kids[i], forView, autoLink, false, 'BODY', forEdit, stripComments);
       }
       return normalizeNewlines(out);
     } catch (e) {
@@ -451,20 +533,30 @@
     }
   }
 
+  function stripHiddenComments(rawHtml) {
+    return sanitizeHandoutHtml(rawHtml, { forView: false, autoLink: false, stripComments: true });
+  }
+
   /* Add newlines only between adjacent block tags when HTML is single-line/minified; never remove user newlines */
   function insertBlockNewlinesIfCompact(html) {
     var s = normalizeNewlines(html);
     if (!s) return '';
-    // Keep existing newlines untouched; only insert '\n' where a closing/void block tag sits directly against an opening block tag
+    // Keep existing newlines untouched; only insert '\n' where a closing/void block tag or comment sits directly against a sibling block
     var blockNames = 'h[1-6]|p|div|ul|ol|li|dl|dt|dd|blockquote|pre|table|thead|tbody|tfoot|tr|caption|section|article|header|footer|aside|main|figure|figcaption|details|summary|address|hr';
     var reBetween = new RegExp('(</(?:' + blockNames + ')>|<hr>)(<(?:/)?(?:' + blockNames + ')(?:\\s[^>]*)?>)', 'gi');
     var reAfterOpen = new RegExp('(<(?:ul|ol|dl|blockquote|table|thead|tbody|tfoot|tr|section|article|header|footer|aside|main|figure|details)(?:\\s[^>]*)?>)(<(?:li|dt|dd|p|div|h[1-6]|thead|tbody|tfoot|tr|th|td|caption|summary|figcaption|blockquote|ul|ol|pre|hr)(?:\\s[^>]*)?>)', 'gi');
+    var reToComment = new RegExp('(</(?:' + blockNames + ')>|<hr>|-->)(<!--)', 'gi');
+    var reFromComment = new RegExp('(-->)(<(?:/)?(?:' + blockNames + ')(?:\\s[^>]*)?>)', 'gi');
     var prev = '';
     var cur = s;
     var guard = 0;
     while (cur !== prev && guard < 4) {
       prev = cur;
-      cur = cur.replace(reBetween, '$1\n$2').replace(reAfterOpen, '$1\n$2');
+      cur = cur
+        .replace(reBetween, '$1\n$2')
+        .replace(reAfterOpen, '$1\n$2')
+        .replace(reToComment, '$1\n$2')
+        .replace(reFromComment, '$1\n$2');
       guard++;
     }
     return cur;
@@ -628,6 +720,7 @@
     saveStoredHandout: saveStoredHandout,
     extractBodyFragment: extractBodyFragment,
     sanitizeHandoutHtml: sanitizeHandoutHtml,
+    stripHiddenComments: stripHiddenComments,
     formatHtmlFragment: formatHtmlFragment,
     extractCleanHtmlFromEditor: extractCleanHtmlFromEditor,
     highlightHtmlCode: highlightHtmlCode,

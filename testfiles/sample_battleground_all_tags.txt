@@ -20,6 +20,20 @@ GRID_ROWS=28
 # Accepted aliases: SQUARE_DPI, MAP_DPI, CELL_SIZE, SQUARE_PX (range 28-160)
 SQUARE_DPI=70
 
+# --- Scale & Grid Units ---
+# UNITS_PER_SQUARE: real-world distance represented by one grid square (range 0.01-10000, default 5)
+# Accepted aliases: UNITS_PER_SQUARE, UNIT_PER_SQUARE, UNITSPERSQUARE, UNITS_PER_SQ, UNIT_PER_SQ, SQUARE_UNITS
+UNITS_PER_SQUARE=5
+
+# UNIT_TYPE: measurement unit label (e.g. ft, m, yards, paces; optional)
+# Accepted aliases: UNIT_TYPE, UNITTYPE, UNIT_NAME, UNITNAME, UNITS_TYPE, UNIT
+UNIT_TYPE=ft
+
+# --- Bind Tokens to Grid ---
+# GRID_SNAP: 1 = bind/snap token positions to grid squares (default), 0 = free movement
+# Accepted aliases: GRID_SNAP, SNAP_TO_GRID, TOKEN_GRID_SNAP, BIND_GRID, BIND_TOKENS_TO_GRID
+GRID_SNAP=1
+
 # --- Grid Overlay Appearance ---
 # GRID_COLOR: 6-digit hex color (#RRGGBB)
 GRID_COLOR=#f8fafc
@@ -34,10 +48,10 @@ BG_COLOR=#18181b
 # Accepted aliases: BATTLEMAP_URL, MAP_URL, BG_URL (https://, http://, or relative images/...)
 BATTLEMAP_URL=https://example.com/assets/maps/sunken_citadel_courtyard.jpg
 
-# --- Tokens (PLAYERTOKEN for players, MONSTERTOKEN for monsters; legacy TOKEN also supported) ---
+# --- Tokens (PLAYERTOKEN for players, ENEMYTOKEN for enemies; legacy TOKEN also supported) ---
 # Format:
 # PLAYERTOKEN=Name | PlayerName(optional) | ImageURL | Size | ChessLocation | RingColor | Conditions | InitiativeMod | Notes
-# MONSTERTOKEN=Name | ImageURL | Size | ChessLocation | RingColor | Conditions | InitiativeMod | Notes
+# ENEMYTOKEN=Name | ImageURL | Size | ChessLocation | RingColor | Conditions | InitiativeMod | Notes
 # - Name: up to 48 chars (avoid '|' characters)
 # - PlayerName: optional (PLAYERTOKEN only), auto-assigns control to the matching logged-in player (case-insensitive)
 # - ImageURL: remote https:// or http:// URL, or relative images/... path
@@ -54,9 +68,9 @@ PLAYERTOKEN=Sir Rowan Vance | Rowan | https://example.com/assets/tokens/sir_rowa
 PLAYERTOKEN=Mira Solis | Mira | https://example.com/assets/tokens/mira_solis_mage.png | 1 | B9 | #10b981 | Invisible | 2 | High Elf Evoker, Arcane Staff (50% opacity)
 PLAYERTOKEN=Kestrel Ash |  | https://example.com/assets/tokens/kestrel_ash_rogue.png | 1 | F5 | #f59e0b | Poisoned | 3 | Halfling Scout, Twin Daggers
 PLAYERTOKEN=Brother Orin |  | https://example.com/assets/tokens/brother_orin_cleric.png | 1 | 4,11 | #06b6d4 |  | 1 | Dwarf Cleric placed via col,row coordinate
-MONSTERTOKEN=Ironbound Golem | https://example.com/assets/tokens/ironbound_golem.png | 2x2 | N10 | #8b5cf6 | Restrained,Stunned | 5 | Large 2x2 construct
-MONSTERTOKEN=Citadel Siege Ram | https://example.com/assets/tokens/siege_ram.png | 3 | T14 | #ec4899 | Dead | 8 | Huge 3x3 fallen prop (black & white)
-MONSTERTOKEN=Ancient Tide Wyrm | https://example.com/assets/tokens/ancient_tide_wyrm.png | 4 | Z4 | #ef4444 | Blinded,Frightened,Exhausted | 10 | Gargantuan 4x4 boss encounter
+ENEMYTOKEN=Ironbound Golem | https://example.com/assets/tokens/ironbound_golem.png | 2x2 | N10 | #8b5cf6 | Restrained,Stunned | 5 | Large 2x2 construct
+ENEMYTOKEN=Citadel Siege Ram | https://example.com/assets/tokens/siege_ram.png | 3 | T14 | #ec4899 | Dead | 8 | Huge 3x3 fallen prop (black & white)
+ENEMYTOKEN=Ancient Tide Wyrm | https://example.com/assets/tokens/ancient_tide_wyrm.png | 4 | Z4 | #ef4444 | Blinded,Frightened,Exhausted | 10 | Gargantuan 4x4 boss encounter
 
 # --- Map Items (FLOORITEM lays behind tokens; SKYITEM / SKYITEMS lays over tokens and fades hidden tokens to 50% opacity) ---
 # Format:

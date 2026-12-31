@@ -22,8 +22,41 @@
     return result - 1;
   }
 
-  function gridToChessCoord(gridX, gridY) {
-    return colIndexToLetters(gridX) + String(Math.max(1, Math.floor(gridY) + 1));
+  function gridToChessCoord(gridX, gridY, totalRows, heightCells) {
+    var gx = Math.round(Number(gridX) || 0);
+    var gy = Math.round(Number(gridY) || 0);
+    var h = Number(heightCells) > 0 ? Number(heightCells) : 1;
+    var rows = Number(totalRows);
+    if (isFinite(rows) && rows > 0) {
+      var rowNum = Math.round(rows - gy - (h - 1));
+      if (gx < 0 || rowNum < 1) {
+        return (gx + 1) + ',' + rowNum;
+      }
+      return colIndexToLetters(gx) + String(rowNum);
+    }
+    return colIndexToLetters(gx) + String(Math.max(1, gy + 1));
+  }
+
+  function formatCoordForFile(gridX, gridY, totalCols, totalRows, heightCells) {
+    var gx = Number(gridX) || 0;
+    var gy = Number(gridY) || 0;
+    var h = Number(heightCells) > 0 ? Number(heightCells) : 1;
+    var cols = Math.max(1, Number(totalCols) || 30);
+    var rows = Math.max(1, Number(totalRows) || 30);
+    var rowNum = rows - gy - (h - 1);
+    var isIntX = Math.abs(gx - Math.round(gx)) < 0.001;
+    var isIntY = Math.abs(gy - Math.round(gy)) < 0.001;
+    if (isIntX && isIntY) {
+      var rx = Math.round(gx);
+      var rRow = Math.round(rowNum);
+      if (rx >= 0 && rx < cols && rRow >= 1 && rRow <= rows) {
+        return colIndexToLetters(rx) + String(rRow);
+      }
+      return (rx + 1) + ',' + rRow;
+    }
+    var colOut = Math.round((gx + 1) * 100) / 100;
+    var rowOut = Math.round(rowNum * 100) / 100;
+    return colOut + ',' + rowOut;
   }
 
   function normalizeRotation(value) {
@@ -52,25 +85,66 @@
     return v === 'AD&D' ? 'AD&D' : 'D&D';
   }
 
-  function chessCoordToGrid(coord, maxCols, maxRows) {
+  function normalizeUnitsPerSquare(value) {
+    var n = Number(value);
+    if (!isFinite(n) || n <= 0) return 5;
+    if (n > 10000) n = 10000;
+    return Math.round(n * 10000) / 10000;
+  }
+
+  function normalizeUnitType(value) {
+    var s = stripOuterQuotes(value == null ? '' : value);
+    return sanitizeSingleLine(s, false).slice(0, 16);
+  }
+
+  function normalizeGridSnap(value) {
+    if (value === undefined || value === null || value === '') return true;
+    if (typeof value === 'boolean') return value;
+    var s = String(value).trim().toLowerCase();
+    if (s === '0' || s === 'false' || s === 'off' || s === 'no' || s === 'free' || s === 'unbound') return false;
+    return true;
+  }
+
+  function chessCoordToGrid(coord, totalCols, totalRows, opts) {
+    var cols = Math.max(1, Math.round(Number(totalCols) || 30));
+    var rows = Math.max(1, Math.round(Number(totalRows) || 30));
+    var w = opts && Number(opts.widthCells) > 0 ? Number(opts.widthCells) : 1;
+    var h = opts && Number(opts.heightCells) > 0 ? Number(opts.heightCells) : 1;
+    var allowOffMap = Boolean(opts && opts.allowOffMap);
+    var allowFloat = Boolean(opts && opts.allowFloat);
     var trimmed = String(coord || '').trim().toUpperCase();
-    var match = /^([A-Z]+)(\d+)$/.exec(trimmed);
+
+    function applyBounds(cx, cy) {
+      if (!allowFloat) {
+        cx = Math.round(cx);
+        cy = Math.round(cy);
+      } else {
+        cx = Math.round(cx * 100) / 100;
+        cy = Math.round(cy * 100) / 100;
+      }
+      if (!allowOffMap) {
+        cx = Math.max(0, Math.min(Math.max(0, cols - w), cx));
+        cy = Math.max(0, Math.min(Math.max(0, rows - h), cy));
+      } else {
+        cx = Math.max(-50, Math.min(cols + 50, cx));
+        cy = Math.max(-50, Math.min(rows + 50, cy));
+      }
+      return { gridX: cx, gridY: cy };
+    }
+
+    var match = /^([A-Z]+)(-?\d+(?:\.\d+)?)$/.exec(trimmed);
     if (match) {
       var col = lettersToColIndex(match[1]);
-      var row = parseInt(match[2], 10) - 1;
-      return {
-        gridX: Math.max(0, Math.min(maxCols - 1, col)),
-        gridY: Math.max(0, Math.min(maxRows - 1, row)),
-      };
+      var rowNum = parseFloat(match[2]);
+      return applyBounds(col, rows - rowNum - (h - 1));
     }
-    var numMatch = /^(\d+)\s*,\s*(\d+)$/.exec(trimmed);
+    var numMatch = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(trimmed);
     if (numMatch) {
-      return {
-        gridX: Math.max(0, Math.min(maxCols - 1, Math.max(0, parseInt(numMatch[1], 10) - 1))),
-        gridY: Math.max(0, Math.min(maxRows - 1, Math.max(0, parseInt(numMatch[2], 10) - 1))),
-      };
+      var colNum = parseFloat(numMatch[1]);
+      var rowNum2 = parseFloat(numMatch[2]);
+      return applyBounds(colNum - 1, rows - rowNum2 - (h - 1));
     }
-    return { gridX: 0, gridY: 0 };
+    return { gridX: 0, gridY: Math.max(0, rows - h) };
   }
 
   function clamp(n, min, max, fallback) {
@@ -142,6 +216,9 @@
       gridCols: 30,
       gridRows: 30,
       squareDpi: 70,
+      unitsPerSquare: 5,
+      unitType: '',
+      gridSnap: true,
       gridColor: C.getDefaultGridColor ? C.getDefaultGridColor() : '#ffffff',
       gridOpacity: 0.28,
       fogExtend: 0,
@@ -193,6 +270,33 @@
         case 'SQUARE_PX':
           config.squareDpi = clamp(Math.round(Number(val)), 28, 160, config.squareDpi);
           break;
+        case 'UNITS_PER_SQUARE':
+        case 'UNIT_PER_SQUARE':
+        case 'UNITSPERSQUARE':
+        case 'UNITS_PER_SQ':
+        case 'UNIT_PER_SQ':
+        case 'SQ_UNITS':
+        case 'SQUARE_UNITS':
+        case 'UNITS':
+          if (val !== '') {
+            config.unitsPerSquare = normalizeUnitsPerSquare(val);
+          }
+          break;
+        case 'UNIT_TYPE':
+        case 'UNITTYPE':
+        case 'UNIT_NAME':
+        case 'UNITNAME':
+        case 'UNITS_TYPE':
+        case 'UNIT':
+          config.unitType = normalizeUnitType(val);
+          break;
+        case 'GRID_SNAP':
+        case 'SNAP_TO_GRID':
+        case 'TOKEN_GRID_SNAP':
+        case 'BIND_GRID':
+        case 'BIND_TOKENS_TO_GRID':
+          config.gridSnap = normalizeGridSnap(val);
+          break;
         case 'GRID_COLOR':
           if (/^#[0-9a-fA-F]{6}$/.test(val)) {
             config.gridColor = val;
@@ -228,8 +332,9 @@
         case 'PLAYERTOKEN':
           pendingTokens.push({ raw: val, tokenType: 'player' });
           break;
+        case 'ENEMYTOKEN':
         case 'MONSTERTOKEN':
-          pendingTokens.push({ raw: val, tokenType: 'monster' });
+          pendingTokens.push({ raw: val, tokenType: 'enemy' });
           break;
         case 'TOKEN':
           pendingTokens.push({ raw: val, tokenType: 'player' });
@@ -275,11 +380,12 @@
       var rawSize = (parts[2 + off] || '1').toLowerCase().replace(/x\d+$/, '');
       var sizeCells = clamp(Math.round(Number(rawSize)), 1, 4, 1);
       var loc = parts[3 + off] || 'A1';
-      var pos = chessCoordToGrid(
-        loc,
-        Math.max(1, config.gridCols - sizeCells + 1),
-        Math.max(1, config.gridRows - sizeCells + 1)
-      );
+      var pos = chessCoordToGrid(loc, config.gridCols, config.gridRows, {
+        widthCells: sizeCells,
+        heightCells: sizeCells,
+        allowOffMap: true,
+        allowFloat: true,
+      });
       var ringColor = parts[4 + off] && /^#[0-9a-fA-F]{6}$/.test(parts[4 + off]) ? parts[4 + off] : '#d97706';
       var conditions = C.normalizeConditions ? C.normalizeConditions(parts[5 + off] || '') : [];
       var initiativeMod = 1;
@@ -322,11 +428,12 @@
       var wCells = sizeMatch ? clamp(Math.round(Number(sizeMatch[1])), 1, 12, 1) : clamp(Math.round(Number(rawISize)), 1, 12, 1);
       var hCells = sizeMatch ? clamp(Math.round(Number(sizeMatch[2])), 1, 12, wCells) : wCells;
       var iloc = iparts[3] || 'A1';
-      var ipos = chessCoordToGrid(
-        iloc,
-        Math.max(1, config.gridCols - wCells + 1),
-        Math.max(1, config.gridRows - hCells + 1)
-      );
+      var ipos = chessCoordToGrid(iloc, config.gridCols, config.gridRows, {
+        widthCells: wCells,
+        heightCells: hCells,
+        allowOffMap: true,
+        allowFloat: true,
+      });
       var p4 = iparts[4] !== undefined ? iparts[4].trim() : '';
       var p5 = iparts[5] !== undefined ? iparts[5] : '';
       var p4IsNum = p4 !== '' && /^-?\d+(?:\.\d+)?$/.test(p4);
@@ -430,7 +537,7 @@
 
   function isValidCoordToken(raw) {
     var trimmed = String(raw || '').trim().toUpperCase();
-    return /^[A-Z]+\d+$/.test(trimmed) || /^\d+\s*,\s*\d+$/.test(trimmed);
+    return /^[A-Z]+-?\d+(?:\.\d+)?$/.test(trimmed) || /^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(trimmed);
   }
 
   function parseFogRect(raw, maxCols, maxRows) {
@@ -464,16 +571,16 @@
     return out;
   }
 
-  function formatFogRect(r) {
+  function formatFogRect(r, totalRows) {
     if (!r) return '';
-    var a = gridToChessCoord(r.x1, r.y1);
-    var b = gridToChessCoord(r.x2, r.y2);
+    var a = gridToChessCoord(r.x1, r.y2, totalRows, 1);
+    var b = gridToChessCoord(r.x2, r.y1, totalRows, 1);
     return a === b ? a : (a + ':' + b);
   }
 
-  function formatFogRects(rects) {
+  function formatFogRects(rects, totalRows) {
     if (!Array.isArray(rects)) return '';
-    return rects.map(formatFogRect).filter(Boolean).join(', ');
+    return rects.map(function (r) { return formatFogRect(r, totalRows); }).filter(Boolean).join(', ');
   }
 
   function serializeMapConfigText(room, tokens, items, fogItems, ambience) {
@@ -484,7 +591,11 @@
       'ROOM_NAME=' + safeRoomName,
       'GRID_COLS=' + room.gridCols,
       'GRID_ROWS=' + room.gridRows,
+      '# Scale: SQUARE_DPI (px/sq), UNITS_PER_SQUARE (distance per square), UNIT_TYPE (measurement unit string, e.g. ft, m)',
       'SQUARE_DPI=' + room.cellSize,
+      'UNITS_PER_SQUARE=' + normalizeUnitsPerSquare(room.unitsPerSquare),
+      'UNIT_TYPE=' + normalizeUnitType(room.unitType),
+      'GRID_SNAP=' + (normalizeGridSnap(room.gridSnap) ? '1' : '0'),
       'GRID_COLOR=' + (room.gridColor || (C.getDefaultGridColor ? C.getDefaultGridColor() : '#ffffff')),
       'GRID_OPACITY=' + room.gridOpacity,
       'FOGEXTEND=' + normalizeFogExtend(room.fogExtend),
@@ -492,13 +603,14 @@
       'BG_COLOR=' + (room.bgColor || (C.getDefaultBgColor ? C.getDefaultBgColor() : '#000000')),
       'BATTLEMAP_URL=' + serializeImageRef(room.bgImageUrl || ''),
       '',
+      '# Coordinates start at bottom-left corner (A1).',
       '# PLAYERTOKEN = Name | PlayerName(optional) | ImageURL | Size | ChessLocation | RingColor | Conditions | InitiativeMod | Notes',
-      '# MONSTERTOKEN = Name | ImageURL | Size | ChessLocation | RingColor | Conditions | InitiativeMod | Notes',
+      '# ENEMYTOKEN = Name | ImageURL | Size | ChessLocation | RingColor | Conditions | InitiativeMod | Notes',
     ];
     var tokenLines = (tokens || []).map(function (t) {
-      var isMon = t.tokenType === 'monster';
-      var tag = isMon ? 'MONSTERTOKEN=' : 'PLAYERTOKEN=';
-      var coord = gridToChessCoord(t.gridX, t.gridY);
+      var isMon = t.tokenType === 'enemy';
+      var tag = isMon ? 'ENEMYTOKEN=' : 'PLAYERTOKEN=';
+      var coord = formatCoordForFile(t.gridX, t.gridY, room.gridCols, room.gridRows, t.sizeCells || 1);
       var safeName = sanitizeSingleLine(t.name || 'Token', true).slice(0, 48) || 'Token';
       var safeOwnerName = isMon ? '' : sanitizeSingleLine(t.ownerPlayerName || '', true).slice(0, 40);
       var safeNotes = sanitizeSingleLine(t.notes || '', true).slice(0, 200);
@@ -525,7 +637,7 @@
       : [];
     var itemLines = (items || []).map(function (it) {
       var itag = it.layer === 'sky' ? 'SKYITEM=' : 'FLOORITEM=';
-      var icoord = gridToChessCoord(it.gridX, it.gridY);
+      var icoord = formatCoordForFile(it.gridX, it.gridY, room.gridCols, room.gridRows, it.heightCells || 1);
       var safeIName = sanitizeSingleLine(it.name || 'Item', true).slice(0, 48) || 'Item';
       var safeINotes = sanitizeSingleLine(it.notes || '', true).slice(0, 200);
       var safeIImg = serializeImageRef(it.imageUrl || '');
@@ -547,7 +659,7 @@
     var fogLines = (fogItems || []).map(function (fi) {
       var safeFName = sanitizeSingleLine(fi.name || 'Fog Area', true).slice(0, 48) || 'Fog Area';
       var fStatus = fi.active ? '1' : '0';
-      var rectStr = formatFogRects(fi.rects);
+      var rectStr = formatFogRects(fi.rects, room.gridRows);
       if (!rectStr) return '';
       return 'FOGITEM=' + safeFName + ' | ' + fStatus + ' | ' + rectStr;
     }).filter(Boolean);
@@ -614,6 +726,8 @@
           gridCols: parsed.gridCols,
           gridRows: parsed.gridRows,
           squareDpi: parsed.squareDpi,
+          unitsPerSquare: parsed.unitsPerSquare,
+          unitType: parsed.unitType,
           tokenCount: parsed.tokens.length,
           bgColor: parsed.bgColor,
           battlemapUrl: parsed.battlemapUrl,
@@ -809,13 +923,14 @@
         outLines.push(keyRaw + '=' + resolvedBg);
       } else if (
         key === 'PLAYERTOKEN' ||
+        key === 'ENEMYTOKEN' ||
         key === 'MONSTERTOKEN' ||
         key === 'TOKEN' ||
         key === 'FLOORITEM' ||
         key === 'SKYITEM' ||
         key === 'SKYITEMS'
       ) {
-        var kind = (key === 'PLAYERTOKEN' || key === 'MONSTERTOKEN' || key === 'TOKEN') ? 'token' : 'item';
+        var kind = (key === 'PLAYERTOKEN' || key === 'ENEMYTOKEN' || key === 'MONSTERTOKEN' || key === 'TOKEN') ? 'token' : 'item';
         var isPlayerKey = (key === 'PLAYERTOKEN' || key === 'TOKEN');
         var parts = origLine.slice(eqIdx + 1).split('|');
         var imgIdx = hasPlayerOwnerSlot(parts, isPlayerKey) ? 2 : 1;
@@ -845,11 +960,15 @@
   global.VTT_MAPS = {
     colIndexToLetters: colIndexToLetters,
     gridToChessCoord: gridToChessCoord,
+    formatCoordForFile: formatCoordForFile,
     chessCoordToGrid: chessCoordToGrid,
     normalizeRotation: normalizeRotation,
     normalizeInitiativeMod: normalizeInitiativeMod,
     normalizeFogExtend: normalizeFogExtend,
     normalizeGame: normalizeGame,
+    normalizeUnitsPerSquare: normalizeUnitsPerSquare,
+    normalizeUnitType: normalizeUnitType,
+    normalizeGridSnap: normalizeGridSnap,
     parseFogRect: parseFogRect,
     parseFogRects: parseFogRects,
     formatFogRect: formatFogRect,

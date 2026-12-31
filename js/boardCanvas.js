@@ -22,6 +22,7 @@
       selectedFogId: null,
       fogItems: options.fogItems || [],
       dmFogOpacity: typeof options.dmFogOpacity === 'number' ? options.dmFogOpacity : 0.4,
+      showTokenNames: options.showTokenNames !== false,
       playerId: options.playerId,
       role: options.role,
       toolMode: 'move',
@@ -257,6 +258,13 @@
       return state.role !== 'dm';
     }
 
+    function isOutsideBoard(gx, gy, w, h, room) {
+      var r = room || state.room;
+      var cw = Math.max(1, Number(w) || 1);
+      var ch = Math.max(1, Number(h) || 1);
+      return (gx + cw <= 0) || (gx >= r.gridCols) || (gy + ch <= 0) || (gy >= r.gridRows);
+    }
+
     function cellInFogRect(gx, gy, r) {
       return gx >= r.x1 && gx <= r.x2 && gy >= r.y1 && gy <= r.y2;
     }
@@ -354,9 +362,9 @@
       return getCellFogFactor(cx, cy, nowMs) >= 0.98;
     }
 
-    function isHiddenMonsterForPlayer(token) {
+    function isHiddenEnemyForPlayer(token) {
       if (state.role === 'dm' || !token) return false;
-      if (token.tokenType !== 'monster') return false;
+      if (token.tokenType !== 'enemy') return false;
       var condIds = C.normalizeConditions ? C.normalizeConditions(token.conditions) : [];
       return condIds.indexOf('invisible') !== -1;
     }
@@ -370,7 +378,7 @@
       var hits = [];
       for (var i = state.tokens.length - 1; i >= 0; i--) {
         var t = state.tokens[i];
-        if (isHiddenMonsterForPlayer(t)) continue;
+        if (isHiddenEnemyForPlayer(t)) continue;
         if (isPlayerFogEnforced() && isTokenFullyUnderActiveFog(t)) continue;
         var span = t.sizeCells * state.room.cellSize;
         var x0 = t.gridX * state.room.cellSize;
@@ -469,6 +477,11 @@
         ctx.lineWidth = 2.5 / state.zoom;
         ctx.setLineDash([6 / state.zoom, 4 / state.zoom]);
         ctx.strokeRect(-w / 2, -h / 2, w, h);
+      } else if (state.role === 'dm' && isOutsideBoard(it.gridX, it.gridY, it.widthCells || 1, it.heightCells || 1)) {
+        ctx.strokeStyle = 'rgba(148,163,184,0.75)';
+        ctx.lineWidth = 1.5 / state.zoom;
+        ctx.setLineDash([5 / state.zoom, 4 / state.zoom]);
+        ctx.strokeRect(-w / 2, -h / 2, w, h);
       }
       ctx.restore();
     }
@@ -490,19 +503,29 @@
 
     function computeCellAtClient(cx, cy) {
       var w = clientToWorld(cx, cy);
+      var rawX = Math.floor(w.x / state.room.cellSize);
+      var rawY = Math.floor(w.y / state.room.cellSize);
       return {
         world: w,
-        gridX: Math.max(0, Math.min(Math.max(0, state.room.gridCols - 1), Math.floor(w.x / state.room.cellSize))),
-        gridY: Math.max(0, Math.min(Math.max(0, state.room.gridRows - 1), Math.floor(w.y / state.room.cellSize))),
+        rawGridX: rawX,
+        rawGridY: rawY,
+        gridX: Math.max(0, Math.min(Math.max(0, state.room.gridCols - 1), rawX)),
+        gridY: Math.max(0, Math.min(Math.max(0, state.room.gridRows - 1), rawY)),
       };
     }
 
     function computeDropCell(cx, cy, sizeCells) {
       var w = clientToWorld(cx, cy);
-      var maxX = Math.max(0, state.room.gridCols - sizeCells);
-      var maxY = Math.max(0, state.room.gridRows - sizeCells);
       var gx = Math.floor(w.x / state.room.cellSize - (sizeCells - 1) / 2);
       var gy = Math.floor(w.y / state.room.cellSize - (sizeCells - 1) / 2);
+      if (state.role === 'dm') {
+        return {
+          gridX: Math.max(-50, Math.min(state.room.gridCols + 50, gx)),
+          gridY: Math.max(-50, Math.min(state.room.gridRows + 50, gy)),
+        };
+      }
+      var maxX = Math.max(0, state.room.gridCols - sizeCells);
+      var maxY = Math.max(0, state.room.gridRows - sizeCells);
       return {
         gridX: Math.max(0, Math.min(maxX, gx)),
         gridY: Math.max(0, Math.min(maxY, gy)),
@@ -575,6 +598,10 @@
     }
 
     function updateCursor() {
+      if (drag && drag.mode === 'pan') {
+        canvas.style.cursor = 'grabbing';
+        return;
+      }
       if (movingItem) {
         canvas.style.cursor = 'move';
         return;
@@ -692,7 +719,7 @@
           ctx.fillText(colStr, cx, bh + 14);
         }
         for (var ri = 0; ri < room.gridRows; ri++) {
-          var rowStr = String(ri + 1);
+          var rowStr = String(room.gridRows - ri);
           var cy = (ri + 0.5) * room.cellSize;
           ctx.textAlign = 'right';
           ctx.fillText(rowStr, -10, cy);
@@ -708,17 +735,23 @@
             var ds = dt.sizeCells * room.cellSize;
             var tx = drag.targetGridX * room.cellSize;
             var ty = drag.targetGridY * room.cellSize;
+            var dtOut = isOutsideBoard(drag.targetGridX, drag.targetGridY, dt.sizeCells, dt.sizeCells, room);
             ctx.save();
-            ctx.fillStyle = 'rgba(245,158,11,0.24)';
-            ctx.strokeStyle = '#f59e0b';
-            ctx.lineWidth = 2.5 / state.zoom;
-            ctx.fillRect(tx, ty, ds, ds);
-            ctx.strokeRect(tx, ty, ds, ds);
+            if (room.gridSnap !== false || dtOut) {
+              ctx.fillStyle = dtOut ? 'rgba(148,163,184,0.18)' : 'rgba(245,158,11,0.24)';
+              ctx.strokeStyle = dtOut ? '#94a3b8' : '#f59e0b';
+              ctx.lineWidth = 2.5 / state.zoom;
+              if (dtOut) ctx.setLineDash([6 / state.zoom, 4 / state.zoom]);
+              ctx.fillRect(tx, ty, ds, ds);
+              ctx.strokeRect(tx, ty, ds, ds);
+              ctx.setLineDash([]);
+            }
             ctx.font = '700 12px "JetBrains Mono", monospace';
-            ctx.fillStyle = '#fcd34d';
+            ctx.fillStyle = dtOut ? '#cbd5e1' : '#fcd34d';
             ctx.textAlign = 'left';
             ctx.textBaseline = 'top';
-            ctx.fillText(M.gridToChessCoord(drag.targetGridX, drag.targetGridY), tx + 5, ty + 4);
+            var dragLbl = M.gridToChessCoord(drag.targetGridX, drag.targetGridY, room.gridRows, dt.sizeCells);
+            ctx.fillText(dtOut ? (dragLbl + ' (hidden)') : dragLbl, tx + 5, ty + 4);
             ctx.restore();
           }
         }
@@ -728,17 +761,21 @@
           var ps = dropPreview.sizeCells * room.cellSize;
           var px = dropPreview.gridX * room.cellSize;
           var py = dropPreview.gridY * room.cellSize;
+          var dpOut = isOutsideBoard(dropPreview.gridX, dropPreview.gridY, dropPreview.sizeCells, dropPreview.sizeCells, room);
           ctx.save();
-          ctx.fillStyle = 'rgba(16,185,129,0.24)';
-          ctx.strokeStyle = '#10b981';
+          ctx.fillStyle = dpOut ? 'rgba(148,163,184,0.2)' : 'rgba(16,185,129,0.24)';
+          ctx.strokeStyle = dpOut ? '#94a3b8' : '#10b981';
           ctx.lineWidth = 2.5 / state.zoom;
+          if (dpOut) ctx.setLineDash([6 / state.zoom, 4 / state.zoom]);
           ctx.fillRect(px, py, ps, ps);
           ctx.strokeRect(px, py, ps, ps);
+          ctx.setLineDash([]);
           ctx.font = '700 12px "JetBrains Mono", monospace';
-          ctx.fillStyle = '#6ee7b7';
+          ctx.fillStyle = dpOut ? '#e2e8f0' : '#6ee7b7';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'top';
-          ctx.fillText('+ ' + M.gridToChessCoord(dropPreview.gridX, dropPreview.gridY), px + 5, py + 4);
+          var dpLbl = '+ ' + M.gridToChessCoord(dropPreview.gridX, dropPreview.gridY, room.gridRows, dropPreview.sizeCells);
+          ctx.fillText(dpOut ? (dpLbl + ' (hidden)') : dpLbl, px + 5, py + 4);
           ctx.restore();
         }
 
@@ -746,12 +783,14 @@
         if (state.items && state.items.length > 0) {
           for (var fi = 0; fi < state.items.length; fi++) {
             var fit = state.items[fi];
+            if (state.role !== 'dm' && isOutsideBoard(fit.gridX, fit.gridY, fit.widthCells || 1, fit.heightCells || 1, room)) continue;
             if ((fit.layer || 'floor') === 'floor') {
-              var fitDim = movingItem && movingItem.itemId === fit.id;
+              var fitOut = state.role === 'dm' && isOutsideBoard(fit.gridX, fit.gridY, fit.widthCells || 1, fit.heightCells || 1, room);
+              var fitDim = (movingItem && movingItem.itemId === fit.id);
               var fitRotOverride = (rotatingItem && rotatingItem.itemId === fit.id) ? rotatingItem.targetRotation : undefined;
-              if (fitDim) { ctx.save(); ctx.globalAlpha = 0.35; }
+              if (fitDim || fitOut) { ctx.save(); ctx.globalAlpha = fitDim ? 0.35 : 0.72; }
               drawMapItem(ctx, fit, room.cellSize, state.selectedItemId === fit.id, fitRotOverride);
-              if (fitDim) ctx.restore();
+              if (fitDim || fitOut) ctx.restore();
             }
           }
         }
@@ -779,7 +818,9 @@
         var nowFog = performance.now();
         for (var i = 0; i < sorted.length; i++) {
           var token = sorted[i];
-          if (isHiddenMonsterForPlayer(token)) continue;
+          var tokOut = isOutsideBoard(token.gridX, token.gridY, token.sizeCells, token.sizeCells, room);
+          if (state.role !== 'dm' && tokOut) continue;
+          if (isHiddenEnemyForPlayer(token)) continue;
           if (playerFogOn && isTokenFullyUnderSolidFog(token, nowFog)) continue;
           var isDragged = drag && drag.mode === 'token' && drag.tokenId === token.id;
           var span = token.sizeCells * room.cellSize;
@@ -799,6 +840,7 @@
 
           ctx.save();
           if (underSky) ctx.globalAlpha = 0.5;
+          else if (tokOut && state.role === 'dm') ctx.globalAlpha = 0.72;
 
           if (isActive) {
             var pulse = 0.5 + 0.5 * Math.sin(time * 0.005);
@@ -861,6 +903,7 @@
           ctx.arc(tcx, tcy, rad, 0, Math.PI * 2);
           ctx.strokeStyle = isDead ? '#71717a' : tokenColor;
           ctx.lineWidth = Math.max(2.5, room.cellSize * 0.055);
+          if (tokOut && state.role === 'dm') ctx.setLineDash([6 / state.zoom, 4 / state.zoom]);
           ctx.stroke();
           ctx.restore();
 
@@ -887,7 +930,7 @@
             ctx.restore();
           }
 
-          if (room.showTokenNames !== false && token.name && !hideOverlaysForPlayer) {
+          if (state.showTokenNames !== false && token.name && !hideOverlaysForPlayer) {
             ctx.save();
             ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
             var tw = ctx.measureText(token.name).width;
@@ -910,12 +953,14 @@
         if (state.items && state.items.length > 0) {
           for (var ki = 0; ki < state.items.length; ki++) {
             var kit = state.items[ki];
+            if (state.role !== 'dm' && isOutsideBoard(kit.gridX, kit.gridY, kit.widthCells || 1, kit.heightCells || 1, room)) continue;
             if (kit.layer === 'sky') {
+              var kitOut = state.role === 'dm' && isOutsideBoard(kit.gridX, kit.gridY, kit.widthCells || 1, kit.heightCells || 1, room);
               var kitDim = movingItem && movingItem.itemId === kit.id;
               var kitRotOverride = (rotatingItem && rotatingItem.itemId === kit.id) ? rotatingItem.targetRotation : undefined;
-              if (kitDim) { ctx.save(); ctx.globalAlpha = 0.35; }
+              if (kitDim || kitOut) { ctx.save(); ctx.globalAlpha = kitDim ? 0.35 : 0.72; }
               drawMapItem(ctx, kit, room.cellSize, state.selectedItemId === kit.id, kitRotOverride);
-              if (kitDim) ctx.restore();
+              if (kitDim || kitOut) ctx.restore();
             }
           }
         }
@@ -928,6 +973,7 @@
             var mh = (mItem.heightCells || 1) * room.cellSize;
             var mx = movingItem.targetGridX * room.cellSize;
             var my = movingItem.targetGridY * room.cellSize;
+            var mOut = isOutsideBoard(movingItem.targetGridX, movingItem.targetGridY, mItem.widthCells || 1, mItem.heightCells || 1, room);
             var mRot = normalizeRotation(mItem.rotation || 0);
             var mEntry = getImage(mItem.imageUrl, false);
             ctx.save();
@@ -941,9 +987,9 @@
               ctx.fillRect(-mw / 2, -mh / 2, mw, mh);
             }
             ctx.globalAlpha = 1;
-            ctx.fillStyle = 'rgba(245,158,11,0.16)';
+            ctx.fillStyle = mOut ? 'rgba(148,163,184,0.16)' : 'rgba(245,158,11,0.16)';
             ctx.fillRect(-mw / 2, -mh / 2, mw, mh);
-            ctx.strokeStyle = '#f59e0b';
+            ctx.strokeStyle = mOut ? '#94a3b8' : '#f59e0b';
             ctx.lineWidth = 2.5 / state.zoom;
             ctx.setLineDash([6 / state.zoom, 4 / state.zoom]);
             ctx.strokeRect(-mw / 2, -mh / 2, mw, mh);
@@ -951,10 +997,11 @@
             ctx.restore();
             ctx.save();
             ctx.font = '700 12px "JetBrains Mono", monospace';
-            ctx.fillStyle = '#fcd34d';
+            ctx.fillStyle = mOut ? '#e2e8f0' : '#fcd34d';
             ctx.textAlign = 'left';
             ctx.textBaseline = 'top';
-            ctx.fillText('MOVE -> ' + M.gridToChessCoord(movingItem.targetGridX, movingItem.targetGridY), mx + 5, my + 4);
+            var mvCoord = M.gridToChessCoord(movingItem.targetGridX, movingItem.targetGridY, room.gridRows, mItem.heightCells || 1);
+            ctx.fillText('MOVE -> ' + mvCoord + (mOut ? ' (hidden)' : ''), mx + 5, my + 4);
             ctx.restore();
           }
         }
@@ -1156,7 +1203,7 @@
           ctx.setLineDash([6 / state.zoom, 4 / state.zoom]);
           ctx.strokeRect(dfx, dfy, dfw, dfh);
           ctx.setLineDash([]);
-          var dfLabel = (appendFogItemId ? '+ ' : 'FOG ') + M.gridToChessCoord(dx1, dy1) + (dx1 === dx2 && dy1 === dy2 ? '' : ':' + M.gridToChessCoord(dx2, dy2));
+          var dfLabel = (appendFogItemId ? '+ ' : 'FOG ') + M.gridToChessCoord(dx1, dy2, room.gridRows, 1) + (dx1 === dx2 && dy1 === dy2 ? '' : ':' + M.gridToChessCoord(dx2, dy1, room.gridRows, 1));
           ctx.font = '700 12px "JetBrains Mono", monospace';
           ctx.fillStyle = '#fde68a';
           ctx.textAlign = 'left';
@@ -1274,12 +1321,17 @@
       }
       var iw = mit.widthCells || 1;
       var ih = mit.heightCells || 1;
-      var maxX = Math.max(0, state.room.gridCols - iw);
-      var maxY = Math.max(0, state.room.gridRows - ih);
       var gx = Math.floor(wx / state.room.cellSize - (iw - 1) / 2);
       var gy = Math.floor(wy / state.room.cellSize - (ih - 1) / 2);
-      movingItem.targetGridX = Math.max(0, Math.min(maxX, gx));
-      movingItem.targetGridY = Math.max(0, Math.min(maxY, gy));
+      if (state.role === 'dm') {
+        movingItem.targetGridX = Math.max(-50, Math.min(state.room.gridCols + 50, gx));
+        movingItem.targetGridY = Math.max(-50, Math.min(state.room.gridRows + 50, gy));
+      } else {
+        var maxX = Math.max(0, state.room.gridCols - iw);
+        var maxY = Math.max(0, state.room.gridRows - ih);
+        movingItem.targetGridX = Math.max(0, Math.min(maxX, gx));
+        movingItem.targetGridY = Math.max(0, Math.min(maxY, gy));
+      }
       return mit;
     }
 
@@ -1339,6 +1391,28 @@
 
     function onPointerDown(e) {
       clearLongPress();
+      if (e.button === 1) {
+        e.preventDefault();
+        try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+        panAnim = null;
+        var midWorld = clientToWorld(e.clientX, e.clientY);
+        drag = {
+          mode: 'pan',
+          startClientX: e.clientX,
+          startClientY: e.clientY,
+          startPanX: state.panX,
+          startPanY: state.panY,
+          pointerWorldX: midWorld.x,
+          pointerWorldY: midWorld.y,
+          offsetWorldX: 0,
+          offsetWorldY: 0,
+          targetGridX: 0,
+          targetGridY: 0,
+          hasMoved: false,
+        };
+        updateCursor();
+        return;
+      }
       if (movingItem) {
         if (e.button === 2) {
           cancelMoveAt = Date.now();
@@ -1410,9 +1484,8 @@
       var info = computeCellAtClient(e.clientX, e.clientY);
       var hit = findTokenAtWorld(info.world.x, info.world.y);
 
-      var isPing = e.button === 1 || (e.button === 0 && (state.toolMode === 'ping' || e.altKey));
+      var isPing = e.button === 0 && (state.toolMode === 'ping' || e.altKey);
       if (isPing && options.onPingMap) {
-        if (e.button === 1) e.preventDefault();
         var col = Math.max(0, Math.min(state.room.gridCols, info.world.x / state.room.cellSize));
         var row = Math.max(0, Math.min(state.room.gridRows, info.world.y / state.room.cellSize));
         options.onPingMap(col, row, { focusPlayers: false });
@@ -1449,8 +1522,8 @@
           options.onDmContextMenu({
             clientX: sx,
             clientY: sy,
-            gridX: info.gridX,
-            gridY: info.gridY,
+            gridX: info.rawGridX,
+            gridY: info.rawGridY,
             token: state.toolMode === 'fog' ? null : (lpTokens[0] || null),
             tokens: lpTokens,
             item: state.toolMode === 'fog' ? null : (lpItems[0] || null),
@@ -1519,6 +1592,14 @@
         }
       }
       var w = clientToWorld(e.clientX, e.clientY);
+      if (drag && drag.mode === 'pan') {
+        var pdx = e.clientX - drag.startClientX;
+        var pdy = e.clientY - drag.startClientY;
+        if (Math.hypot(pdx, pdy) > 3) drag.hasMoved = true;
+        state.panX = drag.startPanX + pdx;
+        state.panY = drag.startPanY + pdy;
+        return;
+      }
       if (movingItem) {
         updateMovingItemTarget(w.x, w.y);
         updateCursor();
@@ -1562,16 +1643,31 @@
         if (!tok) return;
         drag.pointerWorldX = w.x;
         drag.pointerWorldY = w.y;
-        var maxX = Math.max(0, state.room.gridCols - tok.sizeCells);
-        var maxY = Math.max(0, state.room.gridRows - tok.sizeCells);
-        drag.targetGridX = Math.max(0, Math.min(maxX, Math.round((w.x - drag.offsetWorldX) / state.room.cellSize)));
-        drag.targetGridY = Math.max(0, Math.min(maxY, Math.round((w.y - drag.offsetWorldY) / state.room.cellSize)));
+        var rawTX = (w.x - drag.offsetWorldX) / state.room.cellSize;
+        var rawTY = (w.y - drag.offsetWorldY) / state.room.cellSize;
+        var snapOn = state.room.gridSnap !== false;
+        var nextTX = snapOn ? Math.round(rawTX) : Math.round(rawTX * 100) / 100;
+        var nextTY = snapOn ? Math.round(rawTY) : Math.round(rawTY * 100) / 100;
+        if (state.role === 'dm') {
+          drag.targetGridX = Math.max(-50, Math.min(state.room.gridCols + 50, nextTX));
+          drag.targetGridY = Math.max(-50, Math.min(state.room.gridRows + 50, nextTY));
+        } else {
+          var maxX = Math.max(0, state.room.gridCols - tok.sizeCells);
+          var maxY = Math.max(0, state.room.gridRows - tok.sizeCells);
+          drag.targetGridX = Math.max(0, Math.min(maxX, nextTX));
+          drag.targetGridY = Math.max(0, Math.min(maxY, nextTY));
+        }
       }
     }
 
     function onPointerUp(e) {
       clearLongPress();
       try { if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      if (drag && drag.mode === 'pan') {
+        drag = null;
+        updateCursor();
+        return;
+      }
       if (pendingPing && e.pointerId === pendingPing.pointerId) {
         var pp = pendingPing;
         clearPendingPing();
@@ -1657,8 +1753,8 @@
       options.onDmContextMenu({
         clientX: e.clientX,
         clientY: e.clientY,
-        gridX: info.gridX,
-        gridY: info.gridY,
+        gridX: info.rawGridX,
+        gridY: info.rawGridY,
         token: state.toolMode === 'fog' ? null : hit,
         tokens: hitTokens,
         item: state.toolMode === 'fog' ? null : (hitItems[0] || null),
@@ -1948,6 +2044,7 @@
           syncFogAnimState(state.fogItems);
         }
         if (typeof patch.dmFogOpacity === 'number') state.dmFogOpacity = Math.max(0, Math.min(1, patch.dmFogOpacity));
+        if (patch.showTokenNames !== undefined) state.showTokenNames = Boolean(patch.showTokenNames);
         if (patch.localColor) state.localColor = patch.localColor;
         if (patch.activeTokenId !== undefined) state.activeTokenId = patch.activeTokenId;
         if (patch.selectedTokenId !== undefined) state.selectedTokenId = patch.selectedTokenId;
