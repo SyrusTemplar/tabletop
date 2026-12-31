@@ -54,6 +54,7 @@
     measureLine: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="18" x2="20" y2="6"/><circle cx="4" cy="18" r="2" fill="currentColor"/><circle cx="20" cy="6" r="2" fill="currentColor"/></svg>',
     measureCircle: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><line x1="12" y1="12" x2="19.5" y2="9.2" stroke-dasharray="2.5 2.5"/></svg>',
     measureCone: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 18.2 5.2A16 16 0 0 1 18.2 18.8Z"/><circle cx="4" cy="12" r="1.7" fill="currentColor"/><line x1="4" y1="12" x2="19.5" y2="12" stroke-dasharray="2.5 2.5"/></svg>',
+    measureBeam: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="4,7 20,7 20,17 4,17"/><circle cx="4" cy="12" r="1.5" fill="currentColor"/><circle cx="20" cy="12" r="1.5" fill="currentColor"/></svg>',
   };
 
   function getRoot() {
@@ -683,6 +684,14 @@
       } catch (e) {}
       return 60;
     })();
+    var measureBeamWidth = (function () {
+      try {
+        var saved = Number(localStorage.getItem('vtt_measure_beam_width'));
+        if (isFinite(saved) && saved >= 0.1 && saved <= 500) return Math.round(saved * 10) / 10;
+      } catch (e) {}
+      var defUps = (state && state.room && Number(state.room.unitsPerSquare) > 0) ? Number(state.room.unitsPerSquare) : 5;
+      return defUps;
+    })();
     var drawMenuOpen = false;
     var sidebarOpen = true;
     var handoutsDrawerOpen = false;
@@ -855,6 +864,7 @@
       '              <span class="draw-menu-caret">' + SVG.chevronUp + '</span>' +
       '            </button>' +
       '            <div id="measure-menu-popover" class="draw-menu-popover hidden" role="menu" aria-label="Measuring tools">' +
+      '              <button id="tool-measure-beam" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="' + (isDm ? 'Beam range (' + measureBeamWidth + ' wide — Click to set thickness; Ctrl+Click to share)' : 'Beam range (' + measureBeamWidth + ' wide — Click to set thickness)') + '">' + SVG.measureBeam + '<span>Beam</span></button>' +
       '              <button id="tool-measure-cone" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="' + (isDm ? 'Cone range (' + measureConeAngle + '° — Click to set angle; Ctrl+Click to share)' : 'Cone range (' + measureConeAngle + '° — Click to set angle)') + '">' + SVG.measureCone + '<span>Cone</span></button>' +
       '              <button id="tool-measure-circle" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="' + (isDm ? 'Circular range (Click center, move, click to stop; Ctrl+Click to share)' : 'Circular range (Click center, move, click to stop)') + '">' + SVG.measureCircle + '<span>Circle</span></button>' +
       '              <button id="tool-measure-line" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="' + (isDm ? 'Linear distance (Click origin, move, click to stop; Ctrl+Click to share)' : 'Linear distance (Click origin, move, click to stop)') + '">' + SVG.measureLine + '<span>Line</span></button>' +
@@ -867,9 +877,9 @@
       '              <span class="draw-menu-caret">' + SVG.chevronUp + '</span>' +
       '            </button>' +
       '            <div id="draw-menu-popover" class="draw-menu-popover hidden" role="menu" aria-label="Drawing tools">' +
-      '              <button id="tool-line" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw line">' + SVG.line + '<span>Line</span></button>' +
-      '              <button id="tool-circle" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw circle">' + SVG.circle + '<span>Circle</span></button>' +
       '              <button id="tool-rect" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw rectangle">' + SVG.rect + '<span>Rectangle</span></button>' +
+      '              <button id="tool-circle" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw circle">' + SVG.circle + '<span>Circle</span></button>' +
+      '              <button id="tool-line" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw line">' + SVG.line + '<span>Line</span></button>' +
       '              <div class="draw-menu-sep"></div>' +
       '              <button id="tool-clear-shapes" type="button" class="btn sm ghost draw-menu-item danger-item" role="menuitem" title="' + (isDm ? 'Clear all drawings on map' : 'Clear your drawings') + '">' + SVG.trash + '<span>Clear</span></button>' +
       '            </div>' +
@@ -1310,7 +1320,17 @@
       },
       onMeasureUpdate: isDm
         ? function (m) {
-            sendMsg({ type: 'measure:update', kind: m.kind, x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, offsetCells: m.offsetCells || 0, coneAngle: m.coneAngle || 0 });
+            sendMsg({
+              type: 'measure:update',
+              kind: m.kind,
+              x1: m.x1,
+              y1: m.y1,
+              x2: m.x2,
+              y2: m.y2,
+              offsetCells: m.offsetCells || 0,
+              coneAngle: m.coneAngle || 0,
+              beamWidthCells: m.beamWidthCells || 0,
+            });
           }
         : null,
       onMeasureClear: isDm
@@ -8925,6 +8945,8 @@
       closePlayerSelectMenu();
       var coneModalRoot = document.getElementById('cone-angle-modal-root');
       if (coneModalRoot) coneModalRoot.innerHTML = '';
+      var beamModalRoot = document.getElementById('beam-width-modal-root');
+      if (beamModalRoot) beamModalRoot.innerHTML = '';
       clearTimeout(handoutTypingTimer);
       clearTimeout(initModalFadeTimer);
       clearTimeout(ambienceVolTimer);
@@ -9007,20 +9029,24 @@
         var el = document.getElementById('tool-' + t);
         if (el) el.className = 'btn sm ' + (mode === t ? 'active-chip' : 'ghost');
       });
-      var isMeasureTool = mode === 'measure-line' || mode === 'measure-circle' || mode === 'measure-cone';
+      var isMeasureTool = mode === 'measure-line' || mode === 'measure-circle' || mode === 'measure-cone' || mode === 'measure-beam';
       var mLineEl = document.getElementById('tool-measure-line');
       var mCircleEl = document.getElementById('tool-measure-circle');
       var mConeEl = document.getElementById('tool-measure-cone');
+      var mBeamEl = document.getElementById('tool-measure-beam');
       if (mLineEl) mLineEl.className = 'btn sm draw-menu-item ' + (mode === 'measure-line' ? 'active-chip' : 'ghost');
       if (mCircleEl) mCircleEl.className = 'btn sm draw-menu-item ' + (mode === 'measure-circle' ? 'active-chip' : 'ghost');
       if (mConeEl) mConeEl.className = 'btn sm draw-menu-item ' + (mode === 'measure-cone' ? 'active-chip' : 'ghost');
+      if (mBeamEl) mBeamEl.className = 'btn sm draw-menu-item ' + (mode === 'measure-beam' ? 'active-chip' : 'ghost');
       var measureTrigger = document.getElementById('tool-measure-menu');
       var measureIcon = document.getElementById('tool-measure-icon');
       if (measureTrigger) measureTrigger.className = 'btn sm ' + (isMeasureTool ? 'active-chip' : 'ghost');
       if (measureIcon) {
-        measureIcon.innerHTML = mode === 'measure-line'
-          ? SVG.measureLine
-          : (mode === 'measure-circle' ? SVG.measureCircle : (mode === 'measure-cone' ? SVG.measureCone : SVG.ruler));
+        measureIcon.innerHTML = mode === 'measure-beam'
+          ? SVG.measureBeam
+          : (mode === 'measure-cone'
+            ? SVG.measureCone
+            : (mode === 'measure-circle' ? SVG.measureCircle : (mode === 'measure-line' ? SVG.measureLine : SVG.ruler)));
       }
       var isDrawTool = mode === 'line' || mode === 'circle' || mode === 'rect';
       ['line', 'circle', 'rect'].forEach(function (t) {
@@ -9031,6 +9057,78 @@
       var drawIcon = document.getElementById('tool-draw-icon');
       if (drawTrigger) drawTrigger.className = 'btn sm ' + (isDrawTool ? 'active-chip' : 'ghost');
       if (drawIcon) drawIcon.innerHTML = isDrawTool ? SVG[mode] : SVG.pencil;
+    }
+    function openBeamWidthModal(onApply) {
+      var modalRoot = document.getElementById('beam-width-modal-root');
+      if (!modalRoot) {
+        modalRoot = document.createElement('div');
+        modalRoot.id = 'beam-width-modal-root';
+        document.body.appendChild(modalRoot);
+      }
+      function closeBeamModal() {
+        window.removeEventListener('keydown', onBeamKey, true);
+        modalRoot.innerHTML = '';
+      }
+      function onBeamKey(ev) {
+        if (ev.key === 'Escape') {
+          ev.stopPropagation();
+          closeBeamModal();
+        }
+      }
+      window.addEventListener('keydown', onBeamKey, true);
+      var currentUps = (M && M.normalizeUnitsPerSquare) ? M.normalizeUnitsPerSquare(state.room && state.room.unitsPerSquare) : 5;
+      var unitStr = (M && M.normalizeUnitType) ? M.normalizeUnitType(state.room && state.room.unitType) : String((state.room && state.room.unitType) || '').trim();
+      var unitSuffix = unitStr ? (' ' + unitStr) : '';
+      var unitLabel = unitStr ? ('in ' + unitStr) : 'in map units';
+      modalRoot.innerHTML =
+        '<div id="beam-bg" class="init-modal-backdrop">' +
+        '  <div class="init-modal" style="max-width:340px" role="dialog" aria-modal="true" aria-label="Set beam measure thickness">' +
+        '    <div class="init-modal-head">' +
+        '      <div>' +
+        '        <div style="font-size:14px;font-weight:700;color:var(--color-accent)">Beam Measure Thickness</div>' +
+        '        <div class="muted-note" style="font-size:11px">Thickness ' + C.escapeHtml(unitLabel) + ' (e.g. ' + currentUps + unitSuffix + ' = 1 square)</div>' +
+        '      </div>' +
+        '      <button id="beam-close" type="button" class="btn ghost icon sm" title="Cancel" aria-label="Cancel">' + SVG.x + '</button>' +
+        '    </div>' +
+        '    <form id="beam-form" class="init-modal-body">' +
+        '      <div>' +
+        '        <label class="field-label muted" for="beam-width-input">Thickness' + C.escapeHtml(unitSuffix ? ' (' + unitStr + ')' : '') + '</label>' +
+        '        <input id="beam-width-input" class="input sm mono" type="number" min="0.1" max="500" step="any" required value="' + C.escapeHtml(String(measureBeamWidth)) + '">' +
+        '      </div>' +
+        '      <div class="row-between" style="gap:8px;padding-top:4px">' +
+        '        <button id="beam-cancel" type="button" class="btn sm surface">Cancel</button>' +
+        '        <button type="submit" class="btn sm primary">Apply Beam</button>' +
+        '      </div>' +
+        '    </form>' +
+        '  </div>' +
+        '</div>';
+      document.getElementById('beam-bg').addEventListener('click', function (ev) {
+        if (ev.target.id === 'beam-bg') closeBeamModal();
+      });
+      document.getElementById('beam-close').addEventListener('click', closeBeamModal);
+      document.getElementById('beam-cancel').addEventListener('click', closeBeamModal);
+      var widthInp = document.getElementById('beam-width-input');
+      if (widthInp) {
+        widthInp.focus();
+        widthInp.select();
+      }
+      document.getElementById('beam-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var raw = Number(widthInp ? widthInp.value : measureBeamWidth);
+        var nextWidth = isFinite(raw) ? Math.max(0.1, Math.min(500, Math.round(raw * 10) / 10)) : currentUps;
+        measureBeamWidth = nextWidth;
+        try { localStorage.setItem('vtt_measure_beam_width', String(nextWidth)); } catch (e) {}
+        var nextCells = Math.max(0.05, nextWidth / currentUps);
+        board.setBeamWidth(nextWidth, nextCells);
+        var beamBtn = document.getElementById('tool-measure-beam');
+        if (beamBtn) {
+          beamBtn.title = isDm
+            ? ('Beam range (' + nextWidth + (unitStr ? ' ' + unitStr : ' units') + ' wide — Click to set thickness; Ctrl+Click to share)')
+            : ('Beam range (' + nextWidth + (unitStr ? ' ' + unitStr : ' units') + ' wide — Click to set thickness)');
+        }
+        closeBeamModal();
+        if (typeof onApply === 'function') onApply(nextWidth);
+      });
     }
     function openConeAngleModal(onApply) {
       var modalRoot = document.getElementById('cone-angle-modal-root');
@@ -9100,6 +9198,8 @@
       });
     }
     board.setConeAngle(measureConeAngle);
+    var initialUps = (M && M.normalizeUnitsPerSquare) ? M.normalizeUnitsPerSquare(state.room && state.room.unitsPerSquare) : 5;
+    board.setBeamWidth(measureBeamWidth, measureBeamWidth / initialUps);
     document.getElementById('tool-move').addEventListener('click', function () { setActiveTool('move'); setMeasureMenuOpen(false); setDrawMenuOpen(false); });
     document.getElementById('tool-pan').addEventListener('click', function () { setActiveTool('pan'); setMeasureMenuOpen(false); setDrawMenuOpen(false); });
     document.getElementById('tool-ping').addEventListener('click', function () { setActiveTool('ping'); setMeasureMenuOpen(false); setDrawMenuOpen(false); });
@@ -9107,8 +9207,13 @@
       e.stopPropagation();
       setMeasureMenuOpen(!measureMenuOpen);
     });
-    document.getElementById('tool-measure-line').addEventListener('click', function () { setActiveTool('measure-line'); setMeasureMenuOpen(false); });
-    document.getElementById('tool-measure-circle').addEventListener('click', function () { setActiveTool('measure-circle'); setMeasureMenuOpen(false); });
+    document.getElementById('tool-measure-beam').addEventListener('click', function () {
+      setMeasureMenuOpen(false);
+      board.cancelMeasure();
+      openBeamWidthModal(function () {
+        setActiveTool('measure-beam');
+      });
+    });
     document.getElementById('tool-measure-cone').addEventListener('click', function () {
       setMeasureMenuOpen(false);
       board.cancelMeasure();
@@ -9116,6 +9221,8 @@
         setActiveTool('measure-cone');
       });
     });
+    document.getElementById('tool-measure-circle').addEventListener('click', function () { setActiveTool('measure-circle'); setMeasureMenuOpen(false); });
+    document.getElementById('tool-measure-line').addEventListener('click', function () { setActiveTool('measure-line'); setMeasureMenuOpen(false); });
     document.getElementById('tool-draw-menu').addEventListener('click', function (e) {
       e.stopPropagation();
       setDrawMenuOpen(!drawMenuOpen);

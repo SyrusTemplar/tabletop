@@ -41,6 +41,8 @@
     var dropPreview = null;
     var activeMeasure = null;
     var measureConeAngle = 60;
+    var measureBeamWidthUnits = 5;
+    var measureBeamWidthCells = 1;
     var cancelMeasureAt = 0;
     var remoteMeasures = Object.create(null);
     var lastMeasureEmitAt = 0;
@@ -547,11 +549,18 @@
       if (mode === 'measure-line') return 'line';
       if (mode === 'measure-circle') return 'circle';
       if (mode === 'measure-cone') return 'cone';
+      if (mode === 'measure-beam') return 'beam';
       return null;
     }
 
     function isMeasureTool(mode) {
       return measureToolKind(mode) !== null;
+    }
+
+    function getBeamWidthCells() {
+      if (measureBeamWidthCells > 0) return measureBeamWidthCells;
+      var ups = (M && M.normalizeUnitsPerSquare) ? M.normalizeUnitsPerSquare(state.room && state.room.unitsPerSquare) : 5;
+      return Math.max(0.05, measureBeamWidthUnits / ups);
     }
 
     function normalizeConeAngle(val) {
@@ -593,11 +602,12 @@
       return formatted;
     }
 
-    function updateConeOriginForCursor(m, cursorX, cursorY) {
+    function updateDirectedMeasureOriginForCursor(m, cursorX, cursorY) {
       m.x2 = cursorX;
       m.y2 = cursorY;
-      if (m.kind !== 'cone' || !(m.anchorRadiusCells > 0)) {
+      if ((m.kind !== 'cone' && m.kind !== 'beam') || !(m.anchorRadiusCells > 0)) {
         m.coneCollapsed = false;
+        m.beamCollapsed = false;
         return;
       }
       var dx = cursorX - m.anchorX;
@@ -608,7 +618,9 @@
         m.x1 = m.anchorX + Math.cos(theta) * m.anchorRadiusCells;
         m.y1 = m.anchorY + Math.sin(theta) * m.anchorRadiusCells;
       }
-      m.coneCollapsed = dist <= m.anchorRadiusCells;
+      var isCollapsed = dist <= m.anchorRadiusCells;
+      if (m.kind === 'cone') m.coneCollapsed = isCollapsed;
+      if (m.kind === 'beam') m.beamCollapsed = isCollapsed;
     }
 
     function flushMeasureEmit() {
@@ -618,7 +630,8 @@
       }
       if (!activeMeasure || !activeMeasure.shared || !options.onMeasureUpdate) return;
       lastMeasureEmitAt = performance.now();
-      var collapsed = activeMeasure.kind === 'cone' && Boolean(activeMeasure.coneCollapsed);
+      var collapsed = (activeMeasure.kind === 'cone' && Boolean(activeMeasure.coneCollapsed)) ||
+                      (activeMeasure.kind === 'beam' && Boolean(activeMeasure.beamCollapsed));
       options.onMeasureUpdate({
         kind: activeMeasure.kind,
         x1: activeMeasure.x1,
@@ -627,6 +640,7 @@
         y2: collapsed ? activeMeasure.y1 : activeMeasure.y2,
         offsetCells: activeMeasure.kind === 'circle' ? (activeMeasure.offsetCells || 0) : 0,
         coneAngle: activeMeasure.kind === 'cone' ? normalizeConeAngle(activeMeasure.coneAngle) : 0,
+        beamWidthCells: activeMeasure.kind === 'beam' ? Math.max(0.05, Number(activeMeasure.beamWidthCells) || 1) : 0,
       });
     }
 
@@ -778,6 +792,47 @@
           ctx.stroke();
           ctx.restore();
         }
+      } else if (m.kind === 'beam') {
+        if (!m.beamCollapsed && radiusPx > 0.5) {
+          var bwCells = Math.max(0.05, Number(m.beamWidthCells) || 1);
+          var halfWPx = (bwCells * cs) / 2;
+          var bdx = x2 - x1;
+          var bdy = y2 - y1;
+          var bLen = Math.hypot(bdx, bdy);
+          if (bLen > 0.1) {
+            var nx = -bdy / bLen;
+            var ny = bdx / bLen;
+            var c1x = x1 + nx * halfWPx;
+            var c1y = y1 + ny * halfWPx;
+            var c2x = x2 + nx * halfWPx;
+            var c2y = y2 + ny * halfWPx;
+            var c3x = x2 - nx * halfWPx;
+            var c3y = y2 - ny * halfWPx;
+            var c4x = x1 - nx * halfWPx;
+            var c4y = y1 - ny * halfWPx;
+
+            ctx.beginPath();
+            ctx.moveTo(c1x, c1y);
+            ctx.lineTo(c2x, c2y);
+            ctx.lineTo(c3x, c3y);
+            ctx.lineTo(c4x, c4y);
+            ctx.closePath();
+
+            ctx.globalAlpha = 0.16;
+            ctx.fillStyle = color;
+            ctx.fill();
+
+            ctx.globalAlpha = 0.65;
+            ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+            ctx.lineWidth = strokeW + 2.2 * invZ;
+            ctx.stroke();
+
+            ctx.globalAlpha = 0.94;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = strokeW;
+            ctx.stroke();
+          }
+        }
       } else {
         if (radiusPx > 0.5) {
           ctx.globalAlpha = 0.7;
@@ -814,8 +869,9 @@
       ctx.stroke();
 
       // Cursor endpoint dot
-      var isCollapsedCone = m.kind === 'cone' && Boolean(m.coneCollapsed);
-      if (!isCollapsedCone && radiusPx > 1.5) {
+      var isCollapsedDirected = (m.kind === 'cone' && Boolean(m.coneCollapsed)) ||
+                                (m.kind === 'beam' && Boolean(m.beamCollapsed));
+      if (!isCollapsedDirected && radiusPx > 1.5) {
         var endR = 3.2 * invZ;
         ctx.beginPath();
         ctx.arc(x2, y2, endR + 1.2 * invZ, 0, Math.PI * 2);
@@ -829,7 +885,7 @@
 
       // Crisp distance label pill near cursor tip
       var offsetGrid = (m.kind === 'circle' && Number(m.offsetCells) > 0) ? Number(m.offsetCells) : 0;
-      var displayDistGrid = isCollapsedCone ? 0 : Math.max(0, distGrid - offsetGrid);
+      var displayDistGrid = isCollapsedDirected ? 0 : Math.max(0, distGrid - offsetGrid);
       var label = formatMeasureDistance(displayDistGrid, room, Boolean(isLocal && m.shared));
       var fontSize = 12 * invZ;
       var padX = 8 * invZ;
@@ -869,8 +925,9 @@
 
     function isTokenAffectedByMeasure(token, m) {
       if (!token || !m) return false;
-      if (m.kind !== 'circle' && m.kind !== 'cone') return false;
+      if (m.kind !== 'circle' && m.kind !== 'cone' && m.kind !== 'beam') return false;
       if (m.kind === 'cone' && m.coneCollapsed) return false;
+      if (m.kind === 'beam' && m.beamCollapsed) return false;
       var r = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
       if (r <= 1e-4) return false;
       var span = Math.max(1, Number(token.sizeCells) || 1);
@@ -880,6 +937,26 @@
       var eps = 1e-6;
       if (m.kind === 'circle') {
         return Math.hypot(px - m.x1, py - m.y1) < r + rTok - eps;
+      }
+      if (m.kind === 'beam') {
+        var bwCells = Math.max(0.05, Number(m.beamWidthCells) || 1);
+        var halfW = bwCells / 2;
+        var bdx = m.x2 - m.x1;
+        var bdy = m.y2 - m.y1;
+        var bLen = Math.hypot(bdx, bdy);
+        if (bLen <= 1e-4) return false;
+        var uX = bdx / bLen;
+        var uY = bdy / bLen;
+        var vX = -uY;
+        var vY = uX;
+        var wx = px - m.x1;
+        var wy = py - m.y1;
+        var uProj = wx * uX + wy * uY;
+        var vProj = wx * vX + wy * vY;
+        var qU = Math.max(0, Math.min(bLen, uProj));
+        var qV = Math.max(-halfW, Math.min(halfW, vProj));
+        var dDist = Math.hypot(uProj - qU, vProj - qV);
+        return dDist < rTok - eps;
       }
       var vx = px - m.x1;
       var vy = py - m.y1;
@@ -912,7 +989,7 @@
       ctx.save();
       for (var mi = 0; mi < measures.length; mi++) {
         var m = measures[mi];
-        if (!m || (m.kind !== 'circle' && m.kind !== 'cone')) continue;
+        if (!m || (m.kind !== 'circle' && m.kind !== 'cone' && m.kind !== 'beam')) continue;
         for (var ti = 0; ti < state.tokens.length; ti++) {
           var token = state.tokens[ti];
           if (!token || marked[token.id]) continue;
@@ -1919,26 +1996,29 @@
             var ey = mWorld.y / state.room.cellSize;
             var mKind = measureToolKind(state.toolMode) || 'line';
             var hasTokenSnap = Boolean(snap && snap.sizeCells > 0);
-            var isConeOnToken = mKind === 'cone' && hasTokenSnap;
-            var coneRadiusCells = isConeOnToken ? (snap.sizeCells / 2) : 0;
+            var isDirectedOnToken = (mKind === 'cone' || mKind === 'beam') && hasTokenSnap;
+            var directedRadiusCells = isDirectedOnToken ? (snap.sizeCells / 2) : 0;
             activeMeasure = {
               kind: mKind,
-              x1: isConeOnToken ? (ox + coneRadiusCells) : ox,
+              x1: isDirectedOnToken ? (ox + directedRadiusCells) : ox,
               y1: oy,
               x2: ex,
               y2: ey,
               anchorX: ox,
               anchorY: oy,
-              anchorRadiusCells: coneRadiusCells,
+              anchorRadiusCells: directedRadiusCells,
               coneCollapsed: false,
+              beamCollapsed: false,
+              beamWidthCells: mKind === 'beam' ? getBeamWidthCells() : 0,
+              beamWidthUnits: mKind === 'beam' ? measureBeamWidthUnits : 0,
               offsetCells: (mKind === 'circle' && hasTokenSnap) ? (snap.sizeCells / 2) : 0,
               coneAngle: mKind === 'cone' ? normalizeConeAngle(measureConeAngle) : 0,
               shared: Boolean(state.role === 'dm' && e.ctrlKey),
               color: state.localColor || (state.role === 'dm' ? '#f59e0b' : '#3b82f6'),
               snappedTokenId: snap ? snap.tokenId : null,
             };
-            if (isConeOnToken) {
-              updateConeOriginForCursor(activeMeasure, ex, ey);
+            if (isDirectedOnToken) {
+              updateDirectedMeasureOriginForCursor(activeMeasure, ex, ey);
             }
             if (activeMeasure.shared) {
               emitMeasureUpdate(true);
@@ -2098,7 +2178,7 @@
         return;
       }
       if (activeMeasure) {
-        updateConeOriginForCursor(activeMeasure, w.x / state.room.cellSize, w.y / state.room.cellSize);
+        updateDirectedMeasureOriginForCursor(activeMeasure, w.x / state.room.cellSize, w.y / state.room.cellSize);
         if (activeMeasure.shared) {
           emitMeasureUpdate(false);
         }
@@ -2556,6 +2636,22 @@
         measureConeAngle = normalizeConeAngle(angleDeg);
         if (activeMeasure && activeMeasure.kind === 'cone') {
           activeMeasure.coneAngle = measureConeAngle;
+          if (activeMeasure.shared) emitMeasureUpdate(true);
+        }
+      },
+      setBeamWidth: function (widthUnits, widthCells) {
+        var u = Number(widthUnits);
+        measureBeamWidthUnits = (isFinite(u) && u > 0) ? Math.round(u * 10) / 10 : 5;
+        var c = Number(widthCells);
+        if (isFinite(c) && c > 0) {
+          measureBeamWidthCells = Math.max(0.05, Math.min(50, c));
+        } else {
+          var ups = (M && M.normalizeUnitsPerSquare) ? M.normalizeUnitsPerSquare(state.room && state.room.unitsPerSquare) : 5;
+          measureBeamWidthCells = Math.max(0.05, measureBeamWidthUnits / ups);
+        }
+        if (activeMeasure && activeMeasure.kind === 'beam') {
+          activeMeasure.beamWidthUnits = measureBeamWidthUnits;
+          activeMeasure.beamWidthCells = measureBeamWidthCells;
           if (activeMeasure.shared) emitMeasureUpdate(true);
         }
       },
