@@ -50,6 +50,10 @@
     chevronUp: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m18 15-6-6-6 6"/></svg>',
     tag: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>',
     tagOff: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><line x1="7" y1="7" x2="7.01" y2="7"/><line x1="2" y1="2" x2="22" y2="22"/></svg>',
+    ruler: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>',
+    measureLine: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="18" x2="20" y2="6"/><circle cx="4" cy="18" r="2" fill="currentColor"/><circle cx="20" cy="6" r="2" fill="currentColor"/></svg>',
+    measureCircle: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><line x1="12" y1="12" x2="19.5" y2="9.2" stroke-dasharray="2.5 2.5"/></svg>',
+    measureCone: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 18.2 5.2A16 16 0 0 1 18.2 18.8Z"/><circle cx="4" cy="12" r="1.7" fill="currentColor"/><line x1="4" y1="12" x2="19.5" y2="12" stroke-dasharray="2.5 2.5"/></svg>',
   };
 
   function getRoot() {
@@ -671,6 +675,14 @@
     var dmPanelOpen = false;
     var dmPanelTab = 'tokens';
     var soundPanelTab = 'file';
+    var measureMenuOpen = false;
+    var measureConeAngle = (function () {
+      try {
+        var saved = Number(localStorage.getItem('vtt_measure_cone_angle'));
+        if (isFinite(saved) && saved >= 1 && saved <= 359) return Math.round(saved * 10) / 10;
+      } catch (e) {}
+      return 60;
+    })();
     var drawMenuOpen = false;
     var sidebarOpen = true;
     var handoutsDrawerOpen = false;
@@ -836,6 +848,18 @@
       '          <button id="tool-pan" type="button" class="btn sm ghost" title="Pan map (Drag or Middle-click anywhere)">Pan</button>' +
       '          <button id="tool-ping" type="button" class="btn sm ghost" title="' + (isDm ? 'Ping map (Left-click to ping; Right-click to center all players)' : 'Ping map (Left-click in Ping mode or Alt+Click)') + '">Ping</button>' +
       '          <span class="tool-sep"></span>' +
+      '          <div id="measure-menu-wrap" class="draw-menu-wrap">' +
+      '            <button id="tool-measure-menu" type="button" class="btn sm ghost" aria-haspopup="menu" aria-expanded="false" title="' + (isDm ? 'Measure distance &amp; range (Hold Ctrl on first click to share live with players)' : 'Measure distance &amp; range') + '">' +
+      '              <span id="tool-measure-icon" style="display:inline-flex;align-items:center">' + SVG.ruler + '</span>' +
+      '              <span>Measure</span>' +
+      '              <span class="draw-menu-caret">' + SVG.chevronUp + '</span>' +
+      '            </button>' +
+      '            <div id="measure-menu-popover" class="draw-menu-popover hidden" role="menu" aria-label="Measuring tools">' +
+      '              <button id="tool-measure-cone" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="' + (isDm ? 'Cone range (' + measureConeAngle + '° — Click to set angle; Ctrl+Click to share)' : 'Cone range (' + measureConeAngle + '° — Click to set angle)') + '">' + SVG.measureCone + '<span>Cone</span></button>' +
+      '              <button id="tool-measure-circle" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="' + (isDm ? 'Circular range (Click center, move, click to stop; Ctrl+Click to share)' : 'Circular range (Click center, move, click to stop)') + '">' + SVG.measureCircle + '<span>Circle</span></button>' +
+      '              <button id="tool-measure-line" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="' + (isDm ? 'Linear distance (Click origin, move, click to stop; Ctrl+Click to share)' : 'Linear distance (Click origin, move, click to stop)') + '">' + SVG.measureLine + '<span>Line</span></button>' +
+      '            </div>' +
+      '          </div>' +
       '          <div id="draw-menu-wrap" class="draw-menu-wrap">' +
       '            <button id="tool-draw-menu" type="button" class="btn sm ghost" aria-haspopup="menu" aria-expanded="false" title="Drawing tools">' +
       '              <span id="tool-draw-icon" style="display:inline-flex;align-items:center">' + SVG.pencil + '</span>' +
@@ -1284,6 +1308,16 @@
       onAddShape: function (s) {
         sendMsg({ type: 'shape:add', kind: s.kind, x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2 });
       },
+      onMeasureUpdate: isDm
+        ? function (m) {
+            sendMsg({ type: 'measure:update', kind: m.kind, x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, offsetCells: m.offsetCells || 0, coneAngle: m.coneAngle || 0 });
+          }
+        : null,
+      onMeasureClear: isDm
+        ? function () {
+            sendMsg({ type: 'measure:clear' });
+          }
+        : null,
       onDropNewToken: isDm
         ? function (payload, gx, gy) {
             if (!muted) S.playTokenMove();
@@ -8877,6 +8911,8 @@
       window.removeEventListener('vtt-theme-change', onRoomThemeChange);
       window.removeEventListener('beforeunload', onBeforeUnload);
       window.removeEventListener('resize', onResizeSidebar);
+      document.removeEventListener('click', onDocClickCloseMeasureMenu);
+      document.removeEventListener('keydown', onDocKeyCloseMeasureMenu);
       document.removeEventListener('click', onDocClickCloseDrawMenu);
       document.removeEventListener('keydown', onDocKeyCloseDrawMenu);
       if (isDm) {
@@ -8887,6 +8923,8 @@
         document.removeEventListener('keydown', onPlayerUnlockAudioGesture, true);
       }
       closePlayerSelectMenu();
+      var coneModalRoot = document.getElementById('cone-angle-modal-root');
+      if (coneModalRoot) coneModalRoot.innerHTML = '';
       clearTimeout(handoutTypingTimer);
       clearTimeout(initModalFadeTimer);
       clearTimeout(ambienceVolTimer);
@@ -8917,8 +8955,19 @@
       }
     });
 
+    function setMeasureMenuOpen(next) {
+      measureMenuOpen = Boolean(next);
+      if (measureMenuOpen && drawMenuOpen) setDrawMenuOpen(false);
+      var wrap = document.getElementById('measure-menu-wrap');
+      var pop = document.getElementById('measure-menu-popover');
+      var trigger = document.getElementById('tool-measure-menu');
+      if (wrap) wrap.classList.toggle('open', measureMenuOpen);
+      if (pop) pop.classList.toggle('hidden', !measureMenuOpen);
+      if (trigger) trigger.setAttribute('aria-expanded', measureMenuOpen ? 'true' : 'false');
+    }
     function setDrawMenuOpen(next) {
       drawMenuOpen = Boolean(next);
+      if (drawMenuOpen && measureMenuOpen) setMeasureMenuOpen(false);
       var wrap = document.getElementById('draw-menu-wrap');
       var pop = document.getElementById('draw-menu-popover');
       var trigger = document.getElementById('tool-draw-menu');
@@ -8926,6 +8975,14 @@
       if (pop) pop.classList.toggle('hidden', !drawMenuOpen);
       if (trigger) trigger.setAttribute('aria-expanded', drawMenuOpen ? 'true' : 'false');
     }
+    var onDocClickCloseMeasureMenu = function (e) {
+      if (!measureMenuOpen) return;
+      var wrap = document.getElementById('measure-menu-wrap');
+      if (wrap && !wrap.contains(e.target)) setMeasureMenuOpen(false);
+    };
+    var onDocKeyCloseMeasureMenu = function (e) {
+      if (measureMenuOpen && e.key === 'Escape') setMeasureMenuOpen(false);
+    };
     var onDocClickCloseDrawMenu = function (e) {
       if (!drawMenuOpen) return;
       var wrap = document.getElementById('draw-menu-wrap');
@@ -8934,6 +8991,8 @@
     var onDocKeyCloseDrawMenu = function (e) {
       if (drawMenuOpen && e.key === 'Escape') setDrawMenuOpen(false);
     };
+    document.addEventListener('click', onDocClickCloseMeasureMenu);
+    document.addEventListener('keydown', onDocKeyCloseMeasureMenu);
     document.addEventListener('click', onDocClickCloseDrawMenu);
     document.addEventListener('keydown', onDocKeyCloseDrawMenu);
 
@@ -8948,6 +9007,21 @@
         var el = document.getElementById('tool-' + t);
         if (el) el.className = 'btn sm ' + (mode === t ? 'active-chip' : 'ghost');
       });
+      var isMeasureTool = mode === 'measure-line' || mode === 'measure-circle' || mode === 'measure-cone';
+      var mLineEl = document.getElementById('tool-measure-line');
+      var mCircleEl = document.getElementById('tool-measure-circle');
+      var mConeEl = document.getElementById('tool-measure-cone');
+      if (mLineEl) mLineEl.className = 'btn sm draw-menu-item ' + (mode === 'measure-line' ? 'active-chip' : 'ghost');
+      if (mCircleEl) mCircleEl.className = 'btn sm draw-menu-item ' + (mode === 'measure-circle' ? 'active-chip' : 'ghost');
+      if (mConeEl) mConeEl.className = 'btn sm draw-menu-item ' + (mode === 'measure-cone' ? 'active-chip' : 'ghost');
+      var measureTrigger = document.getElementById('tool-measure-menu');
+      var measureIcon = document.getElementById('tool-measure-icon');
+      if (measureTrigger) measureTrigger.className = 'btn sm ' + (isMeasureTool ? 'active-chip' : 'ghost');
+      if (measureIcon) {
+        measureIcon.innerHTML = mode === 'measure-line'
+          ? SVG.measureLine
+          : (mode === 'measure-circle' ? SVG.measureCircle : (mode === 'measure-cone' ? SVG.measureCone : SVG.ruler));
+      }
       var isDrawTool = mode === 'line' || mode === 'circle' || mode === 'rect';
       ['line', 'circle', 'rect'].forEach(function (t) {
         var el = document.getElementById('tool-' + t);
@@ -8958,9 +9032,90 @@
       if (drawTrigger) drawTrigger.className = 'btn sm ' + (isDrawTool ? 'active-chip' : 'ghost');
       if (drawIcon) drawIcon.innerHTML = isDrawTool ? SVG[mode] : SVG.pencil;
     }
-    document.getElementById('tool-move').addEventListener('click', function () { setActiveTool('move'); setDrawMenuOpen(false); });
-    document.getElementById('tool-pan').addEventListener('click', function () { setActiveTool('pan'); setDrawMenuOpen(false); });
-    document.getElementById('tool-ping').addEventListener('click', function () { setActiveTool('ping'); setDrawMenuOpen(false); });
+    function openConeAngleModal(onApply) {
+      var modalRoot = document.getElementById('cone-angle-modal-root');
+      if (!modalRoot) {
+        modalRoot = document.createElement('div');
+        modalRoot.id = 'cone-angle-modal-root';
+        document.body.appendChild(modalRoot);
+      }
+      function closeConeModal() {
+        window.removeEventListener('keydown', onConeKey, true);
+        modalRoot.innerHTML = '';
+      }
+      function onConeKey(ev) {
+        if (ev.key === 'Escape') {
+          ev.stopPropagation();
+          closeConeModal();
+        }
+      }
+      window.addEventListener('keydown', onConeKey, true);
+      modalRoot.innerHTML =
+        '<div id="cone-bg" class="init-modal-backdrop">' +
+        '  <div class="init-modal" style="max-width:340px" role="dialog" aria-modal="true" aria-label="Set cone measure angle">' +
+        '    <div class="init-modal-head">' +
+        '      <div>' +
+        '        <div style="font-size:14px;font-weight:700;color:var(--color-accent)">Cone Measure Angle</div>' +
+        '        <div class="muted-note" style="font-size:11px">Arc spread angle in degrees (1–359°)</div>' +
+        '      </div>' +
+        '      <button id="cone-close" type="button" class="btn ghost icon sm" title="Cancel" aria-label="Cancel">' + SVG.x + '</button>' +
+        '    </div>' +
+        '    <form id="cone-form" class="init-modal-body">' +
+        '      <div>' +
+        '        <label class="field-label muted" for="cone-angle-input">Angle (degrees)</label>' +
+        '        <input id="cone-angle-input" class="input sm mono" type="number" min="1" max="359" step="0.1" required value="' + C.escapeHtml(String(measureConeAngle)) + '">' +
+        '      </div>' +
+        '      <div class="row-between" style="gap:8px;padding-top:4px">' +
+        '        <button id="cone-cancel" type="button" class="btn sm surface">Cancel</button>' +
+        '        <button type="submit" class="btn sm primary">Apply Cone</button>' +
+        '      </div>' +
+        '    </form>' +
+        '  </div>' +
+        '</div>';
+      document.getElementById('cone-bg').addEventListener('click', function (ev) {
+        if (ev.target.id === 'cone-bg') closeConeModal();
+      });
+      document.getElementById('cone-close').addEventListener('click', closeConeModal);
+      document.getElementById('cone-cancel').addEventListener('click', closeConeModal);
+      var angleInp = document.getElementById('cone-angle-input');
+      if (angleInp) {
+        angleInp.focus();
+        angleInp.select();
+      }
+      document.getElementById('cone-form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var raw = Number(angleInp ? angleInp.value : measureConeAngle);
+        var nextAngle = isFinite(raw) ? Math.max(1, Math.min(359, Math.round(raw * 10) / 10)) : 60;
+        measureConeAngle = nextAngle;
+        try { localStorage.setItem('vtt_measure_cone_angle', String(nextAngle)); } catch (e) {}
+        board.setConeAngle(nextAngle);
+        var coneBtn = document.getElementById('tool-measure-cone');
+        if (coneBtn) {
+          coneBtn.title = isDm
+            ? ('Cone range (' + nextAngle + '° — Click to set angle; Ctrl+Click to share)')
+            : ('Cone range (' + nextAngle + '° — Click to set angle)');
+        }
+        closeConeModal();
+        if (typeof onApply === 'function') onApply(nextAngle);
+      });
+    }
+    board.setConeAngle(measureConeAngle);
+    document.getElementById('tool-move').addEventListener('click', function () { setActiveTool('move'); setMeasureMenuOpen(false); setDrawMenuOpen(false); });
+    document.getElementById('tool-pan').addEventListener('click', function () { setActiveTool('pan'); setMeasureMenuOpen(false); setDrawMenuOpen(false); });
+    document.getElementById('tool-ping').addEventListener('click', function () { setActiveTool('ping'); setMeasureMenuOpen(false); setDrawMenuOpen(false); });
+    document.getElementById('tool-measure-menu').addEventListener('click', function (e) {
+      e.stopPropagation();
+      setMeasureMenuOpen(!measureMenuOpen);
+    });
+    document.getElementById('tool-measure-line').addEventListener('click', function () { setActiveTool('measure-line'); setMeasureMenuOpen(false); });
+    document.getElementById('tool-measure-circle').addEventListener('click', function () { setActiveTool('measure-circle'); setMeasureMenuOpen(false); });
+    document.getElementById('tool-measure-cone').addEventListener('click', function () {
+      setMeasureMenuOpen(false);
+      board.cancelMeasure();
+      openConeAngleModal(function () {
+        setActiveTool('measure-cone');
+      });
+    });
     document.getElementById('tool-draw-menu').addEventListener('click', function (e) {
       e.stopPropagation();
       setDrawMenuOpen(!drawMenuOpen);
@@ -8973,6 +9128,7 @@
       if (fogToolBtn) {
         fogToolBtn.addEventListener('click', function () {
           setActiveTool(currentToolMode === 'fog' ? 'move' : 'fog');
+          setMeasureMenuOpen(false);
           setDrawMenuOpen(false);
         });
       }
@@ -9382,6 +9538,12 @@
           if (!isDm && msg.ping && msg.ping.focusPlayers && msg.ping.senderRole === 'dm') {
             board.centerOnCell(msg.ping.col, msg.ping.row, getOpenTrayRects(), 320);
           }
+          return;
+        case 'measure:update':
+          board.setRemoteMeasure(msg.measure);
+          return;
+        case 'measure:clear':
+          board.clearRemoteMeasure(msg.senderPlayerId);
           return;
         case 'shape:added':
           state.shapes = state.shapes || [];

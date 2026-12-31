@@ -1940,6 +1940,37 @@
             broadcastAll({ type: 'map:ping', ping: pingPayload });
             break;
           }
+          case 'measure:update': {
+            if (!isDm) return;
+            var mKind = msg.kind;
+            if (mKind !== 'line' && mKind !== 'circle' && mKind !== 'cone') return;
+            var mx1 = clampFloat(msg.x1, -50, roomConfig.gridCols + 50, NaN);
+            var my1 = clampFloat(msg.y1, -50, roomConfig.gridRows + 50, NaN);
+            var mx2 = clampFloat(msg.x2, -50, roomConfig.gridCols + 50, NaN);
+            var my2 = clampFloat(msg.y2, -50, roomConfig.gridRows + 50, NaN);
+            if (!Number.isFinite(mx1) || !Number.isFinite(my1) || !Number.isFinite(mx2) || !Number.isFinite(my2)) return;
+            var mOffset = mKind === 'circle' ? clampFloat(msg.offsetCells, 0, 10, 0) : 0;
+            var mConeAngle = mKind === 'cone' ? clampFloat(msg.coneAngle, 1, 359, 60) : 0;
+            var measurePayload = {
+              kind: mKind,
+              x1: mx1,
+              y1: my1,
+              x2: mx2,
+              y2: my2,
+              offsetCells: mOffset,
+              coneAngle: mConeAngle,
+              color: validHex(actor.color, '#f59e0b'),
+              senderPlayerId: actor.id,
+              senderName: actor.name,
+            };
+            broadcastAll({ type: 'measure:update', measure: measurePayload });
+            break;
+          }
+          case 'measure:clear': {
+            if (!isDm) return;
+            broadcastAll({ type: 'measure:clear', senderPlayerId: actor.id });
+            break;
+          }
           case 'shape:add': {
             var kind = msg.kind;
             if (kind !== 'line' && kind !== 'circle' && kind !== 'rect') return;
@@ -2378,6 +2409,9 @@
             stored.info.isOnline = false;
             stored.info.lastSeenAt = new Date().toISOString();
             broadcastAll({ type: 'players:updated', players: getPublicPlayers() });
+          }
+          if (p.role === 'dm') {
+            broadcastAll({ type: 'measure:clear', senderPlayerId: p.id });
           }
         }
       }

@@ -39,6 +39,13 @@
     var appendFogItemId = null;
     var cancelFogAt = 0;
     var dropPreview = null;
+    var activeMeasure = null;
+    var measureConeAngle = 60;
+    var cancelMeasureAt = 0;
+    var remoteMeasures = Object.create(null);
+    var lastMeasureEmitAt = 0;
+    var measureEmitTimer = null;
+    var MEASURE_THROTTLE_MS = 40;
     var pings = [];
     var PING_DURATION = 2600;
     var PING_FOCUS_HOLD_MS = 450;
@@ -536,6 +543,401 @@
       return mode === 'line' || mode === 'circle' || mode === 'rect';
     }
 
+    function measureToolKind(mode) {
+      if (mode === 'measure-line') return 'line';
+      if (mode === 'measure-circle') return 'circle';
+      if (mode === 'measure-cone') return 'cone';
+      return null;
+    }
+
+    function isMeasureTool(mode) {
+      return measureToolKind(mode) !== null;
+    }
+
+    function normalizeConeAngle(val) {
+      var n = Number(val);
+      if (!isFinite(n)) return 60;
+      n = Math.max(1, Math.min(359, n));
+      return Math.round(n * 10) / 10;
+    }
+
+    function findSnapTokenCenter(wx, wy) {
+      var hits = findTokensAtWorld(wx, wy);
+      for (var i = 0; i < hits.length; i++) {
+        var t = hits[i];
+        var span = Math.max(1, Number(t.sizeCells) || 1);
+        if (state.role !== 'dm' && isOutsideBoard(t.gridX, t.gridY, span, span, state.room)) {
+          continue;
+        }
+        return {
+          x: t.gridX + span / 2,
+          y: t.gridY + span / 2,
+          tokenId: t.id,
+          sizeCells: span,
+        };
+      }
+      return null;
+    }
+
+    function formatMeasureDistance(distGridUnits, room, showLiveSuffix) {
+      var ups = (M && M.normalizeUnitsPerSquare)
+        ? M.normalizeUnitsPerSquare(room && room.unitsPerSquare)
+        : (Number(room && room.unitsPerSquare) > 0 ? Number(room.unitsPerSquare) : 5);
+      var unit = (M && M.normalizeUnitType)
+        ? M.normalizeUnitType(room && room.unitType)
+        : String((room && room.unitType) || '').trim();
+      var distUnits = Math.max(0, Number(distGridUnits) || 0) * ups;
+      var formatted = (Math.round(distUnits * 10) / 10).toFixed(1);
+      if (unit) formatted += ' ' + unit;
+      if (showLiveSuffix) formatted += ' · Live';
+      return formatted;
+    }
+
+    function updateConeOriginForCursor(m, cursorX, cursorY) {
+      m.x2 = cursorX;
+      m.y2 = cursorY;
+      if (m.kind !== 'cone' || !(m.anchorRadiusCells > 0)) {
+        m.coneCollapsed = false;
+        return;
+      }
+      var dx = cursorX - m.anchorX;
+      var dy = cursorY - m.anchorY;
+      var dist = Math.hypot(dx, dy);
+      if (dist > 1e-6) {
+        var theta = Math.atan2(dy, dx);
+        m.x1 = m.anchorX + Math.cos(theta) * m.anchorRadiusCells;
+        m.y1 = m.anchorY + Math.sin(theta) * m.anchorRadiusCells;
+      }
+      m.coneCollapsed = dist <= m.anchorRadiusCells;
+    }
+
+    function flushMeasureEmit() {
+      if (measureEmitTimer) {
+        clearTimeout(measureEmitTimer);
+        measureEmitTimer = null;
+      }
+      if (!activeMeasure || !activeMeasure.shared || !options.onMeasureUpdate) return;
+      lastMeasureEmitAt = performance.now();
+      var collapsed = activeMeasure.kind === 'cone' && Boolean(activeMeasure.coneCollapsed);
+      options.onMeasureUpdate({
+        kind: activeMeasure.kind,
+        x1: activeMeasure.x1,
+        y1: activeMeasure.y1,
+        x2: collapsed ? activeMeasure.x1 : activeMeasure.x2,
+        y2: collapsed ? activeMeasure.y1 : activeMeasure.y2,
+        offsetCells: activeMeasure.kind === 'circle' ? (activeMeasure.offsetCells || 0) : 0,
+        coneAngle: activeMeasure.kind === 'cone' ? normalizeConeAngle(activeMeasure.coneAngle) : 0,
+      });
+    }
+
+    function emitMeasureUpdate(force) {
+      if (!activeMeasure || !activeMeasure.shared || !options.onMeasureUpdate) return;
+      if (force) {
+        flushMeasureEmit();
+        return;
+      }
+      var elapsed = performance.now() - lastMeasureEmitAt;
+      if (elapsed >= MEASURE_THROTTLE_MS) {
+        flushMeasureEmit();
+      } else if (!measureEmitTimer) {
+        measureEmitTimer = setTimeout(flushMeasureEmit, MEASURE_THROTTLE_MS - elapsed);
+      }
+    }
+
+    function clearActiveMeasure(emitClear) {
+      if (measureEmitTimer) {
+        clearTimeout(measureEmitTimer);
+        measureEmitTimer = null;
+      }
+      if (!activeMeasure) return false;
+      var wasShared = Boolean(activeMeasure.shared);
+      activeMeasure = null;
+      if (emitClear && wasShared && options.onMeasureClear) {
+        options.onMeasureClear();
+      }
+      updateCursor();
+      return true;
+    }
+
+    function drawRoundedRectPath(ctx, x, y, w, h, r) {
+      var cr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + cr, y);
+      ctx.lineTo(x + w - cr, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + cr);
+      ctx.lineTo(x + w, y + h - cr);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - cr, y + h);
+      ctx.lineTo(x + cr, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - cr);
+      ctx.lineTo(x, y + cr);
+      ctx.quadraticCurveTo(x, y, x + cr, y);
+      ctx.closePath();
+    }
+
+    function drawMeasureOnCtx(ctx, m, room, isLocal) {
+      if (!m || !room) return;
+      var cs = room.cellSize;
+      var x1 = m.x1 * cs;
+      var y1 = m.y1 * cs;
+      var x2 = m.x2 * cs;
+      var y2 = m.y2 * cs;
+      var dxGrid = m.x2 - m.x1;
+      var dyGrid = m.y2 - m.y1;
+      var distGrid = Math.hypot(dxGrid, dyGrid);
+      var radiusPx = distGrid * cs;
+      var invZ = Math.max(0.45, Math.min(2.4, 1 / (state.zoom || 1)));
+      var color = m.color || '#f59e0b';
+      var strokeW = Math.max(1.8, 2.6 * invZ);
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      if (m.kind === 'circle') {
+        if (radiusPx > 0.5) {
+          ctx.beginPath();
+          ctx.arc(x1, y1, radiusPx, 0, Math.PI * 2);
+          ctx.globalAlpha = 0.16;
+          ctx.fillStyle = color;
+          ctx.fill();
+
+          ctx.globalAlpha = 0.65;
+          ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+          ctx.lineWidth = strokeW + 2.2 * invZ;
+          ctx.stroke();
+
+          ctx.globalAlpha = 0.94;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = strokeW;
+          ctx.stroke();
+
+          // Subtle dashed radius guide line from center to cursor
+          ctx.save();
+          ctx.setLineDash([6 * invZ, 5 * invZ]);
+          ctx.globalAlpha = 0.5;
+          ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+          ctx.lineWidth = Math.max(1.2, 1.5 * invZ) + 1.8 * invZ;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+
+          ctx.globalAlpha = 0.78;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = Math.max(1.2, 1.5 * invZ);
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      } else if (m.kind === 'cone') {
+        if (!m.coneCollapsed && radiusPx > 0.5) {
+          var coneDeg = normalizeConeAngle(m.coneAngle);
+          var halfRad = (coneDeg * Math.PI) / 360;
+          var centerRad = Math.atan2(y2 - y1, x2 - x1);
+          var startRad = centerRad - halfRad;
+          var endRad = centerRad + halfRad;
+
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.arc(x1, y1, radiusPx, startRad, endRad, false);
+          ctx.closePath();
+
+          ctx.globalAlpha = 0.16;
+          ctx.fillStyle = color;
+          ctx.fill();
+
+          ctx.globalAlpha = 0.65;
+          ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+          ctx.lineWidth = strokeW + 2.2 * invZ;
+          ctx.stroke();
+
+          ctx.globalAlpha = 0.94;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = strokeW;
+          ctx.stroke();
+
+          // Subtle dashed centerline guide from apex to arc midpoint
+          ctx.save();
+          ctx.setLineDash([6 * invZ, 5 * invZ]);
+          ctx.globalAlpha = 0.5;
+          ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+          ctx.lineWidth = Math.max(1.2, 1.5 * invZ) + 1.8 * invZ;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+
+          ctx.globalAlpha = 0.78;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = Math.max(1.2, 1.5 * invZ);
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      } else {
+        if (radiusPx > 0.5) {
+          ctx.globalAlpha = 0.7;
+          ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+          ctx.lineWidth = strokeW + 2.6 * invZ;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+
+          ctx.globalAlpha = 0.96;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = strokeW;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+      }
+
+      // Origin anchor dot
+      var originR = 4.6 * invZ;
+      ctx.globalAlpha = 0.95;
+      ctx.beginPath();
+      ctx.arc(x1, y1, originR + 1.6 * invZ, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.8)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x1, y1, originR, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 1.4 * invZ;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      // Cursor endpoint dot
+      var isCollapsedCone = m.kind === 'cone' && Boolean(m.coneCollapsed);
+      if (!isCollapsedCone && radiusPx > 1.5) {
+        var endR = 3.2 * invZ;
+        ctx.beginPath();
+        ctx.arc(x2, y2, endR + 1.2 * invZ, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.8)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x2, y2, endR, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+      }
+
+      // Crisp distance label pill near cursor tip
+      var offsetGrid = (m.kind === 'circle' && Number(m.offsetCells) > 0) ? Number(m.offsetCells) : 0;
+      var displayDistGrid = isCollapsedCone ? 0 : Math.max(0, distGrid - offsetGrid);
+      var label = formatMeasureDistance(displayDistGrid, room, Boolean(isLocal && m.shared));
+      var fontSize = 12 * invZ;
+      var padX = 8 * invZ;
+      var pillH = 22 * invZ;
+      ctx.font = '700 ' + fontSize + 'px "JetBrains Mono", monospace';
+      var textW = ctx.measureText(label).width;
+      var pillW = textW + padX * 2;
+      var lx = x2 + 14 * invZ;
+      var ly = y2 - pillH - 10 * invZ;
+
+      ctx.globalAlpha = 1;
+      drawRoundedRectPath(ctx, lx, ly, pillW, pillH, 5 * invZ);
+      ctx.fillStyle = 'rgba(11,14,20,0.92)';
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5 * invZ;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, lx + pillW / 2, ly + pillH / 2 + 0.5 * invZ);
+
+      ctx.restore();
+    }
+
+    function distPointToSegment(px, py, ax, ay, bx, by) {
+      var abx = bx - ax;
+      var aby = by - ay;
+      var lenSq = abx * abx + aby * aby;
+      if (lenSq <= 1e-12) return Math.hypot(px - ax, py - ay);
+      var t = Math.max(0, Math.min(1, ((px - ax) * abx + (py - ay) * aby) / lenSq));
+      var qx = ax + t * abx;
+      var qy = ay + t * aby;
+      return Math.hypot(px - qx, py - qy);
+    }
+
+    function isTokenAffectedByMeasure(token, m) {
+      if (!token || !m) return false;
+      if (m.kind !== 'circle' && m.kind !== 'cone') return false;
+      if (m.kind === 'cone' && m.coneCollapsed) return false;
+      var r = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
+      if (r <= 1e-4) return false;
+      var span = Math.max(1, Number(token.sizeCells) || 1);
+      var px = token.gridX + span / 2;
+      var py = token.gridY + span / 2;
+      var rTok = span / 2;
+      var eps = 1e-6;
+      if (m.kind === 'circle') {
+        return Math.hypot(px - m.x1, py - m.y1) < r + rTok - eps;
+      }
+      var vx = px - m.x1;
+      var vy = py - m.y1;
+      var d = Math.hypot(vx, vy);
+      if (d < rTok - eps) return true;
+      var centerRad = Math.atan2(m.y2 - m.y1, m.x2 - m.x1);
+      var halfRad = (normalizeConeAngle(m.coneAngle) * Math.PI) / 360;
+      var delta = Math.atan2(vy, vx) - centerRad;
+      while (delta > Math.PI) delta -= Math.PI * 2;
+      while (delta < -Math.PI) delta += Math.PI * 2;
+      if (Math.abs(delta) <= halfRad) {
+        return d < r + rTok - eps;
+      }
+      var b1x = m.x1 + Math.cos(centerRad - halfRad) * r;
+      var b1y = m.y1 + Math.sin(centerRad - halfRad) * r;
+      var b2x = m.x1 + Math.cos(centerRad + halfRad) * r;
+      var b2y = m.y1 + Math.sin(centerRad + halfRad) * r;
+      var dEdge = Math.min(
+        distPointToSegment(px, py, m.x1, m.y1, b1x, b1y),
+        distPointToSegment(px, py, m.x1, m.y1, b2x, b2y)
+      );
+      return dEdge < rTok - eps;
+    }
+
+    function drawMeasureTokenHighlights(ctx, measures, room, nowFog, playerFogOn) {
+      if (!measures || !measures.length || !state.tokens || !state.tokens.length) return;
+      var invZ = Math.max(0.45, Math.min(2.4, 1 / (state.zoom || 1)));
+      var strokeW = Math.max(2, 2.6 * invZ);
+      var marked = Object.create(null);
+      ctx.save();
+      for (var mi = 0; mi < measures.length; mi++) {
+        var m = measures[mi];
+        if (!m || (m.kind !== 'circle' && m.kind !== 'cone')) continue;
+        for (var ti = 0; ti < state.tokens.length; ti++) {
+          var token = state.tokens[ti];
+          if (!token || marked[token.id]) continue;
+          var spanCells = Math.max(1, Number(token.sizeCells) || 1);
+          if (state.role !== 'dm' && isOutsideBoard(token.gridX, token.gridY, spanCells, spanCells, room)) continue;
+          if (isHiddenEnemyForPlayer(token)) continue;
+          if (playerFogOn && isTokenFullyUnderSolidFog(token, nowFog)) continue;
+          if (!isTokenAffectedByMeasure(token, m)) continue;
+          marked[token.id] = true;
+          var spanPx = spanCells * room.cellSize;
+          var tcx = token.gridX * room.cellSize + spanPx / 2;
+          var tcy = token.gridY * room.cellSize + spanPx / 2;
+          var rad = spanPx * 0.41;
+          ctx.beginPath();
+          ctx.arc(tcx, tcy, rad, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.36)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(248, 113, 113, 0.92)';
+          ctx.lineWidth = strokeW;
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
     function drawShapeOnCtx(ctx, sh, cellSize, isDraft) {
       if (!sh) return;
       var x1 = sh.x1 * cellSize;
@@ -610,7 +1012,7 @@
         canvas.style.cursor = 'crosshair';
         return;
       }
-      if (appendFogItemId || state.toolMode === 'fog' || state.toolMode === 'ping' || isDrawTool(state.toolMode)) {
+      if (appendFogItemId || state.toolMode === 'fog' || state.toolMode === 'ping' || isDrawTool(state.toolMode) || isMeasureTool(state.toolMode)) {
         canvas.style.cursor = 'crosshair';
         return;
       }
@@ -1270,6 +1672,28 @@
           }
         }
 
+        // Ephemeral remote DM measurements & local active measurement overlay
+        var visibleRemoteMeasures = [];
+        var remoteKeys = Object.keys(remoteMeasures);
+        for (var rk = 0; rk < remoteKeys.length; rk++) {
+          var rm = remoteMeasures[remoteKeys[rk]];
+          if (rm && rm.senderPlayerId !== state.playerId) {
+            visibleRemoteMeasures.push(rm);
+          }
+        }
+        var allVisibleMeasures = activeMeasure
+          ? visibleRemoteMeasures.concat([activeMeasure])
+          : visibleRemoteMeasures;
+        if (allVisibleMeasures.length > 0) {
+          drawMeasureTokenHighlights(ctx, allVisibleMeasures, room, nowFog, playerFogOn);
+          for (var vm = 0; vm < visibleRemoteMeasures.length; vm++) {
+            drawMeasureOnCtx(ctx, visibleRemoteMeasures[vm], room, false);
+          }
+          if (activeMeasure) {
+            drawMeasureOnCtx(ctx, activeMeasure, room, true);
+          }
+        }
+
         ctx.restore();
 
         // Touchscreen long-press progress ring
@@ -1386,6 +1810,7 @@
         if (movingItem) cancelMovingItem();
         if (rotatingItem) cancelRotatingItem();
         if (appendFogItemId || draftFog) cancelAppendFogRect();
+        if (activeMeasure) clearActiveMeasure(true);
       }
     }
 
@@ -1474,6 +1899,53 @@
             hasDragged: false,
           };
           updateCursor();
+          return;
+        }
+      }
+      if (isMeasureTool(state.toolMode)) {
+        if (e.button === 2 && activeMeasure) {
+          cancelMeasureAt = Date.now();
+          clearActiveMeasure(true);
+          return;
+        }
+        if (e.button === 0) {
+          panAnim = null;
+          if (!activeMeasure) {
+            var mWorld = clientToWorld(e.clientX, e.clientY);
+            var snap = findSnapTokenCenter(mWorld.x, mWorld.y);
+            var ox = snap ? snap.x : (mWorld.x / state.room.cellSize);
+            var oy = snap ? snap.y : (mWorld.y / state.room.cellSize);
+            var ex = mWorld.x / state.room.cellSize;
+            var ey = mWorld.y / state.room.cellSize;
+            var mKind = measureToolKind(state.toolMode) || 'line';
+            var hasTokenSnap = Boolean(snap && snap.sizeCells > 0);
+            var isConeOnToken = mKind === 'cone' && hasTokenSnap;
+            var coneRadiusCells = isConeOnToken ? (snap.sizeCells / 2) : 0;
+            activeMeasure = {
+              kind: mKind,
+              x1: isConeOnToken ? (ox + coneRadiusCells) : ox,
+              y1: oy,
+              x2: ex,
+              y2: ey,
+              anchorX: ox,
+              anchorY: oy,
+              anchorRadiusCells: coneRadiusCells,
+              coneCollapsed: false,
+              offsetCells: (mKind === 'circle' && hasTokenSnap) ? (snap.sizeCells / 2) : 0,
+              coneAngle: mKind === 'cone' ? normalizeConeAngle(measureConeAngle) : 0,
+              shared: Boolean(state.role === 'dm' && e.ctrlKey),
+              color: state.localColor || (state.role === 'dm' ? '#f59e0b' : '#3b82f6'),
+              snappedTokenId: snap ? snap.tokenId : null,
+            };
+            if (isConeOnToken) {
+              updateConeOriginForCursor(activeMeasure, ex, ey);
+            }
+            if (activeMeasure.shared) {
+              emitMeasureUpdate(true);
+            }
+          } else {
+            clearActiveMeasure(true);
+          }
           return;
         }
       }
@@ -1625,6 +2097,13 @@
         draftShape.y2 = Math.max(0, Math.min(state.room.gridRows, w.y / state.room.cellSize));
         return;
       }
+      if (activeMeasure) {
+        updateConeOriginForCursor(activeMeasure, w.x / state.room.cellSize, w.y / state.room.cellSize);
+        if (activeMeasure.shared) {
+          emitMeasureUpdate(false);
+        }
+        return;
+      }
       if (!drag) {
         var hit = findTokenAtWorld(w.x, w.y);
         state.hoverTokenId = hit ? hit.id : null;
@@ -1733,9 +2212,11 @@
       if (Date.now() - cancelMoveAt < 350) return;
       if (Date.now() - cancelRotateAt < 350) return;
       if (Date.now() - cancelFogAt < 350) return;
+      if (Date.now() - cancelMeasureAt < 350) return;
       if (cancelMovingItem()) return;
       if (cancelRotatingItem()) return;
       if (cancelAppendFogRect()) return;
+      if (clearActiveMeasure(true)) return;
       if (state.role === 'dm' && state.toolMode === 'ping' && options.onPingMap) {
         var pInfo = computeCellAtClient(e.clientX, e.clientY);
         var pCol = Math.max(0, Math.min(state.room.gridCols, pInfo.world.x / state.room.cellSize));
@@ -2063,7 +2544,36 @@
         });
         if (pings.length > 16) pings = pings.slice(-16);
       },
-      setToolMode: function (mode) { state.toolMode = mode; updateCursor(); },
+      setToolMode: function (mode) {
+        var nextKind = measureToolKind(mode);
+        if (activeMeasure && (!nextKind || nextKind !== activeMeasure.kind)) {
+          clearActiveMeasure(true);
+        }
+        state.toolMode = mode;
+        updateCursor();
+      },
+      setConeAngle: function (angleDeg) {
+        measureConeAngle = normalizeConeAngle(angleDeg);
+        if (activeMeasure && activeMeasure.kind === 'cone') {
+          activeMeasure.coneAngle = measureConeAngle;
+          if (activeMeasure.shared) emitMeasureUpdate(true);
+        }
+      },
+      setRemoteMeasure: function (m) {
+        if (!m || !m.senderPlayerId) return;
+        if (m.senderPlayerId === state.playerId) return;
+        remoteMeasures[m.senderPlayerId] = m;
+      },
+      clearRemoteMeasure: function (senderId) {
+        if (senderId) {
+          delete remoteMeasures[senderId];
+        } else {
+          remoteMeasures = Object.create(null);
+        }
+      },
+      cancelMeasure: function () {
+        return clearActiveMeasure(true);
+      },
       zoomBy: function (delta) {
         state.zoom = Math.max(0.3, Math.min(2.5, Number((state.zoom + delta).toFixed(2))));
         updateZoomLabel();
@@ -2118,6 +2628,11 @@
         destroyed = true;
         clearLongPress();
         clearPendingPing();
+        if (measureEmitTimer) {
+          clearTimeout(measureEmitTimer);
+          measureEmitTimer = null;
+        }
+        activeMeasure = null;
         panAnim = null;
         cancelAnimationFrame(rafId);
         window.removeEventListener('keydown', onKeyDown);
