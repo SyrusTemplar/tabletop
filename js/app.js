@@ -43,6 +43,7 @@
     move: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>',
     rotate: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><polyline points="21 3 21 8 16 8"/></svg>',
     cycle: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9.5A8 8 0 0 1 19.5 9.5"/><polyline points="19.8 5.4 19.5 9.5 15.6 8.8"/><path d="M19.5 14.5A8 8 0 0 1 4.5 14.5"/><polyline points="4.2 18.6 4.5 14.5 8.4 15.2"/></svg>',
+    cycleOff: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9.5A8 8 0 0 1 19.5 9.5"/><polyline points="19.8 5.4 19.5 9.5 15.6 8.8"/><path d="M19.5 14.5A8 8 0 0 1 4.5 14.5"/><polyline points="4.2 18.6 4.5 14.5 8.4 15.2"/><line x1="3" y1="3" x2="21" y2="21"/></svg>',
     fog: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M3 19h18M6 22h12"/></svg>',
     undo: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
     redo: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>',
@@ -755,6 +756,8 @@
     var orderKeepInitiative = false;
     var isFullscreen = false;
     var playerTurnBalloonTimer = null;
+    var watchedDisplayIds = new Set();
+    var rosterCtxMenuEl = null;
     var initPrompt = null;
     var initModalFadeTimer = null;
     var ambienceDrawerOpen = false;
@@ -864,6 +867,7 @@
       '      <canvas id="board-canvas" class="board-canvas"></canvas>' +
       '      <canvas id="dice-overlay-canvas" class="dice-overlay-canvas" aria-hidden="true"></canvas>' +
       '      <div id="bg-warning" class="bg-warning hidden">Background URL unreachable — displaying tactical fallback grid.</div>' +
+      '      <div id="roster-overlay" class="roster-overlay" aria-label="Player Roster"></div>' +
       '      <div id="board-bottom-hud" class="board-bottom-hud">' +
       '        <div id="canvas-tools" class="canvas-tools">' +
       '          <button id="btn-toolbar-toggle" type="button" class="btn sm ghost compact-icon toolbar-toggle-btn" aria-expanded="true" aria-controls="canvas-tools-body" title="Hide toolbar" aria-label="Hide toolbar"><span class="toolbar-toggle-icon">' + SVG.left + '</span></button>' +
@@ -928,7 +932,6 @@
       '            </div>' +
       '          </div>' +
       '        </div>' +
-      '        <div id="roster-overlay" class="roster-overlay" aria-label="Player Roster"></div>' +
       '      </div>' +
       '      <div id="mob-turn-pill" class="mobile-turn hidden">' +
       (isDm
@@ -1447,6 +1450,18 @@
       onDropImageFiles: isDm ? enqueueDroppedImages : null,
       onDropImageUrls: isDm ? enqueueDroppedImageUrls : null,
       onDmContextMenu: isDm ? openDmContextMenu : null,
+      getObstacles: getOpenTrayRects,
+      getIsFullscreen: function () { return isFullscreen; },
+      onViewportReport: !isDm
+        ? function (vp) {
+            sendMsg(Object.assign({ type: 'viewport:report' }, vp));
+          }
+        : null,
+      onControlPlayerViewport: isDm
+        ? function (ctrl) {
+            sendMsg(Object.assign({ type: 'viewport:control' }, ctrl));
+          }
+        : null,
     });
 
     var lightboxMediaCache = new Map();
@@ -1980,6 +1995,7 @@
           : 'Turn lock OFF — you can move your tokens anytime';
       }
       renderRoster();
+      syncBottomHudBounds();
     }
 
     function openConditionsModal(tok, anchorX, anchorY) {
@@ -2149,7 +2165,7 @@
         return;
       }
 
-      var activeTok = getActiveToken();
+      var activeTok = (state.room && state.room.turnPillVisible) ? getActiveToken() : null;
       var activeOwnerId = activeTok ? activeTok.ownerPlayerId : null;
 
       var sortedPlayers = players.slice().sort(function (a, b) {
@@ -2177,11 +2193,16 @@
         var whisperBtn = canWhisper
           ? '<button type="button" class="roster-whisper-btn js-whisper-player" data-player-id="' + C.escapeHtml(p.id) + '" data-player-name="' + C.escapeHtml(whisperTargetName) + '" title="Whisper to ' + C.escapeHtml(whisperTargetName) + '" aria-label="Whisper to ' + C.escapeHtml(whisperTargetName) + '">' + SVG.chat + '</button>'
           : '';
+        var isDisplayWatched = isDm && p.role !== 'dm' && watchedDisplayIds.has(p.id);
+        var displayEyeBadge = isDisplayWatched
+          ? '<span class="roster-display-indicator" title="Showing player display area" aria-label="Showing player display area"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>'
+          : '';
         return (
-          '<div class="roster-item' + (isActiveTurn ? ' is-active-turn' : '') + (!p.isOnline ? ' is-away' : '') + '">' +
+          '<div class="roster-item' + (isActiveTurn ? ' is-active-turn' : '') + (!p.isOnline ? ' is-away' : '') + (isDisplayWatched ? ' is-display-watched' : '') + '" data-player-id="' + C.escapeHtml(p.id) + '" data-player-role="' + C.escapeHtml(p.role || 'player') + '">' +
           '  <div class="roster-item-main">' +
           colorControl +
           nameHtml +
+          displayEyeBadge +
           statusTag +
           '  </div>' +
           whisperBtn +
@@ -2235,6 +2256,121 @@
           startWhisperToPlayer(btn.getAttribute('data-player-id'));
         });
       });
+      if (isDm) {
+        overlay.querySelectorAll('.roster-item[data-player-role="player"]').forEach(function (row) {
+          row.addEventListener('contextmenu', function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            var pid = row.getAttribute('data-player-id');
+            var pl = (state.players || []).find(function (x) { return x.id === pid; });
+            if (pl && pl.role !== 'dm') {
+              openRosterCtxMenu(pl, ev.clientX, ev.clientY);
+            }
+          });
+        });
+      }
+    }
+
+    function closeRosterCtxMenu() {
+      if (rosterCtxMenuEl && rosterCtxMenuEl.parentNode) {
+        rosterCtxMenuEl.parentNode.removeChild(rosterCtxMenuEl);
+      }
+      rosterCtxMenuEl = null;
+      window.removeEventListener('pointerdown', onRosterCtxOutside, true);
+      window.removeEventListener('keydown', onRosterCtxKey, true);
+      window.removeEventListener('blur', closeRosterCtxMenu);
+    }
+
+    function onRosterCtxOutside(ev) {
+      if (rosterCtxMenuEl && !rosterCtxMenuEl.contains(ev.target)) {
+        closeRosterCtxMenu();
+      }
+    }
+
+    function onRosterCtxKey(ev) {
+      if (ev.key === 'Escape') {
+        closeRosterCtxMenu();
+      }
+    }
+
+    function setWatchPlayerDisplay(playerId, watching) {
+      if (!isDm || !playerId) return;
+      if (watching) {
+        watchedDisplayIds.add(playerId);
+      } else {
+        watchedDisplayIds.delete(playerId);
+        if (board && typeof board.clearPlayerViewport === 'function') {
+          board.clearPlayerViewport(playerId);
+        }
+      }
+      sendMsg({ type: 'viewport:watch', playerId: playerId, watching: Boolean(watching) });
+      renderRoster();
+    }
+
+    function openRosterCtxMenu(player, clientX, clientY) {
+      closeRosterCtxMenu();
+      if (!isDm || !player || player.role === 'dm') return;
+      var watching = watchedDisplayIds.has(player.id);
+      var menu = document.createElement('div');
+      menu.className = 'roster-ctx-menu';
+      menu.setAttribute('role', 'menu');
+      var headerHtml =
+        '<div class="roster-ctx-head">' +
+        '  <span class="roster-dot" style="background:' + C.escapeHtml(player.color || '#3b82f6') + '"></span>' +
+        '  <span class="roster-ctx-name">' + C.escapeHtml(player.name || 'Player') + '</span>' +
+        '</div>';
+      var toggleHtml =
+        '<button type="button" class="roster-ctx-item" role="menuitem" data-action="toggle-display">' +
+        '  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>' +
+        '  <span>' + (watching ? 'Hide Display' : 'Show Display') + '</span>' +
+        '</button>';
+      var hideAllHtml = watchedDisplayIds.size > 0
+        ? '<button type="button" class="roster-ctx-item" role="menuitem" data-action="hide-all">' +
+          '  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>' +
+          '  <span>Hide All Displays</span>' +
+          '</button>'
+        : '';
+      menu.innerHTML = headerHtml + toggleHtml + hideAllHtml;
+      document.body.appendChild(menu);
+      rosterCtxMenuEl = menu;
+      var mw = menu.offsetWidth || 184;
+      var mh = menu.offsetHeight || 86;
+      var left = Math.max(8, Math.min(window.innerWidth - mw - 8, clientX));
+      var top = Math.max(8, Math.min(window.innerHeight - mh - 8, clientY));
+      menu.style.left = left + 'px';
+      menu.style.top = top + 'px';
+      var toggleBtn = menu.querySelector('[data-action="toggle-display"]');
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', function () {
+          closeRosterCtxMenu();
+          if (!player.isOnline && !watching) {
+            showToast((player.name || 'Player') + ' is currently away.');
+            return;
+          }
+          setWatchPlayerDisplay(player.id, !watching);
+        });
+      }
+      var hideAllBtn = menu.querySelector('[data-action="hide-all"]');
+      if (hideAllBtn) {
+        hideAllBtn.addEventListener('click', function () {
+          closeRosterCtxMenu();
+          Array.from(watchedDisplayIds).forEach(function (pid) {
+            sendMsg({ type: 'viewport:watch', playerId: pid, watching: false });
+          });
+          watchedDisplayIds.clear();
+          if (board && typeof board.clearPlayerViewport === 'function') {
+            board.clearPlayerViewport(null);
+          }
+          renderRoster();
+        });
+      }
+      setTimeout(function () {
+        if (rosterCtxMenuEl === menu) {
+          window.addEventListener('pointerdown', onRosterCtxOutside, true);
+          window.addEventListener('keydown', onRosterCtxKey, true);
+          window.addEventListener('blur', closeRosterCtxMenu);
+        }
+      }, 0);
     }
 
     function renderDiceTray() {
@@ -2380,6 +2516,24 @@
       }
       var maxW = Math.max(0, stageW - 14 - Math.min(rightReserved, Math.max(0, stageW - 120)) - 14);
       hud.style.maxWidth = maxW + 'px';
+      var roster = document.getElementById('roster-overlay');
+      if (roster) {
+        var rosterLeft = isDm ? 44 : 14;
+        var rosterRight = isFullscreen ? Math.max(rightReserved, 54) : rightReserved;
+        var rosterMaxW = Math.max(0, stageW - rosterLeft - Math.min(rosterRight, Math.max(0, stageW - rosterLeft - 120)) - 14);
+        if (isDm && isFullscreen) {
+          var turnPill = document.getElementById('hdr-turn-pill');
+          if (turnPill && !turnPill.classList.contains('hidden')) {
+            var tpRect = turnPill.getBoundingClientRect();
+            var stRect = stage.getBoundingClientRect();
+            if (tpRect && tpRect.width > 0) {
+              var beforeTurnW = Math.max(120, Math.floor((tpRect.left - stRect.left) - rosterLeft - 12));
+              rosterMaxW = Math.min(rosterMaxW, beforeTurnW);
+            }
+          }
+        }
+        roster.style.maxWidth = rosterMaxW + 'px';
+      }
     }
 
     function syncRightDrawerRail() {
@@ -2424,6 +2578,9 @@
       syncBottomHudBounds();
       if (diceOverlay3D && typeof diceOverlay3D.refreshLayout === 'function') {
         diceOverlay3D.refreshLayout();
+      }
+      if (!isDm && board && typeof board.reportViewportNow === 'function') {
+        board.reportViewportNow(0);
       }
     }
 
@@ -4710,6 +4867,9 @@
       if (typeof syncAmbienceRailIndicators === 'function') {
         syncAmbienceRailIndicators();
       }
+      if (!isDm && board && typeof board.reportViewportNow === 'function') {
+        board.reportViewportNow(0);
+      }
     }
 
     function syncOrderButtons() {
@@ -6578,7 +6738,7 @@
         '</div>' +
         '<div class="order-drawer-foot">' +
         '  <span id="ord-foot-sort">Sort: ' + sortDirLabel + (orderAutoSortArmed ? ' · Auto' : ' · Manual') + '</span>' +
-        '  <button id="ord-keep-loop" type="button" class="order-keep-btn' + (orderKeepInitiative ? ' is-active' : '') + '" aria-pressed="' + (orderKeepInitiative ? 'true' : 'false') + '" title="' + (orderKeepInitiative ? 'Keep initiative between ' + getRoundWord().toLowerCase() + 's: ON (click to reset each ' + getRoundWord().toLowerCase() + ')' : 'Keep initiative between ' + getRoundWord().toLowerCase() + 's: OFF (click to preserve order across ' + getRoundWord().toLowerCase() + 's)') + '" aria-label="Keep initiative across ' + getRoundWord().toLowerCase() + 's">' + SVG.cycle + '</button>' +
+        '  <button id="ord-keep-loop" type="button" class="order-keep-btn' + (orderKeepInitiative ? ' is-active' : '') + '" aria-pressed="' + (orderKeepInitiative ? 'true' : 'false') + '" title="' + (orderKeepInitiative ? 'Keep initiative between ' + getRoundWord().toLowerCase() + 's: ON (click to reset each ' + getRoundWord().toLowerCase() + ')' : 'Keep initiative between ' + getRoundWord().toLowerCase() + 's: OFF (click to preserve order across ' + getRoundWord().toLowerCase() + 's)') + '" aria-label="Keep initiative across ' + getRoundWord().toLowerCase() + 's">' + (orderKeepInitiative ? SVG.cycle : SVG.cycleOff) + '</button>' +
         '  <span id="ord-foot-ready" class="order-foot-right">' + (ready ? 'Ready to GO!' : 'Enter all scores to unlock GO!') + '</span>' +
         '</div>';
 
@@ -6598,6 +6758,7 @@
           orderKeepInitiative = !orderKeepInitiative;
           keepLoopBtn.classList.toggle('is-active', orderKeepInitiative);
           keepLoopBtn.setAttribute('aria-pressed', orderKeepInitiative ? 'true' : 'false');
+          keepLoopBtn.innerHTML = orderKeepInitiative ? SVG.cycle : SVG.cycleOff;
           var rw = getRoundWord().toLowerCase();
           keepLoopBtn.title = orderKeepInitiative
             ? ('Keep initiative between ' + rw + 's: ON (click to reset each ' + rw + ')')
@@ -6968,6 +7129,7 @@
                 var badgeColor = it.layer === 'sky' ? 'var(--color-accent)' : 'var(--color-muted)';
                 var iwItem = it.widthCells || 1;
                 var ihItem = it.heightCells || 1;
+                var iOpac = M.normalizeOpacity ? M.normalizeOpacity(it.opacity) : 1;
                 var itOffMap = (it.gridX + iwItem <= 0 || it.gridX >= state.room.gridCols || it.gridY + ihItem <= 0 || it.gridY >= state.room.gridRows);
                 return (
                   '<div class="map-item" style="gap:8px">' +
@@ -6975,7 +7137,7 @@
                   '    <div class="row" style="gap:6px"><span class="font-mono" style="font-size:10px;font-weight:700;color:' + badgeColor + '">[' + badge + ']</span>' +
                   '    <span style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + C.escapeHtml(it.name) + '</span>' +
                   (itOffMap ? '<span class="offmap-badge">OFF-MAP</span>' : '') + '</div>' +
-                  '    <div class="muted-note font-mono">' + M.gridToChessCoord(it.gridX, it.gridY, state.room.gridRows, ihItem) + ' · ' + iwItem + '×' + ihItem + (it.rotation ? ' · ' + it.rotation + '°' : '') + '</div>' +
+                  '    <div class="muted-note font-mono">' + M.gridToChessCoord(it.gridX, it.gridY, state.room.gridRows, ihItem) + ' · ' + iwItem + '×' + ihItem + (it.rotation ? ' · ' + it.rotation + '°' : '') + (iOpac < 1 ? ' · ' + Math.round(iOpac * 100) + '%' : '') + '</div>' +
                   '  </div>' +
                   '  <div class="row" style="gap:4px;flex-shrink:0">' +
                   '    <button type="button" class="btn sm surface js-item-edit" data-id="' + C.escapeHtml(it.id) + '">Edit</button>' +
@@ -7001,6 +7163,7 @@
           '    <div><label class="field-label muted">Width (1–12)</label><input id="ni-w" class="input sm mono" type="number" min="1" max="12" value="2"></div>' +
           '    <div><label class="field-label muted">Height (1–12)</label><input id="ni-h" class="input sm mono" type="number" min="1" max="12" value="2"></div>' +
           '  </div>' +
+          '  <div><label class="field-label muted" for="ni-opacity">Opacity (<span id="ni-opacity-val" class="font-mono">1.00</span>)</label><input id="ni-opacity" type="range" min="0" max="1" step="0.05" value="1" style="width:100%;margin-top:4px" title="0 = invisible, 1 = fully visible"></div>' +
           '  <div><label class="field-label muted">Notes (optional)</label><input id="ni-notes" class="input sm" placeholder="e.g. Blocks view from above"></div>' +
           '  <button type="submit" class="btn primary sm">Place Map Item</button>' +
           '</form>';
@@ -7041,6 +7204,39 @@
           '      <span class="grid-snap-state">' + (state.room.gridSnap !== false ? 'ON' : 'OFF (FREE)') + '</span>' +
           '    </button>' +
           '  </div>' +
+          (function () {
+            function animPanelHtml(prefix, titleText, descText, rawCfg) {
+              var cfg = M.normalizeLayerAnimation ? M.normalizeLayerAnimation(rawCfg) : { enabled: false, imageUrl: '', rotation: 0, direction: 0, speed: 0, opacity: 1 };
+              return (
+                '  <div class="layer-anim-card">' +
+                '    <div class="row-between">' +
+                '      <div style="min-width:0">' +
+                '        <div class="layer-anim-title">' + C.escapeHtml(titleText) + '</div>' +
+                '        <div class="muted-note" style="font-size:10px">' + C.escapeHtml(descText) + '</div>' +
+                '      </div>' +
+                '      <button id="' + prefix + '-toggle" type="button" class="btn sm layer-anim-toggle' + (cfg.enabled ? ' is-on' : '') + '" aria-pressed="' + (cfg.enabled ? 'true' : 'false') + '">' + (cfg.enabled ? 'ON' : 'OFF') + '</button>' +
+                '    </div>' +
+                '    <div>' +
+                '      <div class="row-between"><label class="field-label muted" for="' + prefix + '-url">Image URL</label><span class="row">' + uploadLinkHtml(prefix + '-upload', 'Upload') + '<button id="' + prefix + '-clear" type="button" class="link-accent">Clear</button></span></div>' +
+                '      <input id="' + prefix + '-url" class="input sm mono" placeholder="https://example.com/rain.png or Upload" value="' + C.escapeHtml(cfg.imageUrl) + '">' +
+                '    </div>' +
+                '    <div class="grid-2">' +
+                '      <div><label class="field-label muted" for="' + prefix + '-rot">Rotation (° CW)</label><input id="' + prefix + '-rot" class="input sm mono" type="number" min="0" max="360" step="any" value="' + cfg.rotation + '" title="Clockwise angle in degrees (0 points up)"></div>' +
+                '      <div><label class="field-label muted" for="' + prefix + '-dir">Direction (° CW)</label><input id="' + prefix + '-dir" class="input sm mono" type="number" min="0" max="360" step="any" value="' + cfg.direction + '" title="Clockwise movement direction in degrees (0 points up)"></div>' +
+                '      <div><label class="field-label muted" for="' + prefix + '-speed">Speed (px/s)</label><input id="' + prefix + '-speed" class="input sm mono" type="number" min="0" max="2000" step="any" value="' + cfg.speed + '" title="Movement speed in screen pixels per second"></div>' +
+                '      <div><label class="field-label muted" for="' + prefix + '-opacity">Opacity (<span id="' + prefix + '-opacity-val" class="font-mono">' + cfg.opacity.toFixed(2) + '</span>)</label><input id="' + prefix + '-opacity" type="range" min="0" max="1" step="0.05" value="' + cfg.opacity + '" style="width:100%;margin-top:8px" title="0 = invisible, 1 = fully visible"></div>' +
+                '    </div>' +
+                '  </div>'
+              );
+            }
+            return (
+              '  <div class="board-scale-section">' +
+              '    <div class="board-scale-title">Ambient Animations</div>' +
+              animPanelHtml('bd-ov', 'Overlay Animation (Top)', 'Topmost layer tiled 1:1 over entire viewport', state.room.overlayAnimation) +
+              animPanelHtml('bd-un', 'Underlay Animation (Bottom)', 'Visible only through transparent map & item areas', state.room.underlayAnimation) +
+              '  </div>'
+            );
+          })() +
           '  <button type="submit" class="btn primary lg">Update Board for All Players</button>' +
           '</form>' +
           '<div class="divider-top stack-sm" style="margin-top:16px">' +
@@ -7224,6 +7420,14 @@
           });
         });
         bindImageUploadInput('ni-url-upload', 'ni-url', 'item', showToast);
+        var niOpacEl = document.getElementById('ni-opacity');
+        var niOpacValEl = document.getElementById('ni-opacity-val');
+        if (niOpacEl && niOpacValEl) {
+          niOpacEl.addEventListener('input', function () {
+            var v = M.normalizeOpacity ? M.normalizeOpacity(niOpacEl.value) : 1;
+            niOpacValEl.textContent = v.toFixed(2);
+          });
+        }
         document.getElementById('dm-new-item').addEventListener('submit', function (e) {
           e.preventDefault();
           var iw = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ni-w').value) || 1)));
@@ -7240,6 +7444,7 @@
               widthCells: iw,
               heightCells: ih,
               rotation: M.normalizeRotation ? M.normalizeRotation(document.getElementById('ni-rot').value) : 0,
+              opacity: M.normalizeOpacity ? M.normalizeOpacity(document.getElementById('ni-opacity').value) : 1,
               notes: document.getElementById('ni-notes').value.trim(),
             },
           });
@@ -7270,6 +7475,65 @@
           if (el) el.addEventListener('input', updateBoardScaleReadout);
         });
         updateBoardScaleReadout();
+
+        function readAnimForm(prefix, fallbackCfg) {
+          var toggleEl = document.getElementById(prefix + '-toggle');
+          var urlEl = document.getElementById(prefix + '-url');
+          var rotEl = document.getElementById(prefix + '-rot');
+          var dirEl = document.getElementById(prefix + '-dir');
+          var spdEl = document.getElementById(prefix + '-speed');
+          var opEl = document.getElementById(prefix + '-opacity');
+          var raw = {
+            enabled: toggleEl ? (toggleEl.getAttribute('aria-pressed') === 'true') : Boolean(fallbackCfg && fallbackCfg.enabled),
+            imageUrl: urlEl ? urlEl.value.trim() : ((fallbackCfg && fallbackCfg.imageUrl) || ''),
+            rotation: rotEl ? rotEl.value : ((fallbackCfg && fallbackCfg.rotation) || 0),
+            direction: dirEl ? dirEl.value : ((fallbackCfg && fallbackCfg.direction) || 0),
+            speed: spdEl ? spdEl.value : ((fallbackCfg && fallbackCfg.speed) || 0),
+            opacity: opEl ? opEl.value : ((fallbackCfg && fallbackCfg.opacity !== undefined) ? fallbackCfg.opacity : 1),
+          };
+          return M.normalizeLayerAnimation ? M.normalizeLayerAnimation(raw) : raw;
+        }
+        function wireAnimPanel(prefix, roomKey) {
+          bindImageUploadInput(prefix + '-upload', prefix + '-url', 'item', showToast);
+          var clrBtn = document.getElementById(prefix + '-clear');
+          if (clrBtn) {
+            clrBtn.addEventListener('click', function () {
+              var uEl = document.getElementById(prefix + '-url');
+              if (uEl) uEl.value = '';
+              var tBtn = document.getElementById(prefix + '-toggle');
+              if (tBtn) {
+                tBtn.setAttribute('aria-pressed', 'false');
+                tBtn.classList.remove('is-on');
+                tBtn.textContent = 'OFF';
+              }
+            });
+          }
+          var opInp = document.getElementById(prefix + '-opacity');
+          var opVal = document.getElementById(prefix + '-opacity-val');
+          if (opInp && opVal) {
+            opInp.addEventListener('input', function () {
+              var n = Number(opInp.value);
+              opVal.textContent = (isFinite(n) ? n : 1).toFixed(2);
+            });
+          }
+          var tBtn = document.getElementById(prefix + '-toggle');
+          if (tBtn) {
+            tBtn.addEventListener('click', function () {
+              var curCfg = readAnimForm(prefix, state.room && state.room[roomKey]);
+              var nextEnabled = !curCfg.enabled;
+              curCfg.enabled = nextEnabled;
+              tBtn.setAttribute('aria-pressed', nextEnabled ? 'true' : 'false');
+              tBtn.classList.toggle('is-on', nextEnabled);
+              tBtn.textContent = nextEnabled ? 'ON' : 'OFF';
+              var patch = {};
+              patch[roomKey] = curCfg;
+              sendMsg({ type: 'board:update', patch: patch });
+            });
+          }
+        }
+        wireAnimPanel('bd-ov', 'overlayAnimation');
+        wireAnimPanel('bd-un', 'underlayAnimation');
+
         var gridSnapBtn = document.getElementById('bd-grid-snap-btn');
         if (gridSnapBtn) {
           gridSnapBtn.addEventListener('click', function () {
@@ -7298,6 +7562,8 @@
               gridOpacity: Number(document.getElementById('bd-opacity').value),
               fogExtend: M.normalizeFogExtend ? M.normalizeFogExtend(document.getElementById('bd-fog-extend').value) : 0,
               game: M.normalizeGame ? M.normalizeGame(document.getElementById('bd-game').value) : 'D&D',
+              overlayAnimation: readAnimForm('bd-ov', state.room.overlayAnimation),
+              underlayAnimation: readAnimForm('bd-un', state.room.underlayAnimation),
             },
           });
         });
@@ -7894,6 +8160,7 @@
             '  </div>' +
             '</form>';
         } else if (view === 'itemEdit' && editIt) {
+          var editItOpac = M.normalizeOpacity ? M.normalizeOpacity(editIt.opacity) : 1;
           body =
             '<form id="ctx-item-edit-form" class="stack-sm">' +
             '  <div class="grid-2">' +
@@ -7909,6 +8176,7 @@
             '    <div><label class="field-label muted">Width (1–12)</label><input id="ie-w" class="input sm mono" type="number" min="1" max="12" value="' + (editIt.widthCells || 1) + '"></div>' +
             '    <div><label class="field-label muted">Height (1–12)</label><input id="ie-h" class="input sm mono" type="number" min="1" max="12" value="' + (editIt.heightCells || 1) + '"></div>' +
             '  </div>' +
+            '  <div><label class="field-label muted" for="ie-opacity">Opacity (<span id="ie-opacity-val" class="font-mono">' + editItOpac.toFixed(2) + '</span>)</label><input id="ie-opacity" type="range" min="0" max="1" step="0.05" value="' + editItOpac + '" style="width:100%;margin-top:4px" title="0 = invisible, 1 = fully visible"></div>' +
             '  <div class="row-between">' +
             '    <span class="muted-note">Move item</span>' +
             '    <div class="row" style="gap:4px">' +
@@ -7937,6 +8205,7 @@
             '    <div><label class="field-label muted">Height (1–12)</label><input id="cii-h" class="input sm mono" type="number" min="1" max="12" value="2"></div>' +
             '    <div><label class="field-label muted">Rotation (°)</label><input id="cii-rot" class="input sm mono" type="number" min="0" max="360" step="any" value="0"></div>' +
             '  </div>' +
+            '  <div><label class="field-label muted" for="cii-opacity">Opacity (<span id="cii-opacity-val" class="font-mono">1.00</span>)</label><input id="cii-opacity" type="range" min="0" max="1" step="0.05" value="1" style="width:100%;margin-top:4px" title="0 = invisible, 1 = fully visible"></div>' +
             '  <div><label class="field-label muted">Notes (optional)</label><input id="cii-notes" class="input sm" placeholder="e.g. Hides tokens underneath"></div>' +
             '  <div class="row-between"><span class="muted-note font-mono">Cell ' + coord + '</span><button type="submit" class="btn primary sm">Place at ' + coord + '</button></div>' +
             '</form>';
@@ -8156,6 +8425,7 @@
                   widthCells: iw,
                   heightCells: ih,
                   rotation: M.normalizeRotation ? M.normalizeRotation(src.rotation || 0) : 0,
+                  opacity: M.normalizeOpacity ? M.normalizeOpacity(src.opacity) : 1,
                   notes: src.notes || '',
                 },
               });
@@ -8265,6 +8535,14 @@
           });
         } else if (view === 'itemEdit' && editIt) {
           bindImageUploadInput('ie-url-upload', 'ie-url', 'item', showToast);
+          var ieOpacEl = document.getElementById('ie-opacity');
+          var ieOpacValEl = document.getElementById('ie-opacity-val');
+          if (ieOpacEl && ieOpacValEl) {
+            ieOpacEl.addEventListener('input', function () {
+              var v = M.normalizeOpacity ? M.normalizeOpacity(ieOpacEl.value) : 1;
+              ieOpacValEl.textContent = v.toFixed(2);
+            });
+          }
           ctxRoot.querySelectorAll('.js-ie-nudge').forEach(function (nb) {
             nb.addEventListener('click', function () {
               var cur = getEditingItem();
@@ -8301,6 +8579,7 @@
                 widthCells: iw,
                 heightCells: ih,
                 rotation: M.normalizeRotation ? M.normalizeRotation(document.getElementById('ie-rot').value) : 0,
+                opacity: M.normalizeOpacity ? M.normalizeOpacity(document.getElementById('ie-opacity').value) : 1,
                 notes: document.getElementById('ie-notes').value.trim(),
               },
             });
@@ -8308,6 +8587,14 @@
           });
         } else if (view === 'itemImport') {
           bindImageUploadInput('cii-url-upload', 'cii-url', 'item', showToast);
+          var ciiOpacEl = document.getElementById('cii-opacity');
+          var ciiOpacValEl = document.getElementById('cii-opacity-val');
+          if (ciiOpacEl && ciiOpacValEl) {
+            ciiOpacEl.addEventListener('input', function () {
+              var v = M.normalizeOpacity ? M.normalizeOpacity(ciiOpacEl.value) : 1;
+              ciiOpacValEl.textContent = v.toFixed(2);
+            });
+          }
           document.getElementById('ctx-item-import-form').addEventListener('submit', function (e) {
             e.preventDefault();
             var iw = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('cii-w').value) || 1)));
@@ -8323,6 +8610,7 @@
                 widthCells: iw,
                 heightCells: ih,
                 rotation: M.normalizeRotation ? M.normalizeRotation(document.getElementById('cii-rot').value) : 0,
+                opacity: M.normalizeOpacity ? M.normalizeOpacity(document.getElementById('cii-opacity').value) : 1,
                 notes: document.getElementById('cii-notes').value.trim(),
               },
             });
@@ -8515,6 +8803,7 @@
       var itemW = estItemW;
       var itemH = estItemH;
       var itemRotation = 0;
+      var itemOpacity = 1;
       var mapCols = estCols;
       var mapRows = estRows;
       var ownerId = '';
@@ -8652,6 +8941,7 @@
             '  <div><label class="field-label muted">Height (1–12)</label><input id="di-item-h" class="input sm mono" type="number" min="1" max="12" value="' + itemH + '"></div>' +
             '  <div><label class="field-label muted">Rotation (°)</label><input id="di-item-rot" class="input sm mono" type="number" min="0" max="360" step="any" value="' + itemRotation + '"></div>' +
             '</div>' +
+            '<div><label class="field-label muted" for="di-item-opacity">Opacity (<span id="di-item-opacity-val" class="font-mono">' + itemOpacity.toFixed(2) + '</span>)</label><input id="di-item-opacity" type="range" min="0" max="1" step="0.05" value="' + itemOpacity + '" style="width:100%;margin-top:4px" title="0 = invisible, 1 = fully visible"></div>' +
             '<div><label class="field-label muted">Notes (optional)</label><input id="di-notes" class="input sm" value="' + C.escapeHtml(itemNotes) + '" placeholder="Optional description"></div>';
         } else {
           sizeFields =
@@ -8772,6 +9062,11 @@
           document.getElementById('di-item-rot').addEventListener('input', function (ev) {
             itemRotation = M.normalizeRotation ? M.normalizeRotation(ev.target.value) : 0;
           });
+          document.getElementById('di-item-opacity').addEventListener('input', function (ev) {
+            itemOpacity = M.normalizeOpacity ? M.normalizeOpacity(ev.target.value) : 1;
+            var diOpacValEl = document.getElementById('di-item-opacity-val');
+            if (diOpacValEl) diOpacValEl.textContent = itemOpacity.toFixed(2);
+          });
           document.getElementById('di-notes').addEventListener('input', function (ev) { itemNotes = ev.target.value; });
         } else {
           document.getElementById('di-tok-size').addEventListener('change', function (ev) {
@@ -8833,6 +9128,7 @@
                     widthCells: itemW,
                     heightCells: itemH,
                     rotation: M.normalizeRotation ? M.normalizeRotation(itemRotation) : 0,
+                    opacity: M.normalizeOpacity ? M.normalizeOpacity(itemOpacity) : 1,
                     notes: itemNotes.trim().slice(0, 200),
                   },
                 });
@@ -9079,18 +9375,21 @@
         toolBtn.setAttribute('aria-pressed', isFullscreen ? 'true' : 'false');
         toolBtn.classList.toggle('is-active', isFullscreen);
       }
-      if (board && typeof board.resize === 'function') {
-        setTimeout(function () {
+      setTimeout(function () {
+        if (board && typeof board.resize === 'function') {
           board.resize();
           board.render();
-          syncBottomHudBounds();
-          syncLeftDrawerRail();
-          syncRightDrawerRail();
-          if (diceOverlay3D && typeof diceOverlay3D.refreshLayout === 'function') {
-            diceOverlay3D.refreshLayout();
-          }
-        }, 50);
-      }
+        }
+        syncBottomHudBounds();
+        syncLeftDrawerRail();
+        syncRightDrawerRail();
+        if (diceOverlay3D && typeof diceOverlay3D.refreshLayout === 'function') {
+          diceOverlay3D.refreshLayout();
+        }
+        if (!isDm && board && typeof board.reportViewportNow === 'function') {
+          board.reportViewportNow(0);
+        }
+      }, 50);
       if (!isDm && isFullscreen) {
         var act = getActiveToken();
         if (act && state.room && state.room.turnPillVisible) {
@@ -9288,6 +9587,8 @@
       unsubMsgs();
       if (lightboxCtrl) lightboxCtrl.close(false);
       if (ambienceCtrl) { ambienceCtrl.destroy(); ambienceCtrl = null; }
+      closeRosterCtxMenu();
+      watchedDisplayIds.clear();
       board.destroy();
       if (diceOverlay3D) diceOverlay3D.destroy();
       transport.close();
@@ -9815,6 +10116,17 @@
           break;
         case 'players:updated':
           state.players = msg.players;
+          if (isDm && watchedDisplayIds.size > 0) {
+            watchedDisplayIds.forEach(function (wid) {
+              var foundP = (state.players || []).find(function (x) { return x.id === wid; });
+              if (!foundP || !foundP.isOnline) {
+                watchedDisplayIds.delete(wid);
+                if (board && typeof board.clearPlayerViewport === 'function') {
+                  board.clearPlayerViewport(wid);
+                }
+              }
+            });
+          }
           break;
         case 'token:created':
           if (!state.tokens.some(function (t) { return t.id === msg.token.id; })) {
@@ -10040,6 +10352,30 @@
           return;
         case 'measure:clear':
           board.clearRemoteMeasure(msg.senderPlayerId);
+          return;
+        case 'viewport:watch':
+          if (!isDm && board && typeof board.setWatchingLocalViewport === 'function') {
+            board.setWatchingLocalViewport(Boolean(msg.watching));
+          }
+          return;
+        case 'viewport:control':
+          if (!isDm && board && typeof board.applyRemoteViewportControl === 'function') {
+            board.applyRemoteViewportControl(msg);
+          }
+          return;
+        case 'viewport:state':
+          if (isDm && watchedDisplayIds.has(msg.playerId) && board && typeof board.setPlayerViewport === 'function') {
+            board.setPlayerViewport(msg);
+          }
+          return;
+        case 'viewport:clear':
+          if (isDm && msg.playerId) {
+            watchedDisplayIds.delete(msg.playerId);
+            if (board && typeof board.clearPlayerViewport === 'function') {
+              board.clearPlayerViewport(msg.playerId);
+            }
+            renderRoster();
+          }
           return;
         case 'shape:added':
           state.shapes = state.shapes || [];

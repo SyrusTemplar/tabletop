@@ -74,15 +74,16 @@ ENEMYTOKEN=Ancient Tide Wyrm | https://example.com/assets/tokens/ancient_tide_wy
 
 # --- Map Items (FLOORITEM lays behind tokens; SKYITEM / SKYITEMS lays over tokens and fades hidden tokens to 50% opacity) ---
 # Format:
-# FLOORITEM=Name | ImageURL | Size(W or WxH) | ChessLocation | Rotation(0-360) | Notes
-# SKYITEM=Name | ImageURL | Size(W or WxH) | ChessLocation | Rotation(0-360) | Notes
+# FLOORITEM=Name | ImageURL | Size(W or WxH) | ChessLocation | Rotation(0-360) | Opacity(0-1) | Notes
+# SKYITEM=Name | ImageURL | Size(W or WxH) | ChessLocation | Rotation(0-360) | Opacity(0-1) | Notes
 # - Size: 1 to 12 (square e.g. 2, or rectangular e.g. 3x2)
 # - Rotation: clockwise degrees 0 to 360 (always included, even when 0)
+# - Opacity: 0 (invisible) to 1 (fully visible), optional (defaults to 1)
 
-FLOORITEM=Banquet Table | https://example.com/assets/items/wooden_table.png | 3x2 | G8 | 0 | Solid oak table behind tokens
-FLOORITEM=Woven Carpet | https://example.com/assets/items/red_carpet.png | 4x6 | J4 | 0 | Courtyard carpet runner
-SKYITEM=Ancient Oak Canopy | https://example.com/assets/items/oak_canopy.png | 4x4 | D6 | 0 | Tree canopy covering tokens below
-SKYITEMS=Gatehouse Arch | https://example.com/assets/items/arch_roof.png | 5x2 | N2 | 0 | Roof overhang (SKYITEMS alias example)
+FLOORITEM=Banquet Table | https://example.com/assets/items/wooden_table.png | 3x2 | G8 | 0 | 1 | Solid oak table behind tokens
+FLOORITEM=Woven Carpet | https://example.com/assets/items/red_carpet.png | 4x6 | J4 | 0 | 0.9 | Courtyard carpet runner
+SKYITEM=Ancient Oak Canopy | https://example.com/assets/items/oak_canopy.png | 4x4 | D6 | 0 | 0.85 | Tree canopy covering tokens below
+SKYITEMS=Gatehouse Arch | https://example.com/assets/items/arch_roof.png | 5x2 | N2 | 0 | 1 | Roof overhang (SKYITEMS alias example)
 
 # --- Optional: Uncomment lines below to test alias tags ---
 ' NAME=Alias Override Example
@@ -117,3 +118,15 @@ AMBIENCE1=https://www.youtube.com/watch?v=exampleTrack1 | 60 | 1 | 1 | Courtyard
 AMBIENCE2=https://example.com/assets/audio/citadel_hearth.mp3 | 45 | 1 | 0 | Distant Brazier Crackle
 AMBIENCE3=https://www.youtube.com/watch?v=exampleTrack3 | 35 | 0 | 0 | Boss Encounter Horn Cue
 
+# --- Layer Animations (UNDERLAYANIMATION bottommost through transparent map/items; OVERLAYANIMATION topmost over entire viewport) ---
+# Both tile seamlessly at 1:1 unscaled image size across the viewport.
+# Format:
+# UNDERLAYANIMATION=ImageURL | Rotation(0-360 CW) | Direction(0-360 CW) | Speed(px/sec) | Opacity(0-1) | Enabled(1=on,0=off,optional)
+# OVERLAYANIMATION=ImageURL | Rotation(0-360 CW) | Direction(0-360 CW) | Speed(px/sec) | Opacity(0-1) | Enabled(1=on,0=off,optional)
+# - Rotation: clockwise angle in degrees (0 points up)
+# - Direction: clockwise movement direction in degrees (0 points up)
+# - Speed: movement speed in screen pixels per second
+# - Opacity: 0 = invisible, 1 = fully visible
+# - Enabled: optional, defaults to 1 when ImageURL is set
+UNDERLAYANIMATION=https://example.com/assets/fx/drifting_clouds.png | 0 | 90 | 18 | 0.85 | 1
+OVERLAYANIMATION=https://example.com/assets/fx/falling_rain.png | 15 | 195 | 180 | 0.45 | 1

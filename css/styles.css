@@ -406,7 +406,7 @@ label.field-label, .field-label {
   z-index: 8;
 }
 .bg-warning {
-  position: absolute; top: 12px; left: 12px;
+  position: absolute; top: 44px; left: 14px;
   padding: 6px 12px; border-radius: 6px;
   background: var(--color-surface);
   border: 1px solid var(--color-accent);
@@ -414,6 +414,7 @@ label.field-label, .field-label {
   font-size: 12px;
   pointer-events: none;
 }
+.room-shell.is-dm .bg-warning { left: 44px; }
 .board-bottom-hud {
   position: absolute;
   bottom: 12px;
@@ -574,13 +575,14 @@ html.theme-light .canvas-tools .btn.sm.ghost svg { filter: drop-shadow(0 1px 2px
 
 .mobile-turn {
   display: none;
-  position: absolute; top: 12px; left: 12px; z-index: 10;
+  position: absolute; top: 44px; left: 14px; z-index: 10;
   align-items: center; gap: 8px;
   padding: 6px 10px; border-radius: 8px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   font-size: 12px;
 }
+.room-shell.is-dm .mobile-turn { left: 44px; }
 
 .toast {
   position: absolute; bottom: 96px; left: 50%; transform: translateX(-50%); z-index: 35;
@@ -597,16 +599,18 @@ html.theme-light .canvas-tools .btn.sm.ghost svg { filter: drop-shadow(0 1px 2px
   color: var(--color-danger-text);
 }
 
-/* Always-Visible Transparent Bottom Horizontal Player Roster */
+/* Always-Visible Transparent Top Horizontal Player Roster (under Header) */
 .roster-overlay {
-  position: relative;
-  z-index: 1;
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  z-index: 12;
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
   align-items: center;
   gap: 4px;
-  max-width: 100%;
+  max-width: calc(100% - 28px);
   background: transparent;
   border: none;
   box-shadow: none;
@@ -614,6 +618,10 @@ html.theme-light .canvas-tools .btn.sm.ghost svg { filter: drop-shadow(0 1px 2px
   pointer-events: none;
   user-select: none;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.68);
+}
+.room-shell.is-dm .roster-overlay {
+  left: 44px;
+  max-width: calc(100% - 58px);
 }
 .roster-overlay.is-collapsed {
   gap: 0;
@@ -675,6 +683,64 @@ html.theme-light .roster-toggle-btn svg {
 }
 .roster-item.is-away {
   opacity: 0.56;
+}
+.roster-display-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-accent);
+  opacity: 0.92;
+  flex-shrink: 0;
+}
+.roster-ctx-menu {
+  position: fixed;
+  z-index: 120;
+  min-width: 176px;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.roster-ctx-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px 6px;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 2px;
+}
+.roster-ctx-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 150px;
+}
+.roster-ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-font);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.roster-ctx-item:hover {
+  background: var(--color-surface-hover, rgba(255, 255, 255, 0.08));
+  color: var(--color-accent);
 }
 .roster-item-main {
   display: flex;
@@ -1943,6 +2009,31 @@ html.theme-light .roster-whisper-btn {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  color: var(--color-accent);
+}
+.layer-anim-card {
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  padding: 9px 10px 10px;
+  background: var(--color-background-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.layer-anim-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-font);
+}
+.layer-anim-toggle {
+  min-width: 48px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+.layer-anim-toggle.is-on {
+  background: var(--color-secret-bg);
+  border-color: var(--color-accent);
   color: var(--color-accent);
 }
 .board-scale-readout {

@@ -67,6 +67,13 @@
     return Math.round(n * 100) / 100;
   }
 
+  function normalizeOpacity(value) {
+    if (value === undefined || value === null || String(value).trim() === '') return 1;
+    var n = Number(value);
+    if (!isFinite(n)) return 1;
+    return Math.max(0, Math.min(1, Math.round(n * 10000) / 10000));
+  }
+
   function normalizeInitiativeMod(value) {
     var n = Math.round(Number(value));
     if (!isFinite(n) || n < 1) return 1;
@@ -103,6 +110,59 @@
     var s = String(value).trim().toLowerCase();
     if (s === '0' || s === 'false' || s === 'off' || s === 'no' || s === 'free' || s === 'unbound') return false;
     return true;
+  }
+
+  function normalizeAnimEnabled(value, hasUrl) {
+    if (value === undefined || value === null || value === '') return Boolean(hasUrl);
+    if (typeof value === 'boolean') return value;
+    var s = String(value).trim().toLowerCase();
+    if (s === '0' || s === 'false' || s === 'off' || s === 'no' || s === 'disabled') return false;
+    return true;
+  }
+
+  function normalizeLayerAnimation(raw) {
+    if (!raw || typeof raw !== 'object') {
+      return {
+        enabled: false,
+        imageUrl: '',
+        rotation: 0,
+        direction: 0,
+        speed: 0,
+        opacity: 1,
+      };
+    }
+    var imageUrl = normalizeImageRef(raw.imageUrl || '');
+    var rotation = normalizeRotation(raw.rotation);
+    var direction = normalizeRotation(raw.direction);
+    var speedNum = Number(raw.speed);
+    var speed = isFinite(speedNum) ? Math.max(0, Math.min(2000, Math.round(speedNum * 10000) / 10000)) : 0;
+    var opRaw = raw.opacity !== undefined && raw.opacity !== '' ? Number(raw.opacity) : 1;
+    var opacity = isFinite(opRaw) ? Math.max(0, Math.min(1, Math.round(opRaw * 10000) / 10000)) : 1;
+    var enabled = normalizeAnimEnabled(raw.enabled, Boolean(imageUrl));
+    return {
+      enabled: enabled,
+      imageUrl: imageUrl,
+      rotation: rotation,
+      direction: direction,
+      speed: speed,
+      opacity: opacity,
+    };
+  }
+
+  function parseLayerAnimationLine(val) {
+    var s = String(val || '').trim();
+    if (!s) return null;
+    var parts = s.split('|').map(function (p) { return p.trim(); });
+    var url = normalizeImageRef(parts[0] || '');
+    if (!url) return null;
+    return normalizeLayerAnimation({
+      imageUrl: url,
+      rotation: parts[1] !== undefined && parts[1] !== '' ? parts[1] : 0,
+      direction: parts[2] !== undefined && parts[2] !== '' ? parts[2] : 0,
+      speed: parts[3] !== undefined && parts[3] !== '' ? parts[3] : 0,
+      opacity: parts[4] !== undefined && parts[4] !== '' ? parts[4] : 1,
+      enabled: parts[5] !== undefined && parts[5] !== '' ? parts[5] : true,
+    });
   }
 
   function chessCoordToGrid(coord, totalCols, totalRows, opts) {
@@ -229,6 +289,8 @@
       items: [],
       fogItems: [],
       ambience: [],
+      overlayAnimation: null,
+      underlayAnimation: null,
       hasBgColor: false,
       hasGridColor: false,
     };
@@ -362,6 +424,14 @@
         case 'AMBIENCE':
           pendingAmbience.push({ raw: val, explicitSlot: -1 });
           break;
+        case 'OVERLAYANIMATION':
+        case 'OVERLAY_ANIMATION':
+          config.overlayAnimation = parseLayerAnimationLine(val);
+          break;
+        case 'UNDERLAYANIMATION':
+        case 'UNDERLAY_ANIMATION':
+          config.underlayAnimation = parseLayerAnimationLine(val);
+          break;
       }
     }
     if (!hasBgUrl && hasBgColor) {
@@ -435,22 +505,37 @@
         allowFloat: true,
       });
       var p4 = iparts[4] !== undefined ? iparts[4].trim() : '';
-      var p5 = iparts[5] !== undefined ? iparts[5] : '';
+      var p5 = iparts[5] !== undefined ? iparts[5].trim() : '';
+      var p6 = iparts[6] !== undefined ? iparts[6] : '';
       var p4IsNum = p4 !== '' && /^-?\d+(?:\.\d+)?$/.test(p4);
-      var p5IsNum = p5.trim() !== '' && /^-?\d+(?:\.\d+)?$/.test(p5.trim());
+      var p5IsNum = p5 !== '' && /^-?\d+(?:\.\d+)?$/.test(p5);
       var irot = 0;
+      var iopac = 1;
       var inotes = '';
-      if (p4IsNum) {
+      if (iparts.length >= 7) {
+        irot = p4IsNum ? normalizeRotation(p4) : 0;
+        iopac = p5IsNum ? normalizeOpacity(p5) : 1;
+        inotes = sanitizeSingleLine(p6, false).slice(0, 200);
+      } else if (p4IsNum) {
         irot = normalizeRotation(p4);
-        inotes = sanitizeSingleLine(p5, false).slice(0, 200);
+        if (p5IsNum) {
+          iopac = normalizeOpacity(p5);
+          inotes = '';
+        } else {
+          iopac = 1;
+          inotes = sanitizeSingleLine(iparts[5] !== undefined ? iparts[5] : '', false).slice(0, 200);
+        }
       } else if (iparts.length >= 6 && p4 === '' && !p5IsNum) {
         irot = 0;
-        inotes = sanitizeSingleLine(p5, false).slice(0, 200);
+        iopac = 1;
+        inotes = sanitizeSingleLine(iparts[5] !== undefined ? iparts[5] : '', false).slice(0, 200);
       } else if (iparts.length >= 6 && p5IsNum) {
         inotes = sanitizeSingleLine(p4, false).slice(0, 200);
         irot = normalizeRotation(p5);
+        iopac = 1;
       } else {
         irot = 0;
+        iopac = 1;
         inotes = sanitizeSingleLine(p4, false).slice(0, 200);
       }
 
@@ -463,6 +548,7 @@
         gridX: ipos.gridX,
         gridY: ipos.gridY,
         rotation: irot,
+        opacity: iopac,
         notes: inotes,
       });
     }
@@ -633,7 +719,7 @@
       );
     });
     var itemHeader = (items && items.length)
-      ? ['', '# ITEMS: FLOORITEM (behind tokens) or SKYITEM (over tokens) = Name | ImageURL | Size(WxH) | ChessLocation | Rotation(0-360) | Notes']
+      ? ['', '# ITEMS: FLOORITEM (behind tokens) or SKYITEM (over tokens) = Name | ImageURL | Size(WxH) | ChessLocation | Rotation(0-360) | Opacity(0-1) | Notes']
       : [];
     var itemLines = (items || []).map(function (it) {
       var itag = it.layer === 'sky' ? 'SKYITEM=' : 'FLOORITEM=';
@@ -643,13 +729,15 @@
       var safeIImg = serializeImageRef(it.imageUrl || '');
       var szStr = it.widthCells === it.heightCells ? String(it.widthCells) : (it.widthCells + 'x' + it.heightCells);
       var rot = normalizeRotation(it.rotation || 0);
+      var opac = normalizeOpacity(it.opacity);
       return (
         itag +
         safeIName + ' | ' +
         safeIImg + ' | ' +
         szStr + ' | ' +
         icoord + ' | ' +
-        rot +
+        rot + ' | ' +
+        opac +
         (safeINotes ? ' | ' + safeINotes : '')
       );
     });
@@ -687,7 +775,26 @@
     var ambHeader = ambLines.length
       ? ['', '# AMBIENCE1 / AMBIENCE2 / AMBIENCE3 = SourceURL | Volume(0-100) | Loop(1=on,0=off) | AutoPlay(1=play on load,0=wait) | Title']
       : [];
-    return header.concat(tokenLines, itemHeader, itemLines, fogHeader, fogLines, ambHeader, ambLines, ['']).join('\n');
+    var animLines = [];
+    function pushAnimLine(tagName, rawAnim) {
+      var anim = normalizeLayerAnimation(rawAnim);
+      if (!anim.imageUrl) return;
+      animLines.push(
+        tagName + '=' +
+        serializeImageRef(anim.imageUrl) + ' | ' +
+        anim.rotation + ' | ' +
+        anim.direction + ' | ' +
+        anim.speed + ' | ' +
+        anim.opacity + ' | ' +
+        (anim.enabled ? '1' : '0')
+      );
+    }
+    pushAnimLine('UNDERLAYANIMATION', room.underlayAnimation);
+    pushAnimLine('OVERLAYANIMATION', room.overlayAnimation);
+    var animHeader = animLines.length
+      ? ['', '# LAYER ANIMATIONS: UNDERLAYANIMATION (bottom, through transparent map/items) / OVERLAYANIMATION (topmost) = ImageURL | Rotation(0-360 CW) | Direction(0-360 CW) | Speed(px/s) | Opacity(0-1) | Enabled(1/0)']
+      : [];
+    return header.concat(tokenLines, itemHeader, itemLines, fogHeader, fogLines, ambHeader, ambLines, animHeader, animLines, ['']).join('\n');
   }
 
   async function listStaticPremadeMaps() {
@@ -922,6 +1029,25 @@
         var resolvedBg = await resolveRef(val, 'bg');
         outLines.push(keyRaw + '=' + resolvedBg);
       } else if (
+        key === 'OVERLAYANIMATION' ||
+        key === 'OVERLAY_ANIMATION' ||
+        key === 'UNDERLAYANIMATION' ||
+        key === 'UNDERLAY_ANIMATION'
+      ) {
+        var aParts = origLine.slice(eqIdx + 1).split('|');
+        if (aParts.length > 0) {
+          var aImgRef = aParts[0].trim();
+          if (aImgRef) {
+            var resolvedAnimImg = await resolveRef(aImgRef, 'item');
+            if (resolvedAnimImg !== aImgRef) {
+              aParts[0] = ' ' + resolvedAnimImg + (aParts.length > 1 ? ' ' : '');
+            }
+          }
+          outLines.push(keyRaw + '=' + aParts.join('|'));
+        } else {
+          outLines.push(origLine);
+        }
+      } else if (
         key === 'PLAYERTOKEN' ||
         key === 'ENEMYTOKEN' ||
         key === 'MONSTERTOKEN' ||
@@ -963,12 +1089,14 @@
     formatCoordForFile: formatCoordForFile,
     chessCoordToGrid: chessCoordToGrid,
     normalizeRotation: normalizeRotation,
+    normalizeOpacity: normalizeOpacity,
     normalizeInitiativeMod: normalizeInitiativeMod,
     normalizeFogExtend: normalizeFogExtend,
     normalizeGame: normalizeGame,
     normalizeUnitsPerSquare: normalizeUnitsPerSquare,
     normalizeUnitType: normalizeUnitType,
     normalizeGridSnap: normalizeGridSnap,
+    normalizeLayerAnimation: normalizeLayerAnimation,
     parseFogRect: parseFogRect,
     parseFogRects: parseFogRects,
     formatFogRect: formatFogRect,

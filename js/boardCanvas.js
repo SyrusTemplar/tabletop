@@ -58,6 +58,82 @@
     var lastLongPressAt = 0;
     var rafId = 0;
     var destroyed = false;
+    var lastAnimTimeMs = null;
+    var layerAnimState = {
+      underlay: { offsetX: 0, offsetY: 0, pattern: null, patternUrl: '', patternImg: null },
+      overlay: { offsetX: 0, offsetY: 0, pattern: null, patternUrl: '', patternImg: null },
+    };
+    var playerViewports = Object.create(null);
+    var playerViewportOrder = 0;
+    var ctrlKeyHeld = false;
+    var hoverViewportPlayerId = null;
+    var isWatchingLocalViewport = false;
+    var localViewportSeq = 0;
+    var lastViewportEmitAt = 0;
+    var lastViewportEmitKey = '';
+    var viewportEmitTimer = null;
+    var VIEWPORT_THROTTLE_MS = 35;
+    var viewportCtrlSeq = 0;
+    var viewportPanEmitTimer = null;
+    var viewportPanPlayerId = null;
+    var pendingViewportPanDx = 0;
+    var pendingViewportPanDy = 0;
+    var lastViewportPanEmitAt = 0;
+    var VIEWPORT_PAN_THROTTLE_MS = 30;
+    var lastAckedCtrlSeq = 0;
+
+    function drawLayerAnimation(ctx, layerKey, animCfg, room, viewW, viewH, dt, clipBoardRect) {
+      if (!animCfg || !animCfg.enabled || !animCfg.imageUrl) return;
+      var alpha = Number(animCfg.opacity);
+      if (!isFinite(alpha)) alpha = 1;
+      alpha = Math.max(0, Math.min(1, alpha));
+      if (alpha <= 0.001) return;
+      var entry = getImage(animCfg.imageUrl, false);
+      if (!entry || entry.status !== 'loaded' || !entry.img) return;
+      var tw = entry.img.naturalWidth || entry.img.width || 0;
+      var th = entry.img.naturalHeight || entry.img.height || 0;
+      if (tw <= 0 || th <= 0) return;
+      var st = layerAnimState[layerKey];
+      if (!st) return;
+      if (st.patternUrl !== animCfg.imageUrl || st.patternImg !== entry.img || !st.pattern) {
+        try {
+          st.pattern = ctx.createPattern(entry.img, 'repeat');
+        } catch (e) {
+          st.pattern = null;
+        }
+        st.patternUrl = animCfg.imageUrl;
+        st.patternImg = entry.img;
+      }
+      if (!st.pattern) return;
+
+      var speedPxPerSec = Math.max(0, Number(animCfg.speed) || 0);
+      var dirRad = (Number(animCfg.direction) || 0) * Math.PI / 180;
+      st.offsetX += Math.sin(dirRad) * speedPxPerSec * dt;
+      st.offsetY += -Math.cos(dirRad) * speedPxPerSec * dt;
+
+      var rotRad = (Number(animCfg.rotation) || 0) * Math.PI / 180;
+      var cosNeg = Math.cos(-rotRad);
+      var sinNeg = Math.sin(-rotRad);
+      var lx = st.offsetX * cosNeg - st.offsetY * sinNeg;
+      var ly = st.offsetX * sinNeg + st.offsetY * cosNeg;
+      var modX = ((lx % tw) + tw) % tw;
+      var modY = ((ly % th) + th) % th;
+
+      ctx.save();
+      if (clipBoardRect) {
+        ctx.beginPath();
+        ctx.rect(clipBoardRect.x, clipBoardRect.y, clipBoardRect.w, clipBoardRect.h);
+        ctx.clip();
+      }
+      ctx.globalAlpha = alpha;
+      ctx.translate(viewW / 2, viewH / 2);
+      if (rotRad) ctx.rotate(rotRad);
+      var halfDiag = Math.ceil(Math.hypot(viewW, viewH) / 2) + Math.max(tw, th);
+      ctx.translate(modX - tw, modY - th);
+      ctx.fillStyle = st.pattern;
+      ctx.fillRect(-halfDiag, -halfDiag, halfDiag * 2 + tw * 2, halfDiag * 2 + th * 2);
+      ctx.restore();
+    }
     var activeDragNewToken = null;
     var movingItem = null;
     var cancelMoveAt = 0;
@@ -139,6 +215,14 @@
       return Math.round(n * 100) / 100;
     }
 
+    function normalizeOpacity(val) {
+      if (M && typeof M.normalizeOpacity === 'function') return M.normalizeOpacity(val);
+      if (val === undefined || val === null || String(val).trim() === '') return 1;
+      var n = Number(val);
+      if (!isFinite(n)) return 1;
+      return Math.max(0, Math.min(1, Math.round(n * 10000) / 10000));
+    }
+
     function resolveTokenColor(token) {
       if (token && token.ownerPlayerId) {
         var owner = state.players.find(function (p) { return p.id === token.ownerPlayerId; });
@@ -190,6 +274,7 @@
       state.panX = (rect.width - bw * state.zoom) / 2;
       state.panY = (rect.height - bh * state.zoom) / 2;
       updateZoomLabel();
+      emitLocalViewport(true);
     }
 
     function centerOnWorldCoords(worldCX, worldCY, obstacles, animateMs) {
@@ -242,6 +327,7 @@
         panAnim = null;
         state.panX = nextPanX;
         state.panY = nextPanY;
+        emitLocalViewport(true);
       }
       return true;
     }
@@ -461,10 +547,15 @@
       var cx = x + w / 2;
       var cy = y + h / 2;
       var rot = normalizeRotation(overrideRotation !== undefined ? overrideRotation : (it.rotation || 0));
+      var op = normalizeOpacity(it.opacity);
       var entry = getImage(it.imageUrl, false);
       ctx.save();
       ctx.translate(cx, cy);
       if (rot) ctx.rotate(rot * Math.PI / 180);
+      if (op < 1) {
+        ctx.save();
+        ctx.globalAlpha = ctx.globalAlpha * op;
+      }
       if (entry && entry.status === 'loaded') {
         ctx.drawImage(entry.img, -w / 2, -h / 2, w, h);
       } else {
@@ -481,6 +572,7 @@
           ctx.fillText(it.name, 0, 0, Math.max(12, w - 8));
         }
       }
+      if (op < 1) ctx.restore();
       if (isSelected) {
         ctx.strokeStyle = '#f59e0b';
         ctx.lineWidth = 2.5 / state.zoom;
@@ -1076,9 +1168,311 @@
       ctx.restore();
     }
 
+    function hexToRgbTuple(hex) {
+      var s = String(hex || '').trim().replace(/^#/, '');
+      if (s.length === 3) {
+        s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
+      }
+      if (!/^[0-9a-fA-F]{6}$/.test(s)) return [59, 130, 246];
+      return [
+        parseInt(s.slice(0, 2), 16),
+        parseInt(s.slice(2, 4), 16),
+        parseInt(s.slice(4, 6), 16),
+      ];
+    }
+
+    function getContrastTextColor(hex) {
+      var rgb = hexToRgbTuple(hex);
+      var lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+      return lum > 0.62 ? '#0b1220' : '#f8fafc';
+    }
+
+    function getClearViewportBounds() {
+      var cRect = canvas.getBoundingClientRect();
+      if (!cRect || cRect.width <= 0 || cRect.height <= 0) {
+        return { visible: false, x1: 0, y1: 0, x2: 0, y2: 0, zoom: state.zoom };
+      }
+      var clearLeft = cRect.left;
+      var clearRight = cRect.right;
+      var clearTop = cRect.top;
+      var clearBottom = cRect.bottom;
+      var isFs = typeof options.getIsFullscreen === 'function' ? Boolean(options.getIsFullscreen()) : false;
+      if (!isFs) {
+        var hdr = document.querySelector('.room-header');
+        if (hdr) {
+          var hr = hdr.getBoundingClientRect();
+          if (hr.height > 0 && hr.bottom > clearTop && hr.top < clearBottom) {
+            clearTop = Math.max(clearTop, hr.bottom);
+          }
+        }
+      }
+      var obstacles = typeof options.getObstacles === 'function' ? options.getObstacles() : null;
+      if (obstacles && obstacles.length) {
+        for (var oi = 0; oi < obstacles.length; oi++) {
+          var ob = obstacles[oi];
+          if (!ob || ob.right <= clearLeft || ob.left >= clearRight || ob.bottom <= clearTop || ob.top >= clearBottom) {
+            continue;
+          }
+          var obH = ob.bottom - ob.top;
+          var overlapX = Math.min(clearRight, ob.right) - Math.max(clearLeft, ob.left);
+          var overlapY = Math.min(clearBottom, ob.bottom) - Math.max(clearTop, ob.top);
+          if (overlapY >= overlapX || obH >= (cRect.height * 0.5)) {
+            var obMidX = (ob.left + ob.right) / 2;
+            if (obMidX <= (clearLeft + clearRight) / 2) {
+              clearLeft = Math.max(clearLeft, ob.right);
+            } else {
+              clearRight = Math.min(clearRight, ob.left);
+            }
+          } else {
+            var obMidY = (ob.top + ob.bottom) / 2;
+            if (obMidY <= (clearTop + clearBottom) / 2) {
+              clearTop = Math.max(clearTop, ob.bottom);
+            } else {
+              clearBottom = Math.min(clearBottom, ob.top);
+            }
+          }
+        }
+      }
+      if (clearRight - clearLeft < 8 || clearBottom - clearTop < 8) {
+        return { visible: false, x1: 0, y1: 0, x2: 0, y2: 0, zoom: state.zoom, isFullscreen: isFs };
+      }
+      var x1 = (clearLeft - cRect.left - state.panX) / state.zoom;
+      var y1 = (clearTop - cRect.top - state.panY) / state.zoom;
+      var x2 = (clearRight - cRect.left - state.panX) / state.zoom;
+      var y2 = (clearBottom - cRect.top - state.panY) / state.zoom;
+      return {
+        visible: true,
+        x1: Math.round(x1 * 10) / 10,
+        y1: Math.round(y1 * 10) / 10,
+        x2: Math.round(x2 * 10) / 10,
+        y2: Math.round(y2 * 10) / 10,
+        zoom: Math.round(state.zoom * 1000) / 1000,
+        isFullscreen: isFs,
+      };
+    }
+
+    function sendLocalViewportNow(ackCtrlSeq, force) {
+      if (!isWatchingLocalViewport || !options.onViewportReport || destroyed) return;
+      var bounds = getClearViewportBounds();
+      var key = [
+        bounds.visible ? 1 : 0,
+        bounds.isFullscreen ? 1 : 0,
+        Math.round(bounds.x1),
+        Math.round(bounds.y1),
+        Math.round(bounds.x2),
+        Math.round(bounds.y2),
+        Math.round(bounds.zoom * 1000),
+      ].join('|');
+      if (!force && !ackCtrlSeq && key === lastViewportEmitKey) return;
+      lastViewportEmitKey = key;
+      lastViewportEmitAt = performance.now();
+      localViewportSeq += 1;
+      var effectiveAck = ackCtrlSeq || lastAckedCtrlSeq || 0;
+      if (effectiveAck > lastAckedCtrlSeq) lastAckedCtrlSeq = effectiveAck;
+      options.onViewportReport({
+        x1: bounds.x1,
+        y1: bounds.y1,
+        x2: bounds.x2,
+        y2: bounds.y2,
+        zoom: bounds.zoom,
+        visible: bounds.visible,
+        isFullscreen: bounds.isFullscreen,
+        seq: localViewportSeq,
+        ackCtrlSeq: effectiveAck,
+      });
+    }
+
+    function emitLocalViewport(immediate, ackCtrlSeq) {
+      if (!isWatchingLocalViewport || !options.onViewportReport || destroyed) return;
+      if (immediate) {
+        if (viewportEmitTimer) {
+          clearTimeout(viewportEmitTimer);
+          viewportEmitTimer = null;
+        }
+        sendLocalViewportNow(ackCtrlSeq, Boolean(ackCtrlSeq));
+        return;
+      }
+      var now = performance.now();
+      var elapsed = now - lastViewportEmitAt;
+      if (elapsed >= VIEWPORT_THROTTLE_MS) {
+        if (viewportEmitTimer) {
+          clearTimeout(viewportEmitTimer);
+          viewportEmitTimer = null;
+        }
+        sendLocalViewportNow(0, false);
+      } else if (!viewportEmitTimer) {
+        viewportEmitTimer = setTimeout(function () {
+          viewportEmitTimer = null;
+          sendLocalViewportNow(0, false);
+        }, Math.max(8, VIEWPORT_THROTTLE_MS - elapsed));
+      }
+    }
+
+    function flushViewportPanControl(immediate) {
+      if (!options.onControlPlayerViewport || !viewportPanPlayerId) {
+        pendingViewportPanDx = 0;
+        pendingViewportPanDy = 0;
+        return;
+      }
+      if (Math.abs(pendingViewportPanDx) < 0.01 && Math.abs(pendingViewportPanDy) < 0.01) return;
+      function sendNow() {
+        var pid = viewportPanPlayerId;
+        var dx = pendingViewportPanDx;
+        var dy = pendingViewportPanDy;
+        pendingViewportPanDx = 0;
+        pendingViewportPanDy = 0;
+        if (!pid || (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01)) return;
+        var entry = playerViewports[pid];
+        var seq = entry ? (entry.localCtrlSeq || 0) : ++viewportCtrlSeq;
+        lastViewportPanEmitAt = performance.now();
+        options.onControlPlayerViewport({
+          playerId: pid,
+          action: 'pan',
+          deltaWorldX: Math.round(dx * 100) / 100,
+          deltaWorldY: Math.round(dy * 100) / 100,
+          ctrlSeq: seq,
+        });
+      }
+      if (immediate) {
+        if (viewportPanEmitTimer) {
+          clearTimeout(viewportPanEmitTimer);
+          viewportPanEmitTimer = null;
+        }
+        sendNow();
+        return;
+      }
+      var elapsed = performance.now() - lastViewportPanEmitAt;
+      if (elapsed >= VIEWPORT_PAN_THROTTLE_MS) {
+        if (viewportPanEmitTimer) {
+          clearTimeout(viewportPanEmitTimer);
+          viewportPanEmitTimer = null;
+        }
+        sendNow();
+      } else if (!viewportPanEmitTimer) {
+        viewportPanEmitTimer = setTimeout(function () {
+          viewportPanEmitTimer = null;
+          sendNow();
+        }, Math.max(6, VIEWPORT_PAN_THROTTLE_MS - elapsed));
+      }
+    }
+
+    function hitTestPlayerViewport(clientX, clientY) {
+      if (state.role !== 'dm') return null;
+      var rect = canvas.getBoundingClientRect();
+      var mx = clientX - rect.left;
+      var my = clientY - rect.top;
+      var best = null;
+      var bestArea = Infinity;
+      var bestOrder = -1;
+      var keys = Object.keys(playerViewports);
+      for (var i = 0; i < keys.length; i++) {
+        var vp = playerViewports[keys[i]];
+        if (!vp || !vp.visible) continue;
+        var sx1 = vp.x1 * state.zoom + state.panX;
+        var sy1 = vp.y1 * state.zoom + state.panY;
+        var sx2 = vp.x2 * state.zoom + state.panX;
+        var sy2 = vp.y2 * state.zoom + state.panY;
+        if (mx >= sx1 && mx <= sx2 && my >= sy1 && my <= sy2) {
+          var area = (sx2 - sx1) * (sy2 - sy1);
+          var ord = vp.shownOrder || 0;
+          if (area < bestArea - 0.5 || (Math.abs(area - bestArea) <= 0.5 && ord > bestOrder)) {
+            best = vp;
+            bestArea = area;
+            bestOrder = ord;
+          }
+        }
+      }
+      return best;
+    }
+
+    function drawPlayerViewports(ctx) {
+      if (state.role !== 'dm') return;
+      var keys = Object.keys(playerViewports);
+      if (!keys.length) return;
+      var list = [];
+      for (var i = 0; i < keys.length; i++) {
+        var vp = playerViewports[keys[i]];
+        if (vp && vp.visible) list.push(vp);
+      }
+      if (!list.length) return;
+      var activeDragPid = (drag && drag.mode === 'playerViewportPan') ? drag.playerId : null;
+      var activeHoverPid = (state.toolMode === 'pan' && ctrlKeyHeld) ? hoverViewportPlayerId : null;
+      list.sort(function (a, b) {
+        var aAct = (a.playerId === activeDragPid || a.playerId === activeHoverPid) ? 1 : 0;
+        var bAct = (b.playerId === activeDragPid || b.playerId === activeHoverPid) ? 1 : 0;
+        if (aAct !== bAct) return aAct - bAct;
+        return (a.shownOrder || 0) - (b.shownOrder || 0);
+      });
+      for (var j = 0; j < list.length; j++) {
+        var entry = list[j];
+        var pl = (state.players || []).find(function (p) { return p.id === entry.playerId; });
+        if (!pl) continue;
+        var color = pl.color || '#3b82f6';
+        var label = pl.name || 'Player';
+        var sx = entry.x1 * state.zoom + state.panX;
+        var sy = entry.y1 * state.zoom + state.panY;
+        var sw = (entry.x2 - entry.x1) * state.zoom;
+        var sh = (entry.y2 - entry.y1) * state.zoom;
+        if (sw < 2 || sh < 2) continue;
+        var isTarget = entry.playerId === activeDragPid || entry.playerId === activeHoverPid;
+        ctx.save();
+        if (isTarget) {
+          var rgb = hexToRgbTuple(color);
+          ctx.fillStyle = 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0.08)';
+          ctx.fillRect(sx, sy, sw, sh);
+        }
+        // Subtle dark backing for readability over bright maps
+        ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+        ctx.lineWidth = isTarget ? 4.5 : 3.5;
+        ctx.setLineDash([8, 5]);
+        ctx.strokeRect(sx, sy, sw, sh);
+        // Primary dashed rectangle in player color
+        ctx.strokeStyle = color;
+        ctx.lineWidth = isTarget ? 2.75 : 2;
+        ctx.setLineDash([8, 5]);
+        ctx.strokeRect(sx, sy, sw, sh);
+        ctx.setLineDash([]);
+        // Corner name tag pill
+        ctx.font = '700 11px "Plus Jakarta Sans", system-ui, sans-serif';
+        var tw = ctx.measureText(label).width;
+        var padX = 7;
+        var tagW = tw + padX * 2;
+        var tagH = 18;
+        var tagX = sx;
+        var tagY = sy >= tagH + 4 ? (sy - tagH - 1) : (sy + 2);
+        if (tagY === sy + 2) tagX = sx + 2;
+        var r = 4;
+        ctx.beginPath();
+        ctx.moveTo(tagX + r, tagY);
+        ctx.lineTo(tagX + tagW - r, tagY);
+        ctx.quadraticCurveTo(tagX + tagW, tagY, tagX + tagW, tagY + r);
+        ctx.lineTo(tagX + tagW, tagY + tagH - r);
+        ctx.quadraticCurveTo(tagX + tagW, tagY + tagH, tagX + tagW - r, tagY + tagH);
+        ctx.lineTo(tagX + r, tagY + tagH);
+        ctx.quadraticCurveTo(tagX, tagY + tagH, tagX, tagY + tagH - r);
+        ctx.lineTo(tagX, tagY + r);
+        ctx.quadraticCurveTo(tagX, tagY, tagX + r, tagY);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = getContrastTextColor(color);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, tagX + padX, tagY + tagH / 2 + 0.5);
+        ctx.restore();
+      }
+    }
+
     function updateCursor() {
-      if (drag && drag.mode === 'pan') {
+      if (drag && (drag.mode === 'pan' || drag.mode === 'playerViewportPan')) {
         canvas.style.cursor = 'grabbing';
+        return;
+      }
+      if (state.role === 'dm' && state.toolMode === 'pan' && ctrlKeyHeld && hoverViewportPlayerId) {
+        canvas.style.cursor = 'grab';
         return;
       }
       if (movingItem) {
@@ -1125,6 +1519,9 @@
         var room = state.room;
         var bw = room.gridCols * room.cellSize;
         var bh = room.gridRows * room.cellSize;
+        var animNow = (typeof time === 'number' && isFinite(time)) ? time : performance.now();
+        var animDt = lastAnimTimeMs === null ? 0 : Math.min(0.25, Math.max(0, (animNow - lastAnimTimeMs) / 1000));
+        lastAnimTimeMs = animNow;
 
         ctx.fillStyle = isLight ? '#f7fbfc' : '#000000';
         ctx.fillRect(0, 0, rect.width, rect.height);
@@ -1135,16 +1532,34 @@
           var pEased = 1 - Math.pow(1 - pt, 3);
           state.panX = panAnim.fromX + (panAnim.toX - panAnim.fromX) * pEased;
           state.panY = panAnim.fromY + (panAnim.toY - panAnim.fromY) * pEased;
-          if (pt >= 1) panAnim = null;
+          if (pt >= 1) {
+            panAnim = null;
+            emitLocalViewport(true);
+          } else {
+            emitLocalViewport(false);
+          }
         }
 
+        var boardFill = room.bgColor || (isLight ? '#ffffff' : '#000000');
+        var boardScreenRect = {
+          x: state.panX,
+          y: state.panY,
+          w: bw * state.zoom,
+          h: bh * state.zoom,
+        };
+        ctx.fillStyle = boardFill;
+        ctx.fillRect(boardScreenRect.x, boardScreenRect.y, boardScreenRect.w, boardScreenRect.h);
+
+        // Underlay Animation: bottommost animated layer, clipped strictly to board rect so it shows only through transparent map/item layers
+        if (room.underlayAnimation) {
+          drawLayerAnimation(ctx, 'underlay', room.underlayAnimation, room, rect.width, rect.height, animDt, boardScreenRect);
+        }
+
+        ctx.save();
         ctx.translate(state.panX, state.panY);
         ctx.scale(state.zoom, state.zoom);
 
         var hasBgImage = Boolean(room.bgImageUrl && String(room.bgImageUrl).trim());
-        var boardFill = room.bgColor || (isLight ? '#ffffff' : '#000000');
-        ctx.fillStyle = boardFill;
-        ctx.fillRect(0, 0, bw, bh);
 
         if (hasBgImage) {
           var bgEntry = getImage(room.bgImageUrl, true);
@@ -1308,7 +1723,7 @@
           var tcx = wx + span / 2;
           var tcy = wy + span / 2;
           var rad = span * 0.41;
-          var isActive = token.id === state.activeTokenId;
+          var isActive = Boolean(room && room.turnPillVisible) && token.id === state.activeTokenId;
           var isSel = token.id === state.selectedTokenId;
           var isHov = token.id === state.hoverTokenId;
           var underSky = isTokenUnderSky(token);
@@ -1458,7 +1873,7 @@
             ctx.save();
             ctx.translate(mx + mw / 2, my + mh / 2);
             if (mRot) ctx.rotate(mRot * Math.PI / 180);
-            ctx.globalAlpha = 0.82;
+            ctx.globalAlpha = 0.82 * normalizeOpacity(mItem.opacity);
             if (mEntry && mEntry.status === 'loaded') {
               ctx.drawImage(mEntry.img, -mw / 2, -mh / 2, mw, mh);
             } else {
@@ -1771,7 +2186,17 @@
           }
         }
 
-        ctx.restore();
+        ctx.restore(); // end world transform
+
+        // Overlay Animation: topmost animated layer tiled 1:1 across the entire viewport
+        if (room.overlayAnimation) {
+          drawLayerAnimation(ctx, 'overlay', room.overlayAnimation, room, rect.width, rect.height, animDt, null);
+        }
+
+        // DM view: live tracked player display viewport rectangles (screen space)
+        if (state.role === 'dm') {
+          drawPlayerViewports(ctx);
+        }
 
         // Touchscreen long-press progress ring
         if (longPressHold) {
@@ -1807,6 +2232,8 @@
           ctx.stroke();
           ctx.restore();
         }
+
+        ctx.restore(); // end dpr scale
       }
       rafId = requestAnimationFrame(render);
     }
@@ -1883,6 +2310,12 @@
     }
 
     function onKeyDown(e) {
+      if (e.key === 'Control' || e.ctrlKey) {
+        if (!ctrlKeyHeld) {
+          ctrlKeyHeld = true;
+          updateCursor();
+        }
+      }
       if (e.key === 'Escape') {
         if (movingItem) cancelMovingItem();
         if (rotatingItem) cancelRotatingItem();
@@ -1891,8 +2324,45 @@
       }
     }
 
+    function onKeyUp(e) {
+      if (e.key === 'Control' || !e.ctrlKey) {
+        if (ctrlKeyHeld) {
+          ctrlKeyHeld = false;
+          updateCursor();
+        }
+      }
+    }
+
+    function onWindowBlur() {
+      if (ctrlKeyHeld) {
+        ctrlKeyHeld = false;
+        updateCursor();
+      }
+    }
+
     function onPointerDown(e) {
       clearLongPress();
+      ctrlKeyHeld = Boolean(e.ctrlKey);
+      if (e.button === 0 && state.role === 'dm' && state.toolMode === 'pan' && e.ctrlKey) {
+        var vpHit = hitTestPlayerViewport(e.clientX, e.clientY);
+        if (vpHit) {
+          e.preventDefault();
+          try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+          viewportPanPlayerId = vpHit.playerId;
+          pendingViewportPanDx = 0;
+          pendingViewportPanDy = 0;
+          drag = {
+            mode: 'playerViewportPan',
+            playerId: vpHit.playerId,
+            startClientX: e.clientX,
+            startClientY: e.clientY,
+            lastClientX: e.clientX,
+            lastClientY: e.clientY,
+          };
+          updateCursor();
+          return;
+        }
+      }
       if (e.button === 1) {
         e.preventDefault();
         try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
@@ -2143,13 +2613,36 @@
           clearLongPress();
         }
       }
+      ctrlKeyHeld = Boolean(e.ctrlKey);
       var w = clientToWorld(e.clientX, e.clientY);
+      if (drag && drag.mode === 'playerViewportPan') {
+        var vpEntry = playerViewports[drag.playerId];
+        var dcx = e.clientX - drag.lastClientX;
+        var dcy = e.clientY - drag.lastClientY;
+        drag.lastClientX = e.clientX;
+        drag.lastClientY = e.clientY;
+        var dxWorld = dcx / state.zoom;
+        var dyWorld = dcy / state.zoom;
+        if (vpEntry && (Math.abs(dxWorld) > 0 || Math.abs(dyWorld) > 0)) {
+          vpEntry.x1 += dxWorld;
+          vpEntry.x2 += dxWorld;
+          vpEntry.y1 += dyWorld;
+          vpEntry.y2 += dyWorld;
+          vpEntry.localCtrlSeq = ++viewportCtrlSeq;
+          viewportPanPlayerId = drag.playerId;
+          pendingViewportPanDx += dxWorld;
+          pendingViewportPanDy += dyWorld;
+          flushViewportPanControl(false);
+        }
+        return;
+      }
       if (drag && drag.mode === 'pan') {
         var pdx = e.clientX - drag.startClientX;
         var pdy = e.clientY - drag.startClientY;
         if (Math.hypot(pdx, pdy) > 3) drag.hasMoved = true;
         state.panX = drag.startPanX + pdx;
         state.panY = drag.startPanY + pdy;
+        emitLocalViewport(false);
         return;
       }
       if (movingItem) {
@@ -2185,6 +2678,12 @@
         return;
       }
       if (!drag) {
+        if (state.role === 'dm' && state.toolMode === 'pan' && ctrlKeyHeld) {
+          var hovVp = hitTestPlayerViewport(e.clientX, e.clientY);
+          hoverViewportPlayerId = hovVp ? hovVp.playerId : null;
+        } else {
+          hoverViewportPlayerId = null;
+        }
         var hit = findTokenAtWorld(w.x, w.y);
         state.hoverTokenId = hit ? hit.id : null;
         updateCursor();
@@ -2197,6 +2696,7 @@
       if (drag.mode === 'pan') {
         state.panX = drag.startPanX + dx;
         state.panY = drag.startPanY + dy;
+        emitLocalViewport(false);
       } else if (drag.mode === 'token' && drag.tokenId) {
         var tok = state.tokens.find(function (t) { return t.id === drag.tokenId; });
         if (!tok) return;
@@ -2222,8 +2722,16 @@
     function onPointerUp(e) {
       clearLongPress();
       try { if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      if (drag && drag.mode === 'playerViewportPan') {
+        flushViewportPanControl(true);
+        viewportPanPlayerId = null;
+        drag = null;
+        updateCursor();
+        return;
+      }
       if (drag && drag.mode === 'pan') {
         drag = null;
+        emitLocalViewport(true);
         updateCursor();
         return;
       }
@@ -2327,6 +2835,33 @@
 
     function onWheel(e) {
       e.preventDefault();
+      if (state.role === 'dm' && state.toolMode === 'pan' && e.ctrlKey) {
+        var vpWheel = hitTestPlayerViewport(e.clientX, e.clientY);
+        if (vpWheel && options.onControlPlayerViewport) {
+          var wFactor = e.deltaY < 0 ? 1.1 : 0.9;
+          var anchor = clientToWorld(e.clientX, e.clientY);
+          var curZ = vpWheel.zoom || 1;
+          var nextZ = Math.max(0.3, Math.min(2.5, curZ * wFactor));
+          var zRatio = nextZ / curZ;
+          if (Math.abs(zRatio - 1) > 0.0001) {
+            vpWheel.x1 = anchor.x - (anchor.x - vpWheel.x1) / zRatio;
+            vpWheel.y1 = anchor.y - (anchor.y - vpWheel.y1) / zRatio;
+            vpWheel.x2 = anchor.x - (anchor.x - vpWheel.x2) / zRatio;
+            vpWheel.y2 = anchor.y - (anchor.y - vpWheel.y2) / zRatio;
+            vpWheel.zoom = nextZ;
+            vpWheel.localCtrlSeq = ++viewportCtrlSeq;
+            options.onControlPlayerViewport({
+              playerId: vpWheel.playerId,
+              action: 'zoom',
+              factor: Math.round(zRatio * 10000) / 10000,
+              anchorWorldX: Math.round(anchor.x * 10) / 10,
+              anchorWorldY: Math.round(anchor.y * 10) / 10,
+              ctrlSeq: vpWheel.localCtrlSeq,
+            });
+          }
+          return;
+        }
+      }
       panAnim = null;
       var rect = canvas.getBoundingClientRect();
       var mx = e.clientX - rect.left;
@@ -2338,6 +2873,7 @@
       state.panY = my - (my - state.panY) * ratio;
       state.zoom = nextZoom;
       updateZoomLabel();
+      emitLocalViewport(false);
     }
 
     function isSupportedPdfFile(file) {
@@ -2570,12 +3106,20 @@
     canvas.addEventListener('auxclick', onMiddleBlock);
     canvas.addEventListener('contextmenu', onContextMenu);
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onWindowBlur);
     canvas.addEventListener('wheel', onWheel, { passive: false });
     canvas.addEventListener('dragover', onDragOver);
     canvas.addEventListener('dragleave', onDragLeave);
     canvas.addEventListener('drop', onDrop);
 
     getImage(state.room.bgImageUrl, true);
+    if (state.room.underlayAnimation && state.room.underlayAnimation.imageUrl) {
+      getImage(state.room.underlayAnimation.imageUrl, false);
+    }
+    if (state.room.overlayAnimation && state.room.overlayAnimation.imageUrl) {
+      getImage(state.room.overlayAnimation.imageUrl, false);
+    }
     state.tokens.forEach(function (t) { getImage(t.imageUrl, false); });
     fitToViewport();
     rafId = requestAnimationFrame(render);
@@ -2588,6 +3132,12 @@
             getImage(state.room.bgImageUrl, true);
           } else if (bgWarnEl) {
             bgWarnEl.classList.add('hidden');
+          }
+          if (state.room.underlayAnimation && state.room.underlayAnimation.imageUrl) {
+            getImage(state.room.underlayAnimation.imageUrl, false);
+          }
+          if (state.room.overlayAnimation && state.room.overlayAnimation.imageUrl) {
+            getImage(state.room.overlayAnimation.imageUrl, false);
           }
         }
         if (patch.tokens) {
@@ -2673,6 +3223,85 @@
       zoomBy: function (delta) {
         state.zoom = Math.max(0.3, Math.min(2.5, Number((state.zoom + delta).toFixed(2))));
         updateZoomLabel();
+        emitLocalViewport(true);
+      },
+      setPlayerViewport: function (vp) {
+        if (state.role !== 'dm' || !vp || !vp.playerId) return;
+        var existing = playerViewports[vp.playerId];
+        if (existing) {
+          if (existing.localCtrlSeq && (vp.ackCtrlSeq || 0) < existing.localCtrlSeq) {
+            return;
+          }
+          if (vp.seq && existing.seq && vp.seq < existing.seq && !(vp.ackCtrlSeq && vp.ackCtrlSeq >= existing.localCtrlSeq)) {
+            return;
+          }
+        }
+        playerViewports[vp.playerId] = {
+          playerId: vp.playerId,
+          x1: Number(vp.x1) || 0,
+          y1: Number(vp.y1) || 0,
+          x2: Number(vp.x2) || 0,
+          y2: Number(vp.y2) || 0,
+          zoom: Math.max(0.3, Math.min(2.5, Number(vp.zoom) || 1)),
+          visible: Boolean(vp.visible),
+          isFullscreen: Boolean(vp.isFullscreen),
+          seq: Number(vp.seq) || 0,
+          ackCtrlSeq: Number(vp.ackCtrlSeq) || 0,
+          localCtrlSeq: existing ? (existing.localCtrlSeq || 0) : 0,
+          shownOrder: existing ? (existing.shownOrder || ++playerViewportOrder) : ++playerViewportOrder,
+        };
+      },
+      clearPlayerViewport: function (playerId) {
+        if (playerId) {
+          delete playerViewports[playerId];
+          if (hoverViewportPlayerId === playerId) hoverViewportPlayerId = null;
+        } else {
+          playerViewports = Object.create(null);
+          hoverViewportPlayerId = null;
+        }
+        updateCursor();
+      },
+      setWatchingLocalViewport: function (watching) {
+        isWatchingLocalViewport = Boolean(watching);
+        if (isWatchingLocalViewport) {
+          lastViewportEmitKey = '';
+          emitLocalViewport(true, 0);
+        } else if (viewportEmitTimer) {
+          clearTimeout(viewportEmitTimer);
+          viewportEmitTimer = null;
+        }
+      },
+      reportViewportNow: function (ackCtrlSeq) {
+        if (!isWatchingLocalViewport) return;
+        lastViewportEmitKey = '';
+        emitLocalViewport(true, ackCtrlSeq || 0);
+      },
+      applyRemoteViewportControl: function (ctrl) {
+        if (state.role === 'dm' || !ctrl) return;
+        panAnim = null;
+        if (ctrl.action === 'pan') {
+          var pdx = Number(ctrl.deltaWorldX) || 0;
+          var pdy = Number(ctrl.deltaWorldY) || 0;
+          state.panX -= pdx * state.zoom;
+          state.panY -= pdy * state.zoom;
+        } else if (ctrl.action === 'zoom') {
+          var zf = Number(ctrl.factor) || 1;
+          var axw = Number(ctrl.anchorWorldX);
+          var ayw = Number(ctrl.anchorWorldY);
+          if (isFinite(zf) && zf > 0 && isFinite(axw) && isFinite(ayw)) {
+            var nextZ = Math.max(0.3, Math.min(2.5, state.zoom * zf));
+            var ax = axw * state.zoom + state.panX;
+            var ay = ayw * state.zoom + state.panY;
+            state.panX = ax - axw * nextZ;
+            state.panY = ay - ayw * nextZ;
+            state.zoom = nextZ;
+            updateZoomLabel();
+          }
+        }
+        var nextAck = Number(ctrl.ctrlSeq) || 0;
+        if (nextAck > lastAckedCtrlSeq) lastAckedCtrlSeq = nextAck;
+        lastViewportEmitKey = '';
+        emitLocalViewport(true, lastAckedCtrlSeq);
       },
       fitToViewport: fitToViewport,
       centerOnWorldCoords: centerOnWorldCoords,
@@ -2728,10 +3357,20 @@
           clearTimeout(measureEmitTimer);
           measureEmitTimer = null;
         }
+        if (viewportEmitTimer) {
+          clearTimeout(viewportEmitTimer);
+          viewportEmitTimer = null;
+        }
+        if (viewportPanEmitTimer) {
+          clearTimeout(viewportPanEmitTimer);
+          viewportPanEmitTimer = null;
+        }
         activeMeasure = null;
         panAnim = null;
         cancelAnimationFrame(rafId);
         window.removeEventListener('keydown', onKeyDown);
+        window.removeEventListener('keyup', onKeyUp);
+        window.removeEventListener('blur', onWindowBlur);
         canvas.removeEventListener('pointerdown', onPointerDown);
         canvas.removeEventListener('pointermove', onPointerMove);
         canvas.removeEventListener('pointerup', onPointerUp);

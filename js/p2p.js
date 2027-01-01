@@ -55,6 +55,14 @@
     return Math.round(n * 100) / 100;
   }
 
+  function normalizeOpacity(value) {
+    if (M && typeof M.normalizeOpacity === 'function') return M.normalizeOpacity(value);
+    if (value === undefined || value === null || String(value).trim() === '') return 1;
+    var n = Number(value);
+    if (!Number.isFinite(n)) return 1;
+    return Math.max(0, Math.min(1, Math.round(n * 10000) / 10000));
+  }
+
   function clampFloat(value, min, max, fallback) {
     var num = Number(value);
     if (!Number.isFinite(num)) return fallback;
@@ -441,6 +449,8 @@
       activeTurnIndex: 0,
       roundNumber: 1,
       turnOrder: [],
+      overlayAnimation: M.normalizeLayerAnimation ? M.normalizeLayerAnimation(parsedText && parsedText.overlayAnimation) : null,
+      underlayAnimation: M.normalizeLayerAnimation ? M.normalizeLayerAnimation(parsedText && parsedText.underlayAnimation) : null,
       createdAt: now,
       updatedAt: now,
     };
@@ -522,6 +532,7 @@
           widthCells: w,
           heightCells: h,
           rotation: normalizeRotation(pi.rotation || 0),
+          opacity: normalizeOpacity(pi.opacity),
           notes: sanitizeText(pi.notes, 200, ''),
           updatedAt: now,
         });
@@ -636,6 +647,7 @@
       }
     }
     var remoteClients = new Set();
+    var watchedViewportPlayers = new Set();
     var localListeners = new Set();
     var connListeners = new Set();
     var signalingConnected = !peer.disconnected;
@@ -1086,6 +1098,20 @@
       if (patch.gridOpacity !== undefined) roomConfig.gridOpacity = clampFloat(patch.gridOpacity, 0, 0.85, roomConfig.gridOpacity);
       if (patch.fogExtend !== undefined) roomConfig.fogExtend = M.normalizeFogExtend ? M.normalizeFogExtend(patch.fogExtend) : roomConfig.fogExtend;
       if (patch.game !== undefined) roomConfig.game = M.normalizeGame ? M.normalizeGame(patch.game) : roomConfig.game;
+      if (patch.overlayAnimation !== undefined) {
+        var nextOv = M.normalizeLayerAnimation ? M.normalizeLayerAnimation(patch.overlayAnimation) : null;
+        if (nextOv && nextOv.imageUrl && !C.isValidImageUrl(nextOv.imageUrl)) {
+          throw new Error('Invalid Overlay Animation image URL.');
+        }
+        roomConfig.overlayAnimation = nextOv;
+      }
+      if (patch.underlayAnimation !== undefined) {
+        var nextUn = M.normalizeLayerAnimation ? M.normalizeLayerAnimation(patch.underlayAnimation) : null;
+        if (nextUn && nextUn.imageUrl && !C.isValidImageUrl(nextUn.imageUrl)) {
+          throw new Error('Invalid Underlay Animation image URL.');
+        }
+        roomConfig.underlayAnimation = nextUn;
+      }
       if (patch.turnLock !== undefined) roomConfig.turnLock = Boolean(patch.turnLock);
       if (patch.turnPillVisible !== undefined) roomConfig.turnPillVisible = Boolean(patch.turnPillVisible);
       if (patch.showTokenNames !== undefined) roomConfig.showTokenNames = Boolean(patch.showTokenNames);
@@ -1179,6 +1205,16 @@
       roomConfig.gridOpacity = clampFloat(parsed.gridOpacity, 0, 0.85, 0.28);
       roomConfig.fogExtend = M.normalizeFogExtend ? M.normalizeFogExtend(parsed.fogExtend) : 0;
       roomConfig.game = M.normalizeGame ? M.normalizeGame(parsed.game) : 'D&D';
+      roomConfig.overlayAnimation = M.normalizeLayerAnimation ? M.normalizeLayerAnimation(parsed.overlayAnimation) : null;
+      if (roomConfig.overlayAnimation && roomConfig.overlayAnimation.imageUrl && !C.isValidImageUrl(roomConfig.overlayAnimation.imageUrl)) {
+        roomConfig.overlayAnimation.imageUrl = '';
+        roomConfig.overlayAnimation.enabled = false;
+      }
+      roomConfig.underlayAnimation = M.normalizeLayerAnimation ? M.normalizeLayerAnimation(parsed.underlayAnimation) : null;
+      if (roomConfig.underlayAnimation && roomConfig.underlayAnimation.imageUrl && !C.isValidImageUrl(roomConfig.underlayAnimation.imageUrl)) {
+        roomConfig.underlayAnimation.imageUrl = '';
+        roomConfig.underlayAnimation.enabled = false;
+      }
       roomConfig.turnLock = false;
       roomConfig.turnPillVisible = false;
       roomConfig.activeTurnIndex = 0;
@@ -1231,6 +1267,7 @@
           widthCells: w,
           heightCells: h,
           rotation: normalizeRotation(pi.rotation || 0),
+          opacity: normalizeOpacity(pi.opacity),
           notes: sanitizeText(pi.notes, 200, ''),
           updatedAt: ts,
         });
@@ -1424,6 +1461,7 @@
               widthCells: iw,
               heightCells: ih,
               rotation: normalizeRotation(rawItem.rotation || 0),
+              opacity: normalizeOpacity(rawItem.opacity),
               notes: sanitizeText(rawItem.notes, 200, ''),
               updatedAt: its,
             };
@@ -1459,6 +1497,7 @@
             if (ip.name !== undefined) exItem.name = sanitizeText(ip.name, 48, exItem.name);
             if (ip.layer === 'floor' || ip.layer === 'sky') exItem.layer = ip.layer;
             if (ip.rotation !== undefined) exItem.rotation = normalizeRotation(ip.rotation);
+            if (ip.opacity !== undefined) exItem.opacity = normalizeOpacity(ip.opacity);
             if (ip.notes !== undefined) exItem.notes = sanitizeText(ip.notes, 200, '');
             exItem.updatedAt = roomConfig.updatedAt = new Date().toISOString();
             var nowItemOutside = isEntityOutsideBoard(exItem, true);
@@ -1985,6 +2024,77 @@
             broadcastAll({ type: 'measure:clear', senderPlayerId: actor.id });
             break;
           }
+          case 'viewport:watch': {
+            if (!isDm) return;
+            var wPid = String(msg.playerId || '').trim();
+            if (!wPid) return;
+            var wpEntry = playersMap.get(wPid);
+            if (!wpEntry || !wpEntry.info || wpEntry.info.role === 'dm') return;
+            if (msg.watching) {
+              watchedViewportPlayers.add(wPid);
+              sendToPlayerId(wPid, { type: 'viewport:watch', watching: true });
+            } else {
+              watchedViewportPlayers.delete(wPid);
+              sendToPlayerId(wPid, { type: 'viewport:watch', watching: false });
+              sendToDms({ type: 'viewport:clear', playerId: wPid });
+            }
+            break;
+          }
+          case 'viewport:report': {
+            if (isDm) return;
+            if (!watchedViewportPlayers.has(actor.id)) return;
+            var vx1 = clampFloat(msg.x1, -100000, 100000, NaN);
+            var vy1 = clampFloat(msg.y1, -100000, 100000, NaN);
+            var vx2 = clampFloat(msg.x2, -100000, 100000, NaN);
+            var vy2 = clampFloat(msg.y2, -100000, 100000, NaN);
+            if (!Number.isFinite(vx1) || !Number.isFinite(vy1) || !Number.isFinite(vx2) || !Number.isFinite(vy2)) return;
+            sendToDms({
+              type: 'viewport:state',
+              playerId: actor.id,
+              x1: vx1,
+              y1: vy1,
+              x2: vx2,
+              y2: vy2,
+              zoom: clampFloat(msg.zoom, 0.3, 2.5, 1),
+              visible: Boolean(msg.visible),
+              isFullscreen: Boolean(msg.isFullscreen),
+              seq: clampInt(msg.seq, 0, 2147483647, 0),
+              ackCtrlSeq: clampInt(msg.ackCtrlSeq, 0, 2147483647, 0),
+            });
+            break;
+          }
+          case 'viewport:control': {
+            if (!isDm) return;
+            var cPid = String(msg.playerId || '').trim();
+            if (!cPid || !watchedViewportPlayers.has(cPid)) return;
+            var cSeq = clampInt(msg.ctrlSeq, 0, 2147483647, 0);
+            if (msg.action === 'pan') {
+              var pdxw = clampFloat(msg.deltaWorldX, -10000, 10000, NaN);
+              var pdyw = clampFloat(msg.deltaWorldY, -10000, 10000, NaN);
+              if (!Number.isFinite(pdxw) || !Number.isFinite(pdyw)) return;
+              sendToPlayerId(cPid, {
+                type: 'viewport:control',
+                action: 'pan',
+                deltaWorldX: pdxw,
+                deltaWorldY: pdyw,
+                ctrlSeq: cSeq,
+              });
+            } else if (msg.action === 'zoom') {
+              var zf = clampFloat(msg.factor, 0.5, 2.0, NaN);
+              var axw = clampFloat(msg.anchorWorldX, -100000, 100000, NaN);
+              var ayw = clampFloat(msg.anchorWorldY, -100000, 100000, NaN);
+              if (!Number.isFinite(zf) || !Number.isFinite(axw) || !Number.isFinite(ayw)) return;
+              sendToPlayerId(cPid, {
+                type: 'viewport:control',
+                action: 'zoom',
+                factor: zf,
+                anchorWorldX: axw,
+                anchorWorldY: ayw,
+                ctrlSeq: cSeq,
+              });
+            }
+            break;
+          }
           case 'shape:add': {
             var kind = msg.kind;
             if (kind !== 'line' && kind !== 'circle' && kind !== 'rect') return;
@@ -2430,6 +2540,8 @@
           }
           if (p.role === 'dm') {
             broadcastAll({ type: 'measure:clear', senderPlayerId: p.id });
+          } else if (watchedViewportPlayers.delete(p.id)) {
+            sendToDms({ type: 'viewport:clear', playerId: p.id });
           }
         }
       }
