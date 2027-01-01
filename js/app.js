@@ -25,6 +25,7 @@
     sliders: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>',
     lock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
     unlock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>',
+    stop: '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>',
     chat: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
     vol: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>',
     mute: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>',
@@ -41,6 +42,7 @@
     copy: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
     move: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>',
     rotate: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><polyline points="21 3 21 8 16 8"/></svg>',
+    cycle: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9.5A8 8 0 0 1 19.5 9.5"/><polyline points="19.8 5.4 19.5 9.5 15.6 8.8"/><path d="M19.5 14.5A8 8 0 0 1 4.5 14.5"/><polyline points="4.2 18.6 4.5 14.5 8.4 15.2"/></svg>',
     fog: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M3 19h18M6 22h12"/></svg>',
     undo: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
     redo: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>',
@@ -55,6 +57,8 @@
     measureCircle: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><line x1="12" y1="12" x2="19.5" y2="9.2" stroke-dasharray="2.5 2.5"/></svg>',
     measureCone: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12 18.2 5.2A16 16 0 0 1 18.2 18.8Z"/><circle cx="4" cy="12" r="1.7" fill="currentColor"/><line x1="4" y1="12" x2="19.5" y2="12" stroke-dasharray="2.5 2.5"/></svg>',
     measureBeam: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="4,7 20,7 20,17 4,17"/><circle cx="4" cy="12" r="1.5" fill="currentColor"/><circle cx="20" cy="12" r="1.5" fill="currentColor"/></svg>',
+    maximize: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>',
+    minimize: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>',
   };
 
   function getRoot() {
@@ -693,6 +697,10 @@
       return defUps;
     })();
     var drawMenuOpen = false;
+    var toolbarCollapsed = false;
+    var toolbarAnimTimer = null;
+    var rosterCollapsed = false;
+    var rosterAnimTimer = null;
     var sidebarOpen = true;
     var handoutsDrawerOpen = false;
     var handoutEditorMode = 'view'; // 'view' | 'edit' | 'code'
@@ -743,6 +751,10 @@
     var orderPendingIds = [];
     var orderStatusText = '';
     var orderDragIdx = null;
+    var orderTurnHighlightActive = false;
+    var orderKeepInitiative = false;
+    var isFullscreen = false;
+    var playerTurnBalloonTimer = null;
     var initPrompt = null;
     var initModalFadeTimer = null;
     var ambienceDrawerOpen = false;
@@ -816,7 +828,7 @@
     }
 
     root.innerHTML =
-      '<div class="room-shell">' +
+      '<div class="room-shell' + (isDm ? ' is-dm' : '') + '">' +
       '  <header class="room-header">' +
       '    <div class="row" style="min-width:0">' +
       '      <button id="hdr-copy-code" type="button" class="btn sm surface font-mono" style="flex-shrink:0" title="Copy room code">' +
@@ -824,7 +836,7 @@
       '      </button>' +
       '      <span id="hdr-room-name" class="room-brand"></span>' +
       '    </div>' +
-      '    <div class="turn-pill hide-md">' +
+      '    <div id="hdr-turn-pill" class="turn-pill hide-md hidden">' +
       (isDm
         ? '      <span class="turn-round-wrap"><span id="hdr-round-label" class="font-mono muted-note">Turn</span><input id="hdr-round-input" class="turn-round-input font-mono" type="number" min="1" max="9999" step="1" value="1" aria-label="Turn number" title="Edit turn number"></span>'
         : '      <span id="hdr-round" class="font-mono muted-note">Turn 1</span>') +
@@ -835,7 +847,7 @@
       (isDm ? '<button id="btn-prev-turn" type="button" class="btn ghost icon" title="Previous turn">' + SVG.left + '</button>' : '') +
       '      <button id="btn-next-turn" type="button" class="btn surface sm hidden"><span>' + (isDm ? 'Next' : 'End Turn') + '</span>' + SVG.right + '</button>' +
       (isDm
-        ? '<button id="btn-turn-lock" type="button" class="btn ghost icon turn-lock-btn" title="Toggle turn lock">' + SVG.lock + '</button>'
+        ? '<button id="btn-turn-lock" type="button" class="btn ghost icon turn-stop-btn" title="Stop turn tracking and unlock tokens" aria-label="Stop turn tracking">' + SVG.stop + '</button>'
         : '<span id="hdr-turn-lock-status" class="turn-lock-btn" style="display:inline-flex;align-items:center;padding:4px;border-radius:6px;border:1px solid transparent;opacity:0.85" title="Turn lock ON">' + SVG.lock + '</span>') +
       '    </div>' +
       '    <div class="row" style="flex-shrink:0">' +
@@ -843,6 +855,7 @@
       '      <button id="btn-token-names" type="button" class="btn surface theme-btn" aria-pressed="' + (showTokenNames ? 'true' : 'false') + '" aria-label="Toggle token names" title="' + (showTokenNames ? 'Hide token names' : 'Show token names') + '">' + (showTokenNames ? SVG.tag : SVG.tagOff) + '</button>' +
       themeButtonHtml(false) +
       '      <button id="btn-mute" type="button" class="btn surface icon" aria-label="Toggle audio">' + SVG.vol + '</button>' +
+      '      <button id="btn-fullscreen" type="button" class="btn surface icon fullscreen-hdr-btn" aria-label="Toggle Fullscreen" title="Toggle Fullscreen" aria-pressed="false">' + SVG.maximize + '</button>' +
       '      <button id="btn-leave" type="button" class="btn surface icon" title="Leave room">' + SVG.logout + '</button>' +
       '    </div>' +
       '  </header>' +
@@ -852,65 +865,72 @@
       '      <canvas id="dice-overlay-canvas" class="dice-overlay-canvas" aria-hidden="true"></canvas>' +
       '      <div id="bg-warning" class="bg-warning hidden">Background URL unreachable — displaying tactical fallback grid.</div>' +
       '      <div id="board-bottom-hud" class="board-bottom-hud">' +
-      '        <div class="canvas-tools">' +
-      '          <button id="tool-move" type="button" class="btn sm active-chip">Move</button>' +
-      '          <button id="tool-pan" type="button" class="btn sm ghost" title="Pan map (Drag or Middle-click anywhere)">Pan</button>' +
-      '          <button id="tool-ping" type="button" class="btn sm ghost" title="' + (isDm ? 'Ping map (Left-click to ping; Right-click to center all players)' : 'Ping map (Left-click in Ping mode or Alt+Click)') + '">Ping</button>' +
-      '          <span class="tool-sep"></span>' +
-      '          <div id="measure-menu-wrap" class="draw-menu-wrap">' +
-      '            <button id="tool-measure-menu" type="button" class="btn sm ghost" aria-haspopup="menu" aria-expanded="false" title="' + (isDm ? 'Measure distance &amp; range (Hold Ctrl on first click to share live with players)' : 'Measure distance &amp; range') + '">' +
-      '              <span id="tool-measure-icon" style="display:inline-flex;align-items:center">' + SVG.ruler + '</span>' +
-      '              <span>Measure</span>' +
-      '              <span class="draw-menu-caret">' + SVG.chevronUp + '</span>' +
-      '            </button>' +
-      '            <div id="measure-menu-popover" class="draw-menu-popover hidden" role="menu" aria-label="Measuring tools">' +
-      '              <button id="tool-measure-beam" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="' + (isDm ? 'Beam range (' + measureBeamWidth + ' wide — Click to set thickness; Ctrl+Click to share)' : 'Beam range (' + measureBeamWidth + ' wide — Click to set thickness)') + '">' + SVG.measureBeam + '<span>Beam</span></button>' +
-      '              <button id="tool-measure-cone" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="' + (isDm ? 'Cone range (' + measureConeAngle + '° — Click to set angle; Ctrl+Click to share)' : 'Cone range (' + measureConeAngle + '° — Click to set angle)') + '">' + SVG.measureCone + '<span>Cone</span></button>' +
-      '              <button id="tool-measure-circle" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="' + (isDm ? 'Circular range (Click center, move, click to stop; Ctrl+Click to share)' : 'Circular range (Click center, move, click to stop)') + '">' + SVG.measureCircle + '<span>Circle</span></button>' +
-      '              <button id="tool-measure-line" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="' + (isDm ? 'Linear distance (Click origin, move, click to stop; Ctrl+Click to share)' : 'Linear distance (Click origin, move, click to stop)') + '">' + SVG.measureLine + '<span>Line</span></button>' +
-      '            </div>' +
-      '          </div>' +
-      '          <div id="draw-menu-wrap" class="draw-menu-wrap">' +
-      '            <button id="tool-draw-menu" type="button" class="btn sm ghost" aria-haspopup="menu" aria-expanded="false" title="Drawing tools">' +
-      '              <span id="tool-draw-icon" style="display:inline-flex;align-items:center">' + SVG.pencil + '</span>' +
-      '              <span>Draw</span>' +
-      '              <span class="draw-menu-caret">' + SVG.chevronUp + '</span>' +
-      '            </button>' +
-      '            <div id="draw-menu-popover" class="draw-menu-popover hidden" role="menu" aria-label="Drawing tools">' +
-      '              <button id="tool-rect" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw rectangle">' + SVG.rect + '<span>Rectangle</span></button>' +
-      '              <button id="tool-circle" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw circle">' + SVG.circle + '<span>Circle</span></button>' +
-      '              <button id="tool-line" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw line">' + SVG.line + '<span>Line</span></button>' +
-      '              <div class="draw-menu-sep"></div>' +
-      '              <button id="tool-clear-shapes" type="button" class="btn sm ghost draw-menu-item danger-item" role="menuitem" title="' + (isDm ? 'Clear all drawings on map' : 'Clear your drawings') + '">' + SVG.trash + '<span>Clear</span></button>' +
-      '            </div>' +
-      '          </div>' +
+      '        <div id="canvas-tools" class="canvas-tools">' +
+      '          <button id="btn-toolbar-toggle" type="button" class="btn sm ghost compact-icon toolbar-toggle-btn" aria-expanded="true" aria-controls="canvas-tools-body" title="Hide toolbar" aria-label="Hide toolbar"><span class="toolbar-toggle-icon">' + SVG.left + '</span></button>' +
+      '          <div id="canvas-tools-body" class="canvas-tools-body">' +
+      '            <div class="canvas-tools-inner">' +
+      '              <button id="tool-move" type="button" class="btn sm active-chip">Move</button>' +
+      '              <button id="tool-pan" type="button" class="btn sm ghost" title="Pan map (Drag or Middle-click anywhere)">Pan</button>' +
+      '              <button id="tool-ping" type="button" class="btn sm ghost" title="' + (isDm ? 'Ping map (Left-click to ping; Right-click to center all players)' : 'Ping map (Left-click in Ping mode or Alt+Click)') + '">Ping</button>' +
+      '              <span class="tool-sep"></span>' +
+      '              <div id="measure-menu-wrap" class="draw-menu-wrap">' +
+      '                <button id="tool-measure-menu" type="button" class="btn sm ghost" aria-haspopup="menu" aria-expanded="false" title="' + (isDm ? 'Measure distance &amp; range (Hold Ctrl on first click to share live with players)' : 'Measure distance &amp; range') + '">' +
+      '                  <span id="tool-measure-icon" style="display:inline-flex;align-items:center">' + SVG.ruler + '</span>' +
+      '                  <span>Measure</span>' +
+      '                  <span class="draw-menu-caret">' + SVG.chevronUp + '</span>' +
+      '                </button>' +
+      '                <div id="measure-menu-popover" class="draw-menu-popover hidden" role="menu" aria-label="Measuring tools">' +
+      '                  <button id="tool-measure-beam" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="' + (isDm ? 'Beam range (' + measureBeamWidth + ' wide — Click to set thickness; Ctrl+Click to share)' : 'Beam range (' + measureBeamWidth + ' wide — Click to set thickness)') + '">' + SVG.measureBeam + '<span>Beam</span></button>' +
+      '                  <button id="tool-measure-cone" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="' + (isDm ? 'Cone range (' + measureConeAngle + '° — Click to set angle; Ctrl+Click to share)' : 'Cone range (' + measureConeAngle + '° — Click to set angle)') + '">' + SVG.measureCone + '<span>Cone</span></button>' +
+      '                  <button id="tool-measure-circle" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="' + (isDm ? 'Circular range (Click center, move, click to stop; Ctrl+Click to share)' : 'Circular range (Click center, move, click to stop)') + '">' + SVG.measureCircle + '<span>Circle</span></button>' +
+      '                  <button id="tool-measure-line" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="' + (isDm ? 'Linear distance (Click origin, move, click to stop; Ctrl+Click to share)' : 'Linear distance (Click origin, move, click to stop)') + '">' + SVG.measureLine + '<span>Line</span></button>' +
+      '                </div>' +
+      '              </div>' +
+      '              <div id="draw-menu-wrap" class="draw-menu-wrap">' +
+      '                <button id="tool-draw-menu" type="button" class="btn sm ghost" aria-haspopup="menu" aria-expanded="false" title="Drawing tools">' +
+      '                  <span id="tool-draw-icon" style="display:inline-flex;align-items:center">' + SVG.pencil + '</span>' +
+      '                  <span>Draw</span>' +
+      '                  <span class="draw-menu-caret">' + SVG.chevronUp + '</span>' +
+      '                </button>' +
+      '                <div id="draw-menu-popover" class="draw-menu-popover hidden" role="menu" aria-label="Drawing tools">' +
+      '                  <button id="tool-rect" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw rectangle">' + SVG.rect + '<span>Rectangle</span></button>' +
+      '                  <button id="tool-circle" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw circle">' + SVG.circle + '<span>Circle</span></button>' +
+      '                  <button id="tool-line" type="button" class="btn sm ghost draw-menu-item" role="menuitem" title="Draw line">' + SVG.line + '<span>Line</span></button>' +
+      '                  <div class="draw-menu-sep"></div>' +
+      '                  <button id="tool-clear-shapes" type="button" class="btn sm ghost draw-menu-item danger-item" role="menuitem" title="' + (isDm ? 'Clear all drawings on map' : 'Clear your drawings') + '">' + SVG.trash + '<span>Clear</span></button>' +
+      '                </div>' +
+      '              </div>' +
       (isDm
-        ? '          <span class="tool-sep"></span>' +
-          '          <div class="fog-tool-group">' +
-          '            <button id="tool-fog" type="button" class="btn sm ghost" title="Toggle Fog mode (Click to toggle, drag to draw)">' + SVG.fog + '<span>Fog</span></button>' +
-          '            <div class="fog-opacity-wrap" title="DM preview opacity for active fog (players always see 100%)">' +
-          '              <input id="fog-opacity-slider" class="fog-opacity-slider" type="range" min="0" max="100" step="5" value="' + dmFogOpacityPct + '" aria-label="DM fog opacity">' +
-          '              <span id="fog-opacity-val" class="fog-opacity-val font-mono">' + dmFogOpacityPct + '%</span>' +
-          '            </div>' +
-          '            <button id="fog-hide-all" type="button" class="btn sm ghost" title="Activate all fog items">Hide</button>' +
-          '            <button id="fog-reveal-all" type="button" class="btn sm ghost" title="Reveal all fog items">Reveal</button>' +
-          '          </div>'
-        : '          <span class="tool-sep"></span>' +
-          '          <div class="player-ambience-group">' +
-          '            <button id="player-ambience-mute" type="button" class="btn sm ghost compact-icon player-amb-btn" aria-label="Mute ambient sound" aria-pressed="false" title="No ambient sound playing" disabled>' +
-          '              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>' +
-          '            </button>' +
-          '            <input id="player-ambience-vol" class="player-amb-vol-slider" type="range" min="0" max="100" step="1" value="100" aria-label="Master ambience volume" title="Master ambience volume">' +
-          '          </div>') +
-      '          <span class="tool-sep"></span>' +
-      '          <button id="zoom-out" type="button" class="btn sm ghost compact-icon" aria-label="Zoom out">-</button>' +
-      '          <span id="zoom-readout" class="zoom-readout font-mono">100%</span>' +
-      '          <button id="zoom-in" type="button" class="btn sm ghost compact-icon" aria-label="Zoom in">+</button>' +
-      '          <button id="zoom-fit" type="button" class="btn sm ghost" title="Fit board to view">Fit</button>' +
+        ? '              <span class="tool-sep"></span>' +
+          '              <div class="fog-tool-group">' +
+          '                <button id="tool-fog" type="button" class="btn sm ghost" title="Toggle Fog mode (Click to toggle, drag to draw)">' + SVG.fog + '<span>Fog</span></button>' +
+          '                <div class="fog-opacity-wrap" title="DM preview opacity for active fog (players always see 100%)">' +
+          '                  <input id="fog-opacity-slider" class="fog-opacity-slider" type="range" min="0" max="100" step="5" value="' + dmFogOpacityPct + '" aria-label="DM fog opacity">' +
+          '                  <span id="fog-opacity-val" class="fog-opacity-val font-mono">' + dmFogOpacityPct + '%</span>' +
+          '                </div>' +
+          '                <button id="fog-hide-all" type="button" class="btn sm ghost" title="Activate all fog items">Hide</button>' +
+          '                <button id="fog-reveal-all" type="button" class="btn sm ghost" title="Reveal all fog items">Reveal</button>' +
+          '              </div>'
+        : '              <span class="tool-sep"></span>' +
+          '              <div class="player-ambience-group">' +
+          '                <button id="player-ambience-mute" type="button" class="btn sm ghost compact-icon player-amb-btn" aria-label="Mute ambient sound" aria-pressed="false" title="No ambient sound playing" disabled>' +
+          '                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>' +
+          '                </button>' +
+          '                <input id="player-ambience-vol" class="player-amb-vol-slider" type="range" min="0" max="100" step="1" value="100" aria-label="Master ambience volume" title="Master ambience volume">' +
+          '              </div>') +
+      '              <span class="tool-sep"></span>' +
+      '              <button id="zoom-out" type="button" class="btn sm ghost compact-icon" aria-label="Zoom out">-</button>' +
+      '              <span id="zoom-readout" class="zoom-readout font-mono">100%</span>' +
+      '              <button id="zoom-in" type="button" class="btn sm ghost compact-icon" aria-label="Zoom in">+</button>' +
+      '              <button id="zoom-fit" type="button" class="btn sm ghost" title="Fit board to view">Fit</button>' +
+      '              <span class="tool-sep"></span>' +
+      '              <button id="tool-fullscreen" type="button" class="btn sm ghost compact-icon fullscreen-toggle-btn" aria-label="Toggle Fullscreen" title="Toggle Fullscreen" aria-pressed="false"><span class="fullscreen-toggle-icon">' + SVG.maximize + '</span></button>' +
+      '            </div>' +
+      '          </div>' +
       '        </div>' +
       '        <div id="roster-overlay" class="roster-overlay" aria-label="Player Roster"></div>' +
       '      </div>' +
-      '      <div class="mobile-turn">' +
+      '      <div id="mob-turn-pill" class="mobile-turn hidden">' +
       (isDm
         ? '        <span class="turn-round-wrap"><span id="mob-round-prefix" class="font-mono muted-note">T</span><input id="mob-round-input" class="turn-round-input font-mono" type="number" min="1" max="9999" step="1" value="1" aria-label="Turn number" title="Edit turn number"></span>' +
           '        <button id="mob-turn" type="button" class="turn-name turn-name-btn" style="max-width:110px" title="Center map on active token">Ready</button>'
@@ -919,6 +939,7 @@
       '        <button id="mob-next" type="button" class="btn surface sm hidden">Next</button>' +
       '      </div>' +
       '      <div id="room-toast" class="toast hidden"></div>' +
+      '      <div id="player-turn-balloon" class="player-turn-balloon" aria-live="polite"></div>' +
       '    </main>' +
       '    <aside id="sidebar" class="sidebar">' +
       '      <div class="dice-tray">' +
@@ -995,6 +1016,38 @@
 
     bindThemeButtons(root);
 
+    var activeCtxPopup = null;
+    function closeActiveCtxPopup(skipDomClear) {
+      var cur = activeCtxPopup;
+      if (!cur) return false;
+      activeCtxPopup = null;
+      if (typeof cur.cleanup === 'function') cur.cleanup();
+      if (!skipDomClear) {
+        var el = document.getElementById('ctx-root');
+        if (el) el.innerHTML = '';
+      }
+      return true;
+    }
+    function setActiveCtxPopup(popupObj) {
+      closeActiveCtxPopup(true);
+      activeCtxPopup = popupObj || null;
+    }
+    function onDocKeyCloseActiveCtxPopup(ev) {
+      if (ev.key !== 'Escape') return;
+      if (!activeCtxPopup) return;
+      if (lightboxCtrl && typeof lightboxCtrl.isOpen === 'function' && lightboxCtrl.isOpen()) return;
+      if (activePlayerMenuEl) return;
+      if (document.querySelector('.init-modal-backdrop:not(.fading-out)')) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (typeof activeCtxPopup.close === 'function') {
+        activeCtxPopup.close();
+      } else {
+        closeActiveCtxPopup(false);
+      }
+    }
+    window.addEventListener('keydown', onDocKeyCloseActiveCtxPopup, true);
+
     function showToast(text, isErr) {
       var t = document.getElementById('room-toast');
       if (!t) return;
@@ -1002,6 +1055,50 @@
       t.className = 'toast' + (isErr ? ' error' : '');
       clearTimeout(toastTimer);
       toastTimer = setTimeout(function () { t.classList.add('hidden'); }, 3500);
+    }
+
+    function showPlayerTurnBalloon(tok, roundNum) {
+      if (!tok) return;
+      var balloon = document.getElementById('player-turn-balloon');
+      if (!balloon) return;
+      clearTimeout(playerTurnBalloonTimer);
+      var roundWord = getRoundWord();
+      var rNum = roundNum != null ? roundNum : (state.room && state.room.roundNumber) || 1;
+      var tokName = tok.name || 'Unknown';
+      var tokColor = tok.color || (tok.tokenType === 'enemy' ? '#ef4444' : '#3b82f6');
+      var numTokens = (state.tokens && state.tokens.length) ? state.tokens.length : 0;
+      var turnNum = 1;
+      if (numTokens) {
+        var foundIdx = -1;
+        for (var ti = 0; ti < state.tokens.length; ti++) {
+          if (state.tokens[ti] && (state.tokens[ti].id === tok.id || state.tokens[ti] === tok)) {
+            foundIdx = ti;
+            break;
+          }
+        }
+        if (foundIdx !== -1) {
+          turnNum = foundIdx + 1;
+        } else {
+          var rawIdx = (state.room && typeof state.room.activeTurnIndex === 'number') ? state.room.activeTurnIndex : 0;
+          turnNum = (((rawIdx % numTokens) + numTokens) % numTokens) + 1;
+        }
+      } else if (state.room && typeof state.room.activeTurnIndex === 'number') {
+        turnNum = state.room.activeTurnIndex + 1;
+      }
+      var badgeText = (roundWord === 'Round')
+        ? (roundWord + ' ' + rNum + ' · Turn ' + turnNum)
+        : ('Turn ' + turnNum);
+
+      balloon.innerHTML =
+        '<div class="turn-balloon-content">' +
+        '  <span class="turn-balloon-badge font-mono">' + C.escapeHtml(badgeText) + '</span>' +
+        '  <span class="turn-balloon-dot" style="background:' + C.escapeHtml(tokColor) + '"></span>' +
+        '  <span class="turn-balloon-name">Turn ' + C.escapeHtml(String(turnNum)) + ': ' + C.escapeHtml(tokName) + '</span>' +
+        '</div>';
+      balloon.classList.add('is-visible');
+      playerTurnBalloonTimer = setTimeout(function () {
+        balloon.classList.remove('is-visible');
+      }, 5000);
     }
 
     function sendMsg(msg) {
@@ -1860,21 +1957,24 @@
           mobTurnEl.title = active ? ('Center map on ' + active.name) : 'No active token';
         }
       }
+      var showTurnPill = Boolean(state.room && state.room.turnPillVisible);
+      var turnPillEl = document.getElementById('hdr-turn-pill');
+      if (turnPillEl) turnPillEl.classList.toggle('hidden', !showTurnPill);
+      var mobTurnPillEl = document.getElementById('mob-turn-pill');
+      if (mobTurnPillEl) mobTurnPillEl.classList.toggle('hidden', !showTurnPill);
       document.getElementById('btn-next-turn').classList.toggle('hidden', !(canNext && state.tokens.length));
       document.getElementById('mob-next').classList.toggle('hidden', !(canNext && state.tokens.length));
       syncOrderButtons();
       var lockBtn = document.getElementById('btn-turn-lock');
       if (lockBtn) {
-        lockBtn.innerHTML = state.room.turnLock ? SVG.lock : SVG.unlock;
-        lockBtn.classList.toggle('locked', state.room.turnLock);
-        lockBtn.title = state.room.turnLock
-          ? 'Turn lock ON — only the active player can move'
-          : 'Turn lock OFF — players can move their tokens anytime';
+        lockBtn.innerHTML = SVG.stop;
+        lockBtn.classList.remove('locked');
+        lockBtn.title = 'Stop turn tracking — unlock tokens, hide turn bar, and close Initiative drawer';
       }
       var lockStatus = document.getElementById('hdr-turn-lock-status');
       if (lockStatus) {
         lockStatus.innerHTML = state.room.turnLock ? SVG.lock : SVG.unlock;
-        lockStatus.classList.toggle('locked', state.room.turnLock);
+        lockStatus.classList.remove('locked');
         lockStatus.title = state.room.turnLock
           ? 'Turn lock ON — wait for your turn to move'
           : 'Turn lock OFF — you can move your tokens anytime';
@@ -1890,6 +1990,16 @@
       var curConds = C.normalizeConditions(tok.conditions);
       var cmPos = null;
       var cleanupCmDrag = function () {};
+      var closeCm = function () {
+        if (activeCtxPopup === popupHandle) activeCtxPopup = null;
+        cleanupCmDrag();
+        ctxRoot.innerHTML = '';
+      };
+      var popupHandle = {
+        close: closeCm,
+        cleanup: function () { cleanupCmDrag(); },
+      };
+      setActiveCtxPopup(popupHandle);
       function renderCondModal() {
         cleanupCmDrag();
         var menuW = Math.min(330, window.innerWidth - 16);
@@ -1920,7 +2030,6 @@
           document.getElementById('cm-drag-head'),
           cmPos
         );
-        var closeCm = function () { cleanupCmDrag(); ctxRoot.innerHTML = ''; };
         document.getElementById('cm-bg').addEventListener('click', function (ev) { if (ev.target.id === 'cm-bg') closeCm(); });
         document.getElementById('cm-close').addEventListener('click', closeCm);
         document.getElementById('cm-done').addEventListener('click', closeCm);
@@ -2080,8 +2189,40 @@
         );
       }).join('');
 
+      var toggleLbl = rosterCollapsed ? 'Show player roster' : 'Hide player roster';
+      overlay.classList.toggle('is-collapsed', rosterCollapsed);
       overlay.innerHTML =
-        '<div class="roster-list">' + rowsHtml + '</div>';
+        '<button id="btn-roster-toggle" type="button" class="btn sm ghost compact-icon roster-toggle-btn" aria-expanded="' + (rosterCollapsed ? 'false' : 'true') + '" aria-controls="roster-body" title="' + toggleLbl + '" aria-label="' + toggleLbl + '"><span class="roster-toggle-icon">' + SVG.left + '</span></button>' +
+        '<div id="roster-body" class="roster-body">' +
+        '  <div class="roster-list">' + rowsHtml + '</div>' +
+        '</div>';
+
+      var rosterToggleBtn = document.getElementById('btn-roster-toggle');
+      var rosterBodyEl = document.getElementById('roster-body');
+      if (rosterToggleBtn) {
+        rosterToggleBtn.addEventListener('click', function () {
+          rosterCollapsed = !rosterCollapsed;
+          clearTimeout(rosterAnimTimer);
+          overlay.classList.add('is-animating');
+          overlay.classList.toggle('is-collapsed', rosterCollapsed);
+          rosterAnimTimer = setTimeout(function () {
+            var curOverlay = document.getElementById('roster-overlay');
+            if (curOverlay) curOverlay.classList.remove('is-animating');
+          }, 260);
+          var nextLbl = rosterCollapsed ? 'Show player roster' : 'Hide player roster';
+          rosterToggleBtn.setAttribute('aria-expanded', rosterCollapsed ? 'false' : 'true');
+          rosterToggleBtn.title = nextLbl;
+          rosterToggleBtn.setAttribute('aria-label', nextLbl);
+        });
+      }
+      if (rosterBodyEl) {
+        rosterBodyEl.addEventListener('transitionend', function (ev) {
+          if (ev.target === rosterBodyEl && ev.propertyName === 'grid-template-columns') {
+            clearTimeout(rosterAnimTimer);
+            overlay.classList.remove('is-animating');
+          }
+        });
+      }
 
       overlay.querySelectorAll('.js-player-color').forEach(function (inp) {
         inp.addEventListener('change', function () {
@@ -4234,10 +4375,19 @@
 
       if (isDm && drawer.dataset.vttDropLinkBound !== '1') {
         drawer.dataset.vttDropLinkBound = '1';
+        var stripFileExtension = function (str) {
+          var s = String(str || '').trim();
+          if (!s) return '';
+          var noQuery = s.replace(/[?#].*$/, '');
+          var stripped = noQuery.replace(/\.[a-zA-Z0-9]{1,8}$/, '');
+          return stripped || s;
+        };
+
         var insertDroppedHandoutLink = function (label, url, mediaKind, targetRange) {
           var safeUrl = localSanitizeLinkUrl(url);
           if (!safeUrl) return false;
           var cleanLabel = String(label || safeUrl).replace(/[\r\n]+/g, ' ').trim() || 'file';
+          cleanLabel = stripFileExtension(cleanLabel) || cleanLabel;
           var mediaAttr = mediaKind ? ' data-media-kind="' + mediaKind + '"' : '';
           var targetAttr = /^https?:/i.test(safeUrl) ? ' target="_blank" rel="noopener noreferrer"' : '';
           if (handoutEditorMode === 'edit' || handoutEditorMode === 'visual') {
@@ -4304,8 +4454,9 @@
               var fName = f.name || 'file';
               var kind = detectClientMediaKind(fName, String(f.type || '').indexOf('pdf') !== -1 ? 'pdf' : (String(f.type || '').indexOf('image/') === 0 ? 'image' : ''), fName);
               var blobUrl = URL.createObjectURL(f);
-              localBlobMetaByUrl.set(blobUrl, { title: fName, mediaType: kind || '', file: f });
-              links.push({ label: fName, url: blobUrl, mediaKind: kind, isLocalBrowserLimit: true });
+              var displayTitle = stripFileExtension(fName) || fName;
+              localBlobMetaByUrl.set(blobUrl, { title: displayTitle, mediaType: kind || '', file: f });
+              links.push({ label: displayTitle, url: blobUrl, mediaKind: kind, isLocalBrowserLimit: true });
             }
             return links;
           }
@@ -4321,6 +4472,7 @@
                 if (localSanitizeLinkUrl(aHref)) {
                   var aKind = detectClientMediaKind(aHref, '', aText);
                   var aLabel = aText || (global.VTT_LIGHTBOX ? global.VTT_LIGHTBOX.extractFilenameFromUrl(aHref) : aHref);
+                  aLabel = stripFileExtension(aLabel) || aLabel;
                   links.push({ label: aLabel, url: aHref, mediaKind: aKind, isLocalBrowserLimit: false });
                 }
               }
@@ -4331,6 +4483,7 @@
                   if (localSanitizeLinkUrl(iSrc)) {
                     var iAlt = (imgNodes[ii].getAttribute('alt') || '').trim();
                     var iLabel = iAlt || (global.VTT_LIGHTBOX ? global.VTT_LIGHTBOX.extractFilenameFromUrl(iSrc) : iSrc);
+                    iLabel = stripFileExtension(iLabel) || iLabel;
                     links.push({ label: iLabel, url: iSrc, mediaKind: 'image', isLocalBrowserLimit: false });
                   }
                 }
@@ -4346,6 +4499,7 @@
                 if (!u || u.charAt(0) === '#') return;
                 if (localSanitizeLinkUrl(u)) {
                   var uLabel = global.VTT_LIGHTBOX ? global.VTT_LIGHTBOX.extractFilenameFromUrl(u) : u;
+                  uLabel = stripFileExtension(uLabel) || uLabel;
                   links.push({ label: uLabel, url: u, mediaKind: detectClientMediaKind(u, '', uLabel), isLocalBrowserLimit: false });
                 }
               });
@@ -4356,6 +4510,7 @@
             try { plain = (dt.getData('text/plain') || '').trim(); } catch (e) {}
             if (plain && plain.indexOf('\n') === -1 && localSanitizeLinkUrl(plain)) {
               var pLabel = global.VTT_LIGHTBOX ? global.VTT_LIGHTBOX.extractFilenameFromUrl(plain) : plain;
+              pLabel = stripFileExtension(pLabel) || pLabel;
               links.push({ label: pLabel, url: plain, mediaKind: detectClientMediaKind(plain, '', pLabel), isLocalBrowserLimit: false });
             }
           }
@@ -4637,7 +4792,7 @@
       if (orderRows.length < 2) {
         if (updateStatusWhenComplete && orderAutoSortArmed && allOrderRowsScored()) {
           orderAutoSortArmed = false;
-          orderStatusText = 'Order calculated — drag rows to adjust, then press GO.';
+          orderStatusText = 'Order calculated — drag rows to adjust, then press GO!.';
           return true;
         }
         return false;
@@ -4689,7 +4844,7 @@
       var becameComplete = false;
       if (updateStatusWhenComplete && orderAutoSortArmed && allOrderRowsScored()) {
         orderAutoSortArmed = false;
-        orderStatusText = 'Order calculated — drag rows to adjust, then press GO.';
+        orderStatusText = 'Order calculated — drag rows to adjust, then press GO!.';
         becameComplete = true;
       }
       return changed || becameComplete;
@@ -5250,6 +5405,7 @@
       var onKeyDown = function (ev) {
         if (ev.key === 'Escape') {
           ev.preventDefault();
+          ev.stopPropagation();
           closePlayerSelectMenu();
         }
       };
@@ -5360,6 +5516,7 @@
       var onKeyDown = function (ev) {
         if (ev.key === 'Escape') {
           ev.preventDefault();
+          ev.stopPropagation();
           closePlayerSelectMenu();
         }
       };
@@ -6363,13 +6520,16 @@
       var pendingSet = Object.create(null);
       orderPendingIds.forEach(function (id) { pendingSet[id] = true; });
       var sortDirLabel = game === 'AD&D' ? 'Low → High' : 'High → Low';
+      var activeTurnTok = orderTurnHighlightActive ? getActiveToken() : null;
+      var activeTurnTokenId = activeTurnTok ? activeTurnTok.id : null;
 
       var rowsHtml = orderRows.length
         ? orderRows.map(function (r, idx) {
             var sc = computeOrderScore(r);
             var isPend = !!pendingSet[r.tokenId];
+            var isTurnRow = Boolean(activeTurnTokenId && r.tokenId === activeTurnTokenId);
             var sub = getOrderRowSubtitle(r);
-            var cls = 'order-row' + (r.tokenType === 'enemy' ? ' is-enemy' : '') + (isPend ? ' is-pending' : '');
+            var cls = 'order-row' + (r.tokenType === 'enemy' ? ' is-enemy' : '') + (isPend ? ' is-pending' : '') + (isTurnRow ? ' is-active-turn' : '');
             return '<div class="' + cls + '" draggable="true" data-ord-idx="' + idx + '" data-ord-id="' + C.escapeHtml(r.tokenId) + '">' +
               '  <span class="order-grip" data-grip="1" title="Drag to reorder">&#8942;&#8942;</span>' +
               '  <div class="order-name-cell">' +
@@ -6395,12 +6555,13 @@
         '  <button id="ord-close-x" type="button" class="btn ghost icon" title="Hide Initiative drawer" aria-label="Hide Initiative drawer">' + SVG.x + '</button>' +
         '</div>' +
         '<div class="order-actions">' +
-        '  <button id="ord-new" type="button" class="btn sm surface" title="Reset ' + getRoundWord() + ' to 1, lock turns, and reset matrix">New Encounter</button>' +
-        '  <button id="ord-pub" type="button" class="btn sm surface" title="Prompt online players to roll publicly in 3D">Public Roll</button>' +
-        '  <button id="ord-sil" type="button" class="btn sm surface" title="Prompt players to post modifiers silently">Silent Roll</button>' +
-        '  <button id="ord-mon" type="button" class="btn sm surface" title="Silently roll d' + sides + ' for all enemies">Roll Enemies</button>' +
-        '  <button id="ord-go" type="button" class="btn sm primary"' + (ready ? '' : ' disabled') + ' title="Apply this turn order and start at first token">GO</button>' +
-        '  <button id="ord-cancel" type="button" class="btn sm danger" title="Close drawer and unlock Turn Lock">Cancel</button>' +
+        '  <button id="ord-new" type="button" class="btn sm surface order-act-tall" title="Reset ' + getRoundWord() + ' to 1, lock turns, and reset matrix">New Encounter</button>' +
+        '  <div class="order-act-stack">' +
+        '    <button id="ord-pub" type="button" class="btn sm surface" title="Prompt online players to roll publicly">Player Roll:Public</button>' +
+        '    <button id="ord-sil" type="button" class="btn sm surface" title="Prompt players to post modifiers silently">Player Roll:Silent</button>' +
+        '  </div>' +
+        '  <button id="ord-mon" type="button" class="btn sm surface order-act-tall" title="Silently roll d' + sides + ' for all enemies">Roll Enemies</button>' +
+        '  <button id="ord-go" type="button" class="btn sm primary order-act-tall"' + (ready ? '' : ' disabled') + ' title="Apply this turn order and start at first token">GO!</button>' +
         '</div>' +
         (orderStatusText
           ? '<div class="order-status-bar"><span>' + C.escapeHtml(orderStatusText) + '</span></div>'
@@ -6416,25 +6577,39 @@
         rowsHtml +
         '</div>' +
         '<div class="order-drawer-foot">' +
-        '  <span>Sort: ' + sortDirLabel + (orderAutoSortArmed ? ' · Auto' : ' · Manual') + '</span>' +
-        '  <span>' + (ready ? 'Ready to GO' : 'Enter all scores to unlock GO') + '</span>' +
+        '  <span id="ord-foot-sort">Sort: ' + sortDirLabel + (orderAutoSortArmed ? ' · Auto' : ' · Manual') + '</span>' +
+        '  <button id="ord-keep-loop" type="button" class="order-keep-btn' + (orderKeepInitiative ? ' is-active' : '') + '" aria-pressed="' + (orderKeepInitiative ? 'true' : 'false') + '" title="' + (orderKeepInitiative ? 'Keep initiative between ' + getRoundWord().toLowerCase() + 's: ON (click to reset each ' + getRoundWord().toLowerCase() + ')' : 'Keep initiative between ' + getRoundWord().toLowerCase() + 's: OFF (click to preserve order across ' + getRoundWord().toLowerCase() + 's)') + '" aria-label="Keep initiative across ' + getRoundWord().toLowerCase() + 's">' + SVG.cycle + '</button>' +
+        '  <span id="ord-foot-ready" class="order-foot-right">' + (ready ? 'Ready to GO!' : 'Enter all scores to unlock GO!') + '</span>' +
         '</div>';
 
       function refreshGoAndFoot() {
         var isReady = allOrderRowsScored();
         var goBtn = document.getElementById('ord-go');
         if (goBtn) goBtn.disabled = !isReady;
-        var foot = drawer.querySelector('.order-drawer-foot');
-        if (foot) {
-          foot.innerHTML = '<span>Sort: ' + sortDirLabel + (orderAutoSortArmed ? ' · Auto' : ' · Manual') + '</span>' +
-            '<span>' + (isReady ? 'Ready to GO' : 'Enter all scores to unlock GO') + '</span>';
-        }
+        var sortEl = document.getElementById('ord-foot-sort');
+        if (sortEl) sortEl.textContent = 'Sort: ' + sortDirLabel + (orderAutoSortArmed ? ' · Auto' : ' · Manual');
+        var readyEl = document.getElementById('ord-foot-ready');
+        if (readyEl) readyEl.textContent = isReady ? 'Ready to GO!' : 'Enter all scores to unlock GO!';
+      }
+
+      var keepLoopBtn = document.getElementById('ord-keep-loop');
+      if (keepLoopBtn) {
+        keepLoopBtn.addEventListener('click', function () {
+          orderKeepInitiative = !orderKeepInitiative;
+          keepLoopBtn.classList.toggle('is-active', orderKeepInitiative);
+          keepLoopBtn.setAttribute('aria-pressed', orderKeepInitiative ? 'true' : 'false');
+          var rw = getRoundWord().toLowerCase();
+          keepLoopBtn.title = orderKeepInitiative
+            ? ('Keep initiative between ' + rw + 's: ON (click to reset each ' + rw + ')')
+            : ('Keep initiative between ' + rw + 's: OFF (click to preserve order across ' + rw + 's)');
+        });
       }
 
       document.getElementById('ord-close-x').addEventListener('click', function () {
         setOrderDrawerOpen(false, false);
       });
       document.getElementById('ord-new').addEventListener('click', function () {
+        orderTurnHighlightActive = false;
         sendMsg({ type: 'turn:setRound', roundNumber: 1 });
         sendMsg({ type: 'turn:toggleLock', turnLock: true });
         syncOrderRowsWithTokens(true);
@@ -6459,18 +6634,12 @@
         if (!allOrderRowsScored()) return;
         var orderIds = orderRows.map(function (r) { return r.tokenId; });
         var mods = collectOrderModsMap();
+        orderTurnHighlightActive = true;
+        orderPendingIds = [];
+        orderStatusText = '';
         sendMsg({ type: 'init:applyOrder', order: orderIds, mods: mods });
-        orderPendingIds = [];
-        orderStatusText = '';
-        setOrderDrawerOpen(false, false);
+        renderOrderDrawer();
         showToast('Initiative order applied — Turn Lock ON.');
-      });
-      document.getElementById('ord-cancel').addEventListener('click', function () {
-        sendMsg({ type: 'init:cancel' });
-        orderPendingIds = [];
-        orderStatusText = '';
-        orderAutoSortArmed = false;
-        setOrderDrawerOpen(false, false);
       });
 
       function bindOrderNumInput(inp, fieldKey, fieldSelector) {
@@ -6688,6 +6857,7 @@
             sessionId: initPrompt.sessionId,
             tokenId: tok.tokenId,
             modifier: modVal,
+            animMode: isPublic ? diceAnimMode : 'off',
           });
           var allDone = initPrompt.tokens.every(function (t) { return t.done; });
           if (allDone) {
@@ -7420,12 +7590,22 @@
         '    </div>' +
         '  </div>' +
         '</div>';
-      var cleanupFogDrag = wireDraggablePopup(
+      var cleanupFogDrag = function () {};
+      function closeFogModal() {
+        if (activeCtxPopup === fogPopupHandle) activeCtxPopup = null;
+        cleanupFogDrag();
+        ctxRoot.innerHTML = '';
+      }
+      var fogPopupHandle = {
+        close: closeFogModal,
+        cleanup: function () { cleanupFogDrag(); },
+      };
+      setActiveCtxPopup(fogPopupHandle);
+      cleanupFogDrag = wireDraggablePopup(
         document.getElementById('fog-new-menu'),
         document.getElementById('fog-new-drag-head'),
         posState
       );
-      function closeFogModal() { cleanupFogDrag(); ctxRoot.innerHTML = ''; }
       document.getElementById('fog-new-bg').addEventListener('click', function (e) { if (e.target.id === 'fog-new-bg') closeFogModal(); });
       document.getElementById('fog-new-close').addEventListener('click', closeFogModal);
       document.getElementById('fog-new-cancel').addEventListener('click', closeFogModal);
@@ -7492,10 +7672,19 @@
       }
 
       function close() {
+        if (activeCtxPopup === dmCtxPopupHandle) activeCtxPopup = null;
         cleanupCtxDrag();
         ctxRoot.innerHTML = '';
         board.update({ selectedItemId: null, selectedFogId: null });
       }
+      var dmCtxPopupHandle = {
+        close: close,
+        cleanup: function () {
+          cleanupCtxDrag();
+          board.update({ selectedItemId: null, selectedFogId: null });
+        },
+      };
+      setActiveCtxPopup(dmCtxPopupHandle);
 
       function draw() {
         cleanupCtxDrag();
@@ -8383,14 +8572,9 @@
         menuEl.style.top = clamped.top + 'px';
       }
 
-      var onKeyDown = function (ev) {
-        if (ev.key === 'Escape') closeModal(false);
-      };
-      window.addEventListener('keydown', onKeyDown);
-
       function closeModal(keepQueue) {
+        if (activeCtxPopup === dropPopupHandle) activeCtxPopup = null;
         stopTitleDrag();
-        window.removeEventListener('keydown', onKeyDown);
         ctxRoot.innerHTML = '';
         if (keepQueue) {
           processNextDropImage();
@@ -8399,6 +8583,15 @@
           dropModalOpen = false;
         }
       }
+      var dropPopupHandle = {
+        close: function () { closeModal(false); },
+        cleanup: function () {
+          stopTitleDrag();
+          dropQueue = [];
+          dropModalOpen = false;
+        },
+      };
+      setActiveCtxPopup(dropPopupHandle);
 
       function computeTargetDims() {
         var sqW = selectedType === 'map' ? mapCols : (selectedType === 'floor' || selectedType === 'sky' ? itemW : tokSize);
@@ -8779,11 +8972,17 @@
       tabToolsBtn.addEventListener('click', function () {
         setDmPanelOpen(!dmPanelOpen);
       });
+      tabToolsBtn.addEventListener('pointerenter', function () {
+        if (isFullscreen && !dmPanelOpen) setDmPanelOpen(true);
+      });
     }
     var tabInitBtn = document.getElementById('dm-tab-init');
     if (tabInitBtn) {
       tabInitBtn.addEventListener('click', function () {
         setOrderDrawerOpen(!orderDrawerOpen, !orderDrawerOpen && !orderRows.length);
+      });
+      tabInitBtn.addEventListener('pointerenter', function () {
+        if (isFullscreen && !orderDrawerOpen) setOrderDrawerOpen(true, false);
       });
     }
     var tabAmbBtn = document.getElementById('dm-tab-ambience');
@@ -8791,9 +8990,22 @@
       tabAmbBtn.addEventListener('click', function () {
         setAmbienceDrawerOpen(!ambienceDrawerOpen);
       });
+      tabAmbBtn.addEventListener('pointerenter', function () {
+        if (isFullscreen && !ambienceDrawerOpen) setAmbienceDrawerOpen(true);
+      });
     }
     var lockBtn = document.getElementById('btn-turn-lock');
-    if (lockBtn) lockBtn.addEventListener('click', function () { sendMsg({ type: 'turn:toggleLock', turnLock: !state.room.turnLock }); });
+    if (lockBtn) {
+      lockBtn.addEventListener('click', function () {
+        orderTurnHighlightActive = false;
+        if (orderDrawerOpen) {
+          setOrderDrawerOpen(false, false);
+        } else {
+          syncOrderButtons();
+        }
+        sendMsg({ type: 'turn:stop' });
+      });
+    }
 
     var rightTabChatBtn = document.getElementById('right-tab-chat');
     if (rightTabChatBtn) {
@@ -8809,12 +9021,27 @@
         }
         syncRightDrawerRail();
       });
+      rightTabChatBtn.addEventListener('pointerenter', function () {
+        if (isFullscreen && !sidebarOpen) {
+          sidebarOpen = true;
+          if (handoutsDrawerOpen) {
+            captureHandoutDraftFromDom();
+            handoutsDrawerOpen = false;
+          }
+          syncRightDrawerRail();
+        }
+      });
     }
     var rightTabHandoutsBtn = document.getElementById('right-tab-handouts');
     if (rightTabHandoutsBtn) {
       rightTabHandoutsBtn.addEventListener('click', function () {
         if (handoutsDrawerOpen) captureHandoutDraftFromDom();
         setHandoutsDrawerOpen(!handoutsDrawerOpen);
+      });
+      rightTabHandoutsBtn.addEventListener('pointerenter', function () {
+        if (isFullscreen && !handoutsDrawerOpen) {
+          setHandoutsDrawerOpen(true);
+        }
       });
     }
     var closeSidebarBtn = document.getElementById('btn-close-sidebar');
@@ -8829,6 +9056,109 @@
       syncLeftDrawerRail();
     };
     window.addEventListener('resize', onResizeSidebar);
+
+    function syncFullscreenUI() {
+      var shell = document.querySelector('.room-shell');
+      if (shell) {
+        shell.classList.toggle('is-fullscreen', isFullscreen);
+        if (isDm) shell.classList.add('is-dm');
+      }
+      var hdrBtn = document.getElementById('btn-fullscreen');
+      if (hdrBtn) {
+        hdrBtn.innerHTML = isFullscreen ? SVG.minimize : SVG.maximize;
+        hdrBtn.title = isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen';
+        hdrBtn.setAttribute('aria-label', isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen');
+        hdrBtn.setAttribute('aria-pressed', isFullscreen ? 'true' : 'false');
+        hdrBtn.classList.toggle('is-active', isFullscreen);
+      }
+      var toolBtn = document.getElementById('tool-fullscreen');
+      if (toolBtn) {
+        toolBtn.innerHTML = '<span class="fullscreen-toggle-icon">' + (isFullscreen ? SVG.minimize : SVG.maximize) + '</span>';
+        toolBtn.title = isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen';
+        toolBtn.setAttribute('aria-label', isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen');
+        toolBtn.setAttribute('aria-pressed', isFullscreen ? 'true' : 'false');
+        toolBtn.classList.toggle('is-active', isFullscreen);
+      }
+      if (board && typeof board.resize === 'function') {
+        setTimeout(function () {
+          board.resize();
+          board.render();
+          syncBottomHudBounds();
+          syncLeftDrawerRail();
+          syncRightDrawerRail();
+          if (diceOverlay3D && typeof diceOverlay3D.refreshLayout === 'function') {
+            diceOverlay3D.refreshLayout();
+          }
+        }, 50);
+      }
+      if (!isDm && isFullscreen) {
+        var act = getActiveToken();
+        if (act && state.room && state.room.turnPillVisible) {
+          showPlayerTurnBalloon(act, state.room.roundNumber);
+        }
+      }
+    }
+
+    function setFullscreen(nextState) {
+      isFullscreen = Boolean(nextState);
+      syncFullscreenUI();
+      if (isFullscreen) {
+        try {
+          if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen().catch(function () {});
+          }
+        } catch (e) {}
+      } else {
+        try {
+          if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(function () {});
+          }
+        } catch (e) {}
+      }
+    }
+
+    function toggleFullscreen() {
+      setFullscreen(!isFullscreen);
+    }
+
+    document.addEventListener('fullscreenchange', function () {
+      var isNativeFs = Boolean(document.fullscreenElement);
+      if (isNativeFs !== isFullscreen) {
+        isFullscreen = isNativeFs;
+        syncFullscreenUI();
+      }
+    });
+
+    var fsHdrBtn = document.getElementById('btn-fullscreen');
+    if (fsHdrBtn) fsHdrBtn.addEventListener('click', toggleFullscreen);
+    var fsToolBtn = document.getElementById('tool-fullscreen');
+    if (fsToolBtn) fsToolBtn.addEventListener('click', toggleFullscreen);
+
+    window.addEventListener('mousemove', function (e) {
+      if (!isFullscreen) return;
+      if (e.buttons !== 0) return;
+      var edgeMargin = 14;
+      if (e.clientX <= edgeMargin) {
+        if (isDm && !dmPanelOpen && !orderDrawerOpen && !ambienceDrawerOpen) {
+          if (e.clientY < 200) {
+            setDmPanelOpen(true);
+          } else if (e.clientY < 380) {
+            setOrderDrawerOpen(true, false);
+          } else {
+            setAmbienceDrawerOpen(true);
+          }
+        }
+      } else if (e.clientX >= window.innerWidth - edgeMargin) {
+        if (!sidebarOpen && !handoutsDrawerOpen) {
+          if (e.clientY < 220) {
+            sidebarOpen = true;
+            syncSidebar();
+          } else {
+            setHandoutsDrawerOpen(true);
+          }
+        }
+      }
+    });
     var tokenNamesBtn = document.getElementById('btn-token-names');
     if (tokenNamesBtn) {
       tokenNamesBtn.addEventListener('click', function () {
@@ -8935,6 +9265,7 @@
       document.removeEventListener('keydown', onDocKeyCloseMeasureMenu);
       document.removeEventListener('click', onDocClickCloseDrawMenu);
       document.removeEventListener('keydown', onDocKeyCloseDrawMenu);
+      window.removeEventListener('keydown', onDocKeyCloseActiveCtxPopup, true);
       if (isDm) {
         document.removeEventListener('dragover', onDocDragOverAudio);
         document.removeEventListener('drop', onDocDropAudio);
@@ -8942,11 +9273,14 @@
         document.removeEventListener('pointerdown', onPlayerUnlockAudioGesture, true);
         document.removeEventListener('keydown', onPlayerUnlockAudioGesture, true);
       }
+      closeActiveCtxPopup(false);
       closePlayerSelectMenu();
       var coneModalRoot = document.getElementById('cone-angle-modal-root');
       if (coneModalRoot) coneModalRoot.innerHTML = '';
       var beamModalRoot = document.getElementById('beam-width-modal-root');
       if (beamModalRoot) beamModalRoot.innerHTML = '';
+      clearTimeout(toolbarAnimTimer);
+      clearTimeout(rosterAnimTimer);
       clearTimeout(handoutTypingTimer);
       clearTimeout(initModalFadeTimer);
       clearTimeout(ambienceVolTimer);
@@ -9200,6 +9534,46 @@
     board.setConeAngle(measureConeAngle);
     var initialUps = (M && M.normalizeUnitsPerSquare) ? M.normalizeUnitsPerSquare(state.room && state.room.unitsPerSquare) : 5;
     board.setBeamWidth(measureBeamWidth, measureBeamWidth / initialUps);
+    function setToolbarCollapsed(next) {
+      toolbarCollapsed = Boolean(next);
+      var toolsEl = document.getElementById('canvas-tools');
+      var toggleBtn = document.getElementById('btn-toolbar-toggle');
+      if (toolbarCollapsed) {
+        setMeasureMenuOpen(false);
+        setDrawMenuOpen(false);
+      }
+      if (toolsEl) {
+        clearTimeout(toolbarAnimTimer);
+        toolsEl.classList.add('is-animating');
+        toolsEl.classList.toggle('is-collapsed', toolbarCollapsed);
+        toolbarAnimTimer = setTimeout(function () {
+          var curTools = document.getElementById('canvas-tools');
+          if (curTools) curTools.classList.remove('is-animating');
+        }, 260);
+      }
+      if (toggleBtn) {
+        toggleBtn.setAttribute('aria-expanded', toolbarCollapsed ? 'false' : 'true');
+        var lbl = toolbarCollapsed ? 'Show toolbar' : 'Hide toolbar';
+        toggleBtn.title = lbl;
+        toggleBtn.setAttribute('aria-label', lbl);
+      }
+    }
+    var toolbarToggleBtn = document.getElementById('btn-toolbar-toggle');
+    if (toolbarToggleBtn) {
+      toolbarToggleBtn.addEventListener('click', function () {
+        setToolbarCollapsed(!toolbarCollapsed);
+      });
+    }
+    var canvasToolsBodyEl = document.getElementById('canvas-tools-body');
+    if (canvasToolsBodyEl) {
+      canvasToolsBodyEl.addEventListener('transitionend', function (ev) {
+        if (ev.target === canvasToolsBodyEl && ev.propertyName === 'grid-template-columns') {
+          clearTimeout(toolbarAnimTimer);
+          var curTools = document.getElementById('canvas-tools');
+          if (curTools) curTools.classList.remove('is-animating');
+        }
+      });
+    }
     document.getElementById('tool-move').addEventListener('click', function () { setActiveTool('move'); setMeasureMenuOpen(false); setDrawMenuOpen(false); });
     document.getElementById('tool-pan').addEventListener('click', function () { setActiveTool('pan'); setMeasureMenuOpen(false); setDrawMenuOpen(false); });
     document.getElementById('tool-ping').addEventListener('click', function () { setActiveTool('ping'); setMeasureMenuOpen(false); setDrawMenuOpen(false); });
@@ -9401,6 +9775,9 @@
         case 'room:state':
           state = msg.state;
           state.tokens = P2P.sortTokensByTurnOrder(state.tokens || [], state.room && state.room.turnOrder);
+          if (isDm && state.room && state.room.turnPillVisible === false) {
+            orderTurnHighlightActive = false;
+          }
           if (isDm) {
             dmFogOpacityPct = 40;
             var resetFogSlider = document.getElementById('fog-opacity-slider');
@@ -9505,12 +9882,17 @@
           state.fogItems = Array.isArray(msg.fogItems) ? msg.fogItems : [];
           break;
         case 'board:updated':
-          if ((state.room.activeTurnIndex !== msg.room.activeTurnIndex || state.room.roundNumber !== msg.room.roundNumber) && !muted) {
+          var turnChanged = (state.room.activeTurnIndex !== msg.room.activeTurnIndex || state.room.roundNumber !== msg.room.roundNumber);
+          if (turnChanged && !muted) {
             S.playTurnAdvance();
           }
           state.room = msg.room;
           state.tokens = P2P.sortTokensByTurnOrder(state.tokens || [], state.room && state.room.turnOrder);
-          if (isDm && msg.newRoundStarted) {
+          if (turnChanged && !isDm && isFullscreen && state.room && state.room.turnPillVisible) {
+            var activeTok = getActiveToken();
+            if (activeTok) showPlayerTurnBalloon(activeTok, state.room.roundNumber);
+          }
+          if (isDm && msg.newRoundStarted && !orderKeepInitiative) {
             orderStatusText = 'New ' + getRoundWord() + ' ' + state.room.roundNumber + ' — roll initiative order.';
             setOrderDrawerOpen(true, true);
           }
@@ -9606,13 +9988,20 @@
           }
           return;
         case 'dice:roll3d': {
-          if (diceOverlay3D && msg.spec) {
+          if (diceAnimMode === '3d' && diceOverlay3D && msg.spec) {
             var r3dRoller = state.players.find(function (p) { return p.id === msg.senderPlayerId; });
             var r3dColor = msg.spec.senderColor ||
               (r3dRoller && r3dRoller.color) ||
               (msg.senderRole === 'dm' ? '#f59e0b' : '#3b82f6');
             var r3dOwnerId = msg.senderPlayerId || msg.senderName || r3dColor;
             diceOverlay3D.spawnSeededRoll(msg.spec, r3dColor, r3dOwnerId);
+          } else if (!muted && S && typeof S.playDiceRoll === 'function') {
+            var r3dCounts = msg.spec && msg.spec.counts ? msg.spec.counts : null;
+            var r3dTotal = r3dCounts ? Object.keys(r3dCounts).reduce(function (sum, s) {
+              var c = Number(r3dCounts[s]) || 0;
+              return sum + (Number(s) === 100 ? c * 2 : c);
+            }, 0) : 1;
+            S.playDiceRoll(r3dTotal || 1);
           }
           return;
         }
@@ -9753,11 +10142,17 @@
         msg.type === 'token:created' ||
         msg.type === 'token:updated' ||
         msg.type === 'token:deleted' ||
-        (msg.type === 'board:updated' && !msg.newRoundStarted)
+        (msg.type === 'board:updated' && (!msg.newRoundStarted || orderKeepInitiative))
       )) {
         var ordEl = document.getElementById('order-drawer');
         if (!ordEl || !ordEl.contains(document.activeElement) || !document.activeElement || document.activeElement.tagName !== 'INPUT') {
           renderOrderDrawer();
+        } else {
+          var activeHighlightId = (orderTurnHighlightActive && act) ? act.id : null;
+          ordEl.querySelectorAll('.order-row').forEach(function (rowEl) {
+            var rid = rowEl.getAttribute('data-ord-id');
+            rowEl.classList.toggle('is-active-turn', Boolean(activeHighlightId && rid === activeHighlightId));
+          });
         }
       }
     });

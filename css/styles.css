@@ -430,7 +430,7 @@ label.field-label, .field-label {
   position: relative;
   z-index: 2;
   pointer-events: auto;
-  display: flex; align-items: center; flex-wrap: wrap; gap: 2px;
+  display: flex; align-items: center; flex-wrap: nowrap; gap: 2px;
   padding: 0;
   border-radius: 10px;
   background: transparent;
@@ -439,6 +439,86 @@ label.field-label, .field-label {
   max-width: 100%;
   overflow: visible;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.68);
+}
+.canvas-tools.is-collapsed { gap: 0; }
+#btn-toolbar-toggle,
+#btn-roster-toggle,
+.canvas-tools .btn.sm.compact-icon.toolbar-toggle-btn,
+.roster-overlay .btn.sm.compact-icon.roster-toggle-btn,
+.toolbar-toggle-btn,
+.roster-toggle-btn {
+  flex-shrink: 0;
+  pointer-events: auto;
+  width: 28px;
+  height: 25px;
+  min-width: 28px;
+  max-width: 28px;
+  min-height: 25px;
+  max-height: 25px;
+  padding: 0 !important;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--color-font);
+  opacity: 0.86;
+  text-shadow: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+#btn-toolbar-toggle:hover:not(:disabled),
+#btn-roster-toggle:hover:not(:disabled),
+.toolbar-toggle-btn:hover:not(:disabled),
+.roster-toggle-btn:hover:not(:disabled) {
+  opacity: 1;
+}
+.toolbar-toggle-icon,
+.roster-toggle-icon {
+  width: 15px;
+  height: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.toolbar-toggle-icon svg,
+.roster-toggle-icon svg {
+  width: 15px;
+  height: 15px;
+  max-width: 15px;
+  max-height: 15px;
+  display: block;
+  flex-shrink: 0;
+}
+.canvas-tools.is-collapsed .toolbar-toggle-icon { transform: rotate(180deg); }
+.canvas-tools-body {
+  display: inline-grid;
+  grid-template-columns: 1fr;
+  flex: 0 1 auto;
+  min-width: 0;
+  opacity: 1;
+  transition: grid-template-columns 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+.canvas-tools-inner {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  overflow: visible;
+}
+.canvas-tools.is-animating .canvas-tools-inner,
+.canvas-tools.is-collapsed .canvas-tools-inner {
+  overflow: hidden;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.canvas-tools.is-collapsed .canvas-tools-body {
+  grid-template-columns: 0fr;
+  opacity: 0;
+  pointer-events: none;
 }
 html.theme-light .canvas-tools {
   text-shadow: 0 1px 2px rgba(255, 255, 255, 0.96), 0 0 6px rgba(255, 255, 255, 0.85);
@@ -523,8 +603,9 @@ html.theme-light .canvas-tools .btn.sm.ghost svg { filter: drop-shadow(0 1px 2px
   z-index: 1;
   display: flex;
   flex-direction: row;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
+  gap: 4px;
   max-width: 100%;
   background: transparent;
   border: none;
@@ -534,19 +615,56 @@ html.theme-light .canvas-tools .btn.sm.ghost svg { filter: drop-shadow(0 1px 2px
   user-select: none;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.68);
 }
+.roster-overlay.is-collapsed {
+  gap: 0;
+}
 .roster-overlay:empty {
   display: none;
 }
 html.theme-light .roster-overlay {
   text-shadow: 0 1px 2px rgba(255, 255, 255, 0.96), 0 0 6px rgba(255, 255, 255, 0.85);
 }
+.roster-toggle-btn svg {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+}
+html.theme-light .roster-toggle-btn svg {
+  filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.9));
+}
+.roster-overlay.is-collapsed .roster-toggle-icon {
+  transform: rotate(180deg);
+}
+.roster-body {
+  display: inline-grid;
+  grid-template-columns: 1fr;
+  flex: 0 1 auto;
+  min-width: 0;
+  opacity: 1;
+  transition: grid-template-columns 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+.roster-overlay.is-collapsed .roster-body {
+  grid-template-columns: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+.roster-overlay.is-collapsed .roster-color-input,
+.roster-overlay.is-collapsed .roster-name-btn,
+.roster-overlay.is-collapsed .roster-whisper-btn {
+  pointer-events: none;
+}
 .roster-list {
+  min-width: 0;
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 14px;
   max-width: 100%;
+}
+.roster-overlay.is-animating .roster-list,
+.roster-overlay.is-collapsed .roster-list {
+  overflow: hidden;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 .roster-item {
   display: flex;
@@ -702,11 +820,36 @@ html.theme-light .roster-whisper-btn {
   padding: 10px 12px;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-background-primary);
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.55fr) minmax(0, 0.9fr) minmax(0, 0.72fr);
+  align-items: stretch;
+  gap: 6px;
   flex-shrink: 0;
 }
-.order-actions .btn.sm { justify-content: center; padding: 6px 4px; font-size: 11px; white-space: nowrap; }
+.order-actions .btn.sm { justify-content: center; padding: 6px 5px; font-size: 11px; white-space: nowrap; }
 .order-actions .btn.sm:disabled { opacity: 0.42; cursor: not-allowed; }
+.order-act-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.order-act-stack .btn.sm {
+  flex: 1;
+  width: 100%;
+}
+.order-actions .order-act-tall {
+  height: 100%;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.2;
+}
+@media (max-width: 400px) {
+  .order-actions { gap: 4px; padding: 8px; }
+  .order-actions .btn.sm { padding: 5px 3px; font-size: 10px; }
+  .order-act-stack { gap: 4px; }
+  .order-act-stack .btn.sm { white-space: normal; line-height: 1.15; }
+}
 .order-status-bar {
   padding: 6px 12px;
   border-bottom: 1px solid var(--color-border);
@@ -739,10 +882,19 @@ html.theme-light .roster-whisper-btn {
   border-radius: 7px;
   background: var(--color-input);
   border: 1px solid var(--color-border);
-  transition: border-color 0.12s ease, background 0.12s ease, opacity 0.12s ease;
+  transition: border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease, opacity 0.12s ease;
 }
 .order-row.is-enemy { background: var(--color-surface-2); }
 .order-row.is-pending { border-color: var(--color-accent); }
+.order-row.is-active-turn {
+  background: var(--color-secret-bg);
+  border-color: var(--color-accent);
+  box-shadow: inset 3px 0 0 var(--color-accent), 0 0 0 1px var(--color-accent);
+}
+.order-row.is-active-turn .order-tok-name {
+  color: var(--color-accent);
+  font-weight: 700;
+}
 .order-row.is-dragging { opacity: 0.45; }
 .order-row.drag-over-top { border-top: 2px solid var(--color-accent); }
 .order-row.drag-over-bottom { border-bottom: 2px solid var(--color-accent); }
@@ -794,8 +946,34 @@ html.theme-light .roster-whisper-btn {
   border-top: 1px solid var(--color-border);
   background: var(--color-background-primary);
   font-size: 11px; color: var(--color-font-muted);
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px;
   flex-shrink: 0;
+}
+.order-foot-right {
+  text-align: right;
+}
+.order-keep-btn {
+  width: 28px;
+  height: 22px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-font-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.order-keep-btn:hover {
+  border-color: var(--color-accent);
+  color: var(--color-font);
+}
+.order-keep-btn.is-active {
+  background: var(--color-secret-bg);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
 }
 
 /* Player Initiative Prompt Modal */
@@ -2878,3 +3056,166 @@ html.theme-light .hl-entity { color: #be185d; }
   border-radius: 6px;
   background: #18181b;
 }
+
+/* ==========================================================================
+   Fullscreen Mode & Player Turn Balloon
+   ========================================================================== */
+
+.fullscreen-hdr-btn {
+  flex-shrink: 0;
+}
+.fullscreen-toggle-btn {
+  flex-shrink: 0;
+}
+
+/* Room Shell in Fullscreen Mode */
+.room-shell.is-fullscreen .room-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0;
+  padding: 0;
+  border: none;
+  background: transparent !important;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 25;
+}
+.room-shell.is-fullscreen .room-header > *:not(#hdr-turn-pill):not(#btn-fullscreen) {
+  display: none !important;
+}
+
+/* Hide Player Roster in Fullscreen Mode (Players only; DM keeps Player Roster visible) */
+.room-shell.is-fullscreen:not(.is-dm) #roster-overlay {
+  display: none !important;
+}
+
+/* Hide Mobile Turn Pill in Fullscreen Mode */
+.room-shell.is-fullscreen #mob-turn-pill {
+  display: none !important;
+}
+
+/* Fullscreen Toggle Buttons - Transparent when active */
+.room-shell.is-fullscreen #btn-fullscreen {
+  display: inline-flex !important;
+  position: fixed;
+  top: 10px;
+  right: 12px;
+  z-index: 50;
+  pointer-events: auto;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: var(--color-font);
+  opacity: 0.45;
+  transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+.room-shell.is-fullscreen #btn-fullscreen:hover {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.45) !important;
+  border-color: var(--color-border) !important;
+}
+.room-shell.is-fullscreen #tool-fullscreen {
+  background: transparent !important;
+  border-color: transparent !important;
+  opacity: 0.45;
+}
+.room-shell.is-fullscreen #tool-fullscreen:hover {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.45) !important;
+  border-color: var(--color-border) !important;
+}
+
+/* Drawer Labels (Edge Tab Rails) - Present but Invisible in Fullscreen */
+.room-shell.is-fullscreen .dm-left-tab-rail,
+.room-shell.is-fullscreen .right-tab-rail {
+  top: 10px;
+  opacity: 0 !important;
+  pointer-events: auto !important;
+  transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Drawers adjust to full height (top: 0) in Fullscreen */
+.room-shell.is-fullscreen .sidebar,
+.room-shell.is-fullscreen .handouts-drawer {
+  top: 0;
+}
+
+/* DM Turn Pill in Fullscreen: keep position at top center with transparent background */
+.room-shell.is-fullscreen.is-dm #hdr-turn-pill {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: transparent !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: none !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.8);
+  pointer-events: auto;
+  z-index: 35;
+}
+html.theme-light .room-shell.is-fullscreen.is-dm #hdr-turn-pill {
+  border-color: rgba(0, 0, 0, 0.22) !important;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.95), 0 0 6px rgba(255, 255, 255, 0.85);
+}
+
+/* Players in Fullscreen: hide header turn-pill */
+.room-shell.is-fullscreen:not(.is-dm) #hdr-turn-pill {
+  display: none !important;
+}
+
+/* Player Temporal (5s) Turn Balloon Report at Top Center */
+.player-turn-balloon {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translate(-50%, -24px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 60;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+}
+.player-turn-balloon.is-visible {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.turn-balloon-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 18px;
+  border-radius: 9999px;
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-accent);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), 0 0 18px rgba(245, 158, 11, 0.25);
+  color: var(--color-font);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  user-select: none;
+}
+.turn-balloon-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-accent);
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--color-secret-bg);
+  border: 1px solid var(--color-accent);
+}
+.turn-balloon-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  flex-shrink: 0;
+}
+.turn-balloon-name {
+  font-family: var(--font-display);
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  color: var(--color-font);
+}
+

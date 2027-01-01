@@ -435,7 +435,8 @@
       gridOpacity: clampFloat(parsedText && parsedText.gridOpacity, 0, 0.85, 0.28),
       fogExtend: M.normalizeFogExtend ? M.normalizeFogExtend(parsedText && parsedText.fogExtend) : 0,
       game: M.normalizeGame ? M.normalizeGame(parsedText && parsedText.game) : 'D&D',
-      turnLock: true,
+      turnLock: false,
+      turnPillVisible: false,
       showTokenNames: true,
       activeTurnIndex: 0,
       roundNumber: 1,
@@ -1086,6 +1087,7 @@
       if (patch.fogExtend !== undefined) roomConfig.fogExtend = M.normalizeFogExtend ? M.normalizeFogExtend(patch.fogExtend) : roomConfig.fogExtend;
       if (patch.game !== undefined) roomConfig.game = M.normalizeGame ? M.normalizeGame(patch.game) : roomConfig.game;
       if (patch.turnLock !== undefined) roomConfig.turnLock = Boolean(patch.turnLock);
+      if (patch.turnPillVisible !== undefined) roomConfig.turnPillVisible = Boolean(patch.turnPillVisible);
       if (patch.showTokenNames !== undefined) roomConfig.showTokenNames = Boolean(patch.showTokenNames);
       if (patch.activeTurnIndex !== undefined) roomConfig.activeTurnIndex = clampInt(patch.activeTurnIndex, 0, 500, roomConfig.activeTurnIndex);
       if (patch.roundNumber !== undefined) roomConfig.roundNumber = clampInt(patch.roundNumber, 1, 9999, roomConfig.roundNumber);
@@ -1104,6 +1106,8 @@
         roomConfig.turnOrder = [];
         roomConfig.activeTurnIndex = 0;
         roomConfig.roundNumber = 1;
+        roomConfig.turnLock = false;
+        roomConfig.turnPillVisible = false;
       } else {
         tokensMap.forEach(function (t) {
           t.gridX = clampCoord(t.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, false);
@@ -1175,6 +1179,8 @@
       roomConfig.gridOpacity = clampFloat(parsed.gridOpacity, 0, 0.85, 0.28);
       roomConfig.fogExtend = M.normalizeFogExtend ? M.normalizeFogExtend(parsed.fogExtend) : 0;
       roomConfig.game = M.normalizeGame ? M.normalizeGame(parsed.game) : 'D&D';
+      roomConfig.turnLock = false;
+      roomConfig.turnPillVisible = false;
       roomConfig.activeTurnIndex = 0;
       roomConfig.roundNumber = 1;
       roomConfig.turnOrder = [];
@@ -1762,6 +1768,12 @@
             broadcastAll({ type: 'board:updated', room: Object.assign({}, roomConfig) });
             break;
           }
+          case 'turn:stop': {
+            if (!isDm) { replyError('Only the DM can stop turns.'); return; }
+            applyBoardUpdate({ turnLock: false, turnPillVisible: false });
+            broadcastAll({ type: 'board:updated', room: Object.assign({}, roomConfig) });
+            break;
+          }
           case 'turn:setRound': {
             if (!isDm) { replyError('Only the DM can edit the turn number.'); return; }
             var parsedRound = Math.round(Number(msg.roundNumber));
@@ -2094,7 +2106,7 @@
             var initRollId = randomId();
             var rollPayload;
             var revealDelayMs = 600;
-            if (global.VTT_DICE_3D && typeof global.VTT_DICE_3D.simulateRoll3D === 'function') {
+            if (msg.animMode === '3d' && global.VTT_DICE_3D && typeof global.VTT_DICE_3D.simulateRoll3D === 'function') {
               var iSeedArr = new Uint32Array(1);
               if (global.crypto && typeof global.crypto.getRandomValues === 'function') {
                 global.crypto.getRandomValues(iSeedArr);
@@ -2124,6 +2136,9 @@
             } else {
               rollPayload = rollDiceCrypto(countsObj, pubMod, pubLabel);
               rollPayload.senderColor = pSenderColor;
+              revealDelayMs = (global.VTT_SOUND && typeof global.VTT_SOUND.estimateDiceRollMs === 'function')
+                ? global.VTT_SOUND.estimateDiceRollMs(1)
+                : 460;
               broadcastAll({
                 type: 'dice:rollSound',
                 rollId: initRollId,
@@ -2264,6 +2279,7 @@
               turnOrder: cleanOrder,
               activeTurnIndex: 0,
               turnLock: true,
+              turnPillVisible: true,
             });
             broadcastAll({ type: 'init:cancelled' });
             broadcastAll({ type: 'board:updated', room: Object.assign({}, roomConfig) });
