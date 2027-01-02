@@ -106,6 +106,11 @@
       }
       if (!st.pattern) return;
 
+      var scaleRaw = Number(animCfg.scale);
+      var scale = (isFinite(scaleRaw) && scaleRaw > 0) ? Math.max(0.05, Math.min(10, scaleRaw)) : 1;
+      var scaledTw = tw * scale;
+      var scaledTh = th * scale;
+
       var speedPxPerSec = Math.max(0, Number(animCfg.speed) || 0);
       var dirRad = (Number(animCfg.direction) || 0) * Math.PI / 180;
       st.offsetX += Math.sin(dirRad) * speedPxPerSec * dt;
@@ -116,8 +121,8 @@
       var sinNeg = Math.sin(-rotRad);
       var lx = st.offsetX * cosNeg - st.offsetY * sinNeg;
       var ly = st.offsetX * sinNeg + st.offsetY * cosNeg;
-      var modX = ((lx % tw) + tw) % tw;
-      var modY = ((ly % th) + th) % th;
+      var modX = ((lx % scaledTw) + scaledTw) % scaledTw;
+      var modY = ((ly % scaledTh) + scaledTh) % scaledTh;
 
       ctx.save();
       if (clipBoardRect) {
@@ -128,8 +133,9 @@
       ctx.globalAlpha = alpha;
       ctx.translate(viewW / 2, viewH / 2);
       if (rotRad) ctx.rotate(rotRad);
-      var halfDiag = Math.ceil(Math.hypot(viewW, viewH) / 2) + Math.max(tw, th);
-      ctx.translate(modX - tw, modY - th);
+      ctx.translate(modX - scaledTw, modY - scaledTh);
+      if (scale !== 1) ctx.scale(scale, scale);
+      var halfDiag = Math.ceil(Math.hypot(viewW, viewH) / (2 * scale)) + Math.max(tw, th);
       ctx.fillStyle = st.pattern;
       ctx.fillRect(-halfDiag, -halfDiag, halfDiag * 2 + tw * 2, halfDiag * 2 + th * 2);
       ctx.restore();

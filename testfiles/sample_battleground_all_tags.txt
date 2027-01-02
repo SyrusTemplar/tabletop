@@ -37,7 +37,7 @@ GRID_SNAP=1
 # --- Grid Overlay Appearance ---
 # GRID_COLOR: 6-digit hex color (#RRGGBB)
 GRID_COLOR=#f8fafc
-# GRID_OPACITY: decimal from 0 to 0.85
+# GRID_OPACITY: decimal from 0 to 1
 GRID_OPACITY=0.32
 
 # --- Solid Background Color (used when no background image is set) ---
@@ -119,14 +119,15 @@ AMBIENCE2=https://example.com/assets/audio/citadel_hearth.mp3 | 45 | 1 | 0 | Dis
 AMBIENCE3=https://www.youtube.com/watch?v=exampleTrack3 | 35 | 0 | 0 | Boss Encounter Horn Cue
 
 # --- Layer Animations (UNDERLAYANIMATION bottommost through transparent map/items; OVERLAYANIMATION topmost over entire viewport) ---
-# Both tile seamlessly at 1:1 unscaled image size across the viewport.
+# Both tile seamlessly across the viewport.
 # Format:
-# UNDERLAYANIMATION=ImageURL | Rotation(0-360 CW) | Direction(0-360 CW) | Speed(px/sec) | Opacity(0-1) | Enabled(1=on,0=off,optional)
-# OVERLAYANIMATION=ImageURL | Rotation(0-360 CW) | Direction(0-360 CW) | Speed(px/sec) | Opacity(0-1) | Enabled(1=on,0=off,optional)
+# UNDERLAYANIMATION=ImageURL | Rotation(0-360 CW) | Direction(0-360 CW) | Speed(px/sec) | Opacity(0-1) | Enabled(1=on,0=off,optional) | Scale(optional,default 1)
+# OVERLAYANIMATION=ImageURL | Rotation(0-360 CW) | Direction(0-360 CW) | Speed(px/sec) | Opacity(0-1) | Enabled(1=on,0=off,optional) | Scale(optional,default 1)
 # - Rotation: clockwise angle in degrees (0 points up)
 # - Direction: clockwise movement direction in degrees (0 points up)
 # - Speed: movement speed in screen pixels per second
 # - Opacity: 0 = invisible, 1 = fully visible
 # - Enabled: optional, defaults to 1 when ImageURL is set
-UNDERLAYANIMATION=https://example.com/assets/fx/drifting_clouds.png | 0 | 90 | 18 | 0.85 | 1
-OVERLAYANIMATION=https://example.com/assets/fx/falling_rain.png | 15 | 195 | 180 | 0.45 | 1
+# - Scale: optional scale factor (0.05 to 10, defaults to 1 = original image size)
+UNDERLAYANIMATION=https://example.com/assets/fx/drifting_clouds.png | 0 | 90 | 18 | 0.85 | 1 | 1.5
+OVERLAYANIMATION=https://example.com/assets/fx/falling_rain.png | 15 | 195 | 180 | 0.45 | 1 | 1

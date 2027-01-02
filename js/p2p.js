@@ -7,6 +7,9 @@
   var ICE_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: 'stun:global.stun.twilio.com:3478' },
   ];
 
   function randomId() {
@@ -287,9 +290,12 @@
       port: cfg.port,
       path: cfg.path,
       secure: cfg.secure,
-      pingInterval: 10000,
+      pingInterval: 5000,
       debug: 0,
-      config: { iceServers: ICE_SERVERS },
+      config: {
+        iceServers: ICE_SERVERS,
+        sdpSemantics: 'unified-plan',
+      },
     };
   }
 
@@ -377,10 +383,106 @@
     throw lastErr || new Error(baseMsg);
   }
 
-  function sendConn(conn, payload) {
-    if (conn && conn.open) {
-      conn.send(payload);
+  var pendingConnQueues = new WeakMap();
+  var closedConns = new WeakSet();
+
+  function flushConnQueue(conn) {
+    if (!conn || !conn.open) return;
+    var queue = pendingConnQueues.get(conn);
+    if (!queue || !queue.length) return;
+    pendingConnQueues.delete(conn);
+    for (var i = 0; i < queue.length; i++) {
+      try {
+        conn.send(queue[i]);
+      } catch (err) {
+        if (global.console && typeof global.console.warn === 'function') {
+          global.console.warn('[VTT_P2P] Failed to flush queued message:', err);
+        }
+      }
     }
+  }
+
+  function clearConnQueue(conn) {
+    if (conn) {
+      pendingConnQueues.delete(conn);
+      closedConns.add(conn);
+    }
+  }
+
+  function sendConn(conn, payload, allowQueue) {
+    if (!conn) return false;
+    if (conn.open) {
+      try {
+        conn.send(payload);
+        return true;
+      } catch (err) {
+        if (global.console && typeof global.console.warn === 'function') {
+          global.console.warn('[VTT_P2P] Failed to send message:', err);
+        }
+        return false;
+      }
+    }
+    if (allowQueue && !closedConns.has(conn)) {
+      var queue = pendingConnQueues.get(conn);
+      if (!queue) {
+        queue = [];
+        pendingConnQueues.set(conn, queue);
+      }
+      if (queue.length < 32) {
+        queue.push(payload);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function waitForPeerOpen(peer, timeoutMs) {
+    if (!peer || peer.destroyed) {
+      return Promise.reject(new Error('PeerJS connection was destroyed before opening.'));
+    }
+    if (peer.open && !peer.disconnected) {
+      return Promise.resolve();
+    }
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error('Timed out waiting for PeerJS signaling socket to reopen.'));
+      }, timeoutMs || 8000);
+
+      function cleanup() {
+        clearTimeout(timer);
+        if (typeof peer.off === 'function') {
+          peer.off('open', onOpen);
+          peer.off('error', onErr);
+        } else if (typeof peer.removeListener === 'function') {
+          peer.removeListener('open', onOpen);
+          peer.removeListener('error', onErr);
+        }
+      }
+
+      function onOpen() {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve();
+      }
+
+      function onErr(err) {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(err || new Error('PeerJS signaling error while reconnecting.'));
+      }
+
+      peer.on('open', onOpen);
+      peer.on('error', onErr);
+      if (peer.disconnected && !peer.destroyed) {
+        try { peer.reconnect(); } catch (e) {}
+      }
+    });
   }
 
   /* Authoritative DM Host Session */
@@ -440,7 +542,7 @@
       unitType: M.normalizeUnitType ? M.normalizeUnitType(params.unitType != null ? params.unitType : (parsedText && parsedText.unitType)) : '',
       gridSnap: M.normalizeGridSnap ? M.normalizeGridSnap(params.gridSnap != null ? params.gridSnap : (parsedText && parsedText.gridSnap)) : true,
       gridColor: validHex(parsedText && parsedText.gridColor, defaultGrid),
-      gridOpacity: clampFloat(parsedText && parsedText.gridOpacity, 0, 0.85, 0.28),
+      gridOpacity: clampFloat(parsedText && parsedText.gridOpacity, 0, 1, 0.28),
       fogExtend: M.normalizeFogExtend ? M.normalizeFogExtend(parsedText && parsedText.fogExtend) : 0,
       game: M.normalizeGame ? M.normalizeGame(parsedText && parsedText.game) : 'D&D',
       turnLock: false,
@@ -1095,7 +1197,7 @@
       if (patch.unitType !== undefined) roomConfig.unitType = M.normalizeUnitType ? M.normalizeUnitType(patch.unitType) : roomConfig.unitType;
       if (patch.gridSnap !== undefined) roomConfig.gridSnap = M.normalizeGridSnap ? M.normalizeGridSnap(patch.gridSnap) : Boolean(patch.gridSnap);
       if (patch.gridColor !== undefined) roomConfig.gridColor = validHex(patch.gridColor, roomConfig.gridColor);
-      if (patch.gridOpacity !== undefined) roomConfig.gridOpacity = clampFloat(patch.gridOpacity, 0, 0.85, roomConfig.gridOpacity);
+      if (patch.gridOpacity !== undefined) roomConfig.gridOpacity = clampFloat(patch.gridOpacity, 0, 1, roomConfig.gridOpacity);
       if (patch.fogExtend !== undefined) roomConfig.fogExtend = M.normalizeFogExtend ? M.normalizeFogExtend(patch.fogExtend) : roomConfig.fogExtend;
       if (patch.game !== undefined) roomConfig.game = M.normalizeGame ? M.normalizeGame(patch.game) : roomConfig.game;
       if (patch.overlayAnimation !== undefined) {
@@ -1202,7 +1304,7 @@
       roomConfig.unitType = M.normalizeUnitType ? M.normalizeUnitType(parsed.unitType) : '';
       roomConfig.gridSnap = M.normalizeGridSnap ? M.normalizeGridSnap(parsed.gridSnap) : true;
       roomConfig.gridColor = validHex(parsed.gridColor, C.getDefaultGridColor ? C.getDefaultGridColor() : '#ffffff');
-      roomConfig.gridOpacity = clampFloat(parsed.gridOpacity, 0, 0.85, 0.28);
+      roomConfig.gridOpacity = clampFloat(parsed.gridOpacity, 0, 1, 0.28);
       roomConfig.fogExtend = M.normalizeFogExtend ? M.normalizeFogExtend(parsed.fogExtend) : 0;
       roomConfig.game = M.normalizeGame ? M.normalizeGame(parsed.game) : 'D&D';
       roomConfig.overlayAnimation = M.normalizeLayerAnimation ? M.normalizeLayerAnimation(parsed.overlayAnimation) : null;
@@ -2419,111 +2521,130 @@
       var clientEntry = { conn: conn, player: null };
       remoteClients.add(clientEntry);
 
+      function onConnOpen() {
+        flushConnQueue(conn);
+      }
+      conn.once('open', onConnOpen);
+      conn.on('iceStateChanged', function (iceState) {
+        if ((iceState === 'failed' || iceState === 'disconnected') && global.console && typeof global.console.warn === 'function') {
+          global.console.warn('[VTT_P2P] Host incoming connection ICE state:', iceState, 'from peer:', conn.peer);
+        }
+      });
+
+      function buildJoinedPayload(pInfo, sToken) {
+        return {
+          type: 'p2p:joined',
+          auth: {
+            roomId: roomCode,
+            playerId: pInfo.id,
+            sessionToken: sToken,
+            role: pInfo.role,
+            playerName: pInfo.name,
+            color: pInfo.color,
+            dmPasscode: pInfo.role === 'dm' ? dmPasscode : undefined,
+          },
+          state: buildStateForPlayer(pInfo),
+        };
+      }
+
       conn.on('data', function (raw) {
         if (!raw || typeof raw !== 'object') return;
         if (!clientEntry.player) {
-          if (raw.type === 'p2p:reauth') {
-            var matched = Array.from(playersMap.values()).find(function (p) {
-              return p.sessionToken === raw.sessionToken && String(raw.roomId || '').toUpperCase() === roomCode;
-            });
-            if (!matched) {
-              sendConn(conn, { type: 'p2p:error', message: 'Session expired or invalid.' });
-              return;
-            }
-            matched.info.isOnline = true;
-            matched.info.lastSeenAt = new Date().toISOString();
-            clientEntry.player = matched.info;
-            var reauthAssigned = matched.info.role === 'player' ? autoAssignNamedTokens() : [];
-            sendConn(conn, {
-              type: 'p2p:joined',
-              auth: {
-                roomId: roomCode,
-                playerId: matched.info.id,
-                sessionToken: matched.sessionToken,
-                role: matched.info.role,
-                playerName: matched.info.name,
-                color: matched.info.color,
-                dmPasscode: matched.info.role === 'dm' ? dmPasscode : undefined,
-              },
-              state: buildStateForPlayer(matched.info),
-            });
-            broadcastAll({ type: 'players:updated', players: getPublicPlayers() });
-            reauthAssigned.forEach(function (tok) {
-              broadcastAll({ type: 'token:updated', token: Object.assign({}, tok) });
-            });
-            notifyMediaPeer('joined', conn.peer, matched.info.id);
-            return;
-          }
-
-          if (raw.type === 'p2p:join') {
-            var role = raw.role === 'dm' ? 'dm' : 'player';
-            if (role === 'dm') {
-              var supplied = typeof raw.dmPasscode === 'string' ? raw.dmPasscode.trim() : '';
-              if (!supplied || supplied !== dmPasscode) {
-                sendConn(conn, { type: 'p2p:error', message: 'Invalid DM passcode for this room.' });
+          try {
+            if (raw.type === 'p2p:reauth') {
+              var matched = Array.from(playersMap.values()).find(function (p) {
+                return p.sessionToken === raw.sessionToken && String(raw.roomId || '').toUpperCase() === roomCode;
+              });
+              if (!matched) {
+                sendConn(conn, { type: 'p2p:error', message: 'Session expired or invalid.' }, true);
                 return;
               }
+              matched.info.isOnline = true;
+              matched.info.lastSeenAt = new Date().toISOString();
+              clientEntry.player = matched.info;
+              var reauthAssigned = matched.info.role === 'player' ? autoAssignNamedTokens() : [];
+              sendConn(conn, buildJoinedPayload(matched.info, matched.sessionToken), true);
+              broadcastAll({ type: 'players:updated', players: getPublicPlayers() });
+              reauthAssigned.forEach(function (tok) {
+                broadcastAll({ type: 'token:updated', token: Object.assign({}, tok) });
+              });
+              notifyMediaPeer('joined', conn.peer, matched.info.id);
+              return;
             }
-            var newId = randomId();
-            var sToken = generateToken();
-            var pName = role === 'dm' ? sanitizeText(raw.playerName, 40, '') : sanitizeText(raw.playerName, 40, 'Adventurer');
-            var pColor = validHex(raw.color, role === 'dm' ? '#f59e0b' : '#3b82f6');
-            var pInfo = {
-              id: newId,
-              roomId: roomCode,
-              name: pName,
-              role: role,
-              color: pColor,
-              isOnline: true,
-              lastSeenAt: new Date().toISOString(),
-            };
-            playersMap.set(newId, { info: pInfo, sessionToken: sToken });
-            clientEntry.player = pInfo;
-            var joinAssigned = role === 'player' ? autoAssignNamedTokens() : [];
 
-            var joinMsg = pushMessage({
-              roomId: roomCode,
-              senderPlayerId: newId,
-              senderName: pName,
-              senderRole: role,
-              messageType: 'system',
-              visibility: 'public',
-              content: (pName || (role === 'dm' ? 'DM' : 'Adventurer')) + ' joined the table (' + (role === 'dm' ? 'DM' : 'Player') + ').',
-              dicePayload: null,
-            });
-            sendConn(conn, {
-              type: 'p2p:joined',
-              auth: {
+            if (raw.type === 'p2p:join') {
+              var role = raw.role === 'dm' ? 'dm' : 'player';
+              if (role === 'dm') {
+                var supplied = typeof raw.dmPasscode === 'string' ? raw.dmPasscode.trim() : '';
+                if (!supplied || supplied !== dmPasscode) {
+                  sendConn(conn, { type: 'p2p:error', message: 'Invalid DM passcode for this room.' }, true);
+                  return;
+                }
+              }
+              var newId = randomId();
+              var sToken = generateToken();
+              var pName = role === 'dm' ? sanitizeText(raw.playerName, 40, '') : sanitizeText(raw.playerName, 40, 'Adventurer');
+              var pColor = validHex(raw.color, role === 'dm' ? '#f59e0b' : '#3b82f6');
+              var pInfo = {
+                id: newId,
                 roomId: roomCode,
-                playerId: newId,
-                sessionToken: sToken,
+                name: pName,
                 role: role,
-                playerName: pName,
                 color: pColor,
-                dmPasscode: role === 'dm' ? dmPasscode : undefined,
-              },
-              state: buildStateForPlayer(pInfo),
-            });
-            broadcastAll({ type: 'players:updated', players: getPublicPlayers() });
-            joinAssigned.forEach(function (tok) {
-              broadcastAll({ type: 'token:updated', token: Object.assign({}, tok) });
-            });
-            broadcastAll({ type: 'chat:message', message: joinMsg });
-            notifyMediaPeer('joined', conn.peer, pInfo.id);
+                isOnline: true,
+                lastSeenAt: new Date().toISOString(),
+              };
+              playersMap.set(newId, { info: pInfo, sessionToken: sToken });
+              clientEntry.player = pInfo;
+              var joinAssigned = role === 'player' ? autoAssignNamedTokens() : [];
+
+              var joinMsg = pushMessage({
+                roomId: roomCode,
+                senderPlayerId: newId,
+                senderName: pName,
+                senderRole: role,
+                messageType: 'system',
+                visibility: 'public',
+                content: (pName || (role === 'dm' ? 'DM' : 'Adventurer')) + ' joined the table (' + (role === 'dm' ? 'DM' : 'Player') + ').',
+                dicePayload: null,
+              });
+              sendConn(conn, buildJoinedPayload(pInfo, sToken), true);
+              broadcastAll({ type: 'players:updated', players: getPublicPlayers() });
+              joinAssigned.forEach(function (tok) {
+                broadcastAll({ type: 'token:updated', token: Object.assign({}, tok) });
+              });
+              broadcastAll({ type: 'chat:message', message: joinMsg });
+              notifyMediaPeer('joined', conn.peer, pInfo.id);
+              return;
+            }
+
+            sendConn(conn, { type: 'p2p:error', message: 'Join room first.' }, true);
+            return;
+          } catch (joinErr) {
+            if (global.console && typeof global.console.error === 'function') {
+              global.console.error('[VTT_P2P] Host failed to process join:', joinErr);
+            }
+            sendConn(conn, { type: 'p2p:error', message: (joinErr && joinErr.message) || 'Host failed to initialize player session.' }, true);
             return;
           }
-
-          sendConn(conn, { type: 'p2p:error', message: 'Join room first.' });
-          return;
         }
 
-        if (raw.type === 'p2p:join' || raw.type === 'p2p:reauth') return;
+        if (raw.type === 'p2p:join' || raw.type === 'p2p:reauth') {
+          var existingEntry = playersMap.get(clientEntry.player.id);
+          if (existingEntry) {
+            try {
+              sendConn(conn, buildJoinedPayload(existingEntry.info, existingEntry.sessionToken), true);
+            } catch (resendErr) {}
+          }
+          return;
+        }
         handleAction(clientEntry.player, raw, function (errText) {
-          sendConn(conn, { type: 'error', message: errText });
+          sendConn(conn, { type: 'error', message: errText }, true);
         });
       });
 
       function onDrop() {
+        clearConnQueue(conn);
         remoteClients.delete(clientEntry);
         var p = clientEntry.player;
         if (!p) return;
@@ -2552,30 +2673,72 @@
     var hostReconnectDelay = 1500;
     var hostReconnectTimer = null;
 
-    function scheduleHostReconnect() {
-      if (closed || !peer || peer.destroyed || hostReconnectTimer) return;
+    function scheduleHostReconnect(immediate) {
+      if (closed || !peer || peer.destroyed) return;
+      if (hostReconnectTimer) {
+        if (!immediate) return;
+        clearTimeout(hostReconnectTimer);
+        hostReconnectTimer = null;
+      }
+      var waitMs = immediate ? 200 : hostReconnectDelay;
       hostReconnectTimer = setTimeout(function () {
         hostReconnectTimer = null;
-        if (!closed && peer && !peer.destroyed && peer.disconnected) {
-          try { peer.reconnect(); } catch (e) {}
-          hostReconnectDelay = Math.min(10000, hostReconnectDelay * 1.5);
+        if (closed || !peer || peer.destroyed) return;
+        if (peer.disconnected) {
+          try {
+            peer.reconnect();
+          } catch (e) {}
+          hostReconnectDelay = Math.min(10000, Math.round(hostReconnectDelay * 1.5));
+          // Keep checking until signaling actually reopens
+          scheduleHostReconnect(false);
+        } else if (!signalingConnected) {
+          hostReconnectDelay = Math.min(10000, Math.round(hostReconnectDelay * 1.5));
+          scheduleHostReconnect(false);
         }
-      }, hostReconnectDelay);
+      }, waitMs);
+    }
+
+    function onHostNetworkOnline() {
+      if (!closed && peer && !peer.destroyed && (peer.disconnected || !signalingConnected)) {
+        hostReconnectDelay = 1500;
+        scheduleHostReconnect(true);
+      }
+    }
+
+    function onHostVisibilityChange() {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        onHostNetworkOnline();
+      }
+    }
+
+    if (typeof global.addEventListener === 'function') {
+      global.addEventListener('online', onHostNetworkOnline);
+    }
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', onHostVisibilityChange);
     }
 
     peer.on('error', function (err) {
       if (closed) return;
-      if (isRetryablePeerError(err)) {
+      var errType = String((err && err.type) || '').toLowerCase();
+      if (global.console && typeof global.console.error === 'function') {
+        global.console.error('[VTT_P2P] Host peer error (' + (errType || 'unknown') + '):', (err && err.message) || err);
+      }
+      if (isRetryablePeerError(err) || errType === 'unavailable-id') {
         signalingConnected = false;
         connListeners.forEach(function (fn) { fn(false); });
-        scheduleHostReconnect();
+        scheduleHostReconnect(false);
       }
     });
 
     peer.on('disconnected', function () {
+      if (closed) return;
+      if (global.console && typeof global.console.warn === 'function') {
+        global.console.warn('[VTT_P2P] Host disconnected from signaling server (' + signaling.host + '). Scheduling reconnect...');
+      }
       signalingConnected = false;
       connListeners.forEach(function (fn) { fn(false); });
-      scheduleHostReconnect();
+      scheduleHostReconnect(false);
     });
 
     peer.on('open', function () {
@@ -2637,7 +2800,16 @@
           delete pendingInitRolls[rid];
         });
         if (hostReconnectTimer) { clearTimeout(hostReconnectTimer); hostReconnectTimer = null; }
-        remoteClients.forEach(function (c) { try { c.conn.close(); } catch (e) {} });
+        if (typeof global.removeEventListener === 'function') {
+          global.removeEventListener('online', onHostNetworkOnline);
+        }
+        if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+          document.removeEventListener('visibilitychange', onHostVisibilityChange);
+        }
+        remoteClients.forEach(function (c) {
+          clearConnQueue(c.conn);
+          try { c.conn.close(); } catch (e) {}
+        });
         remoteClients.clear();
         mediaPeerListeners.clear();
         try { peer.destroy(); } catch (e) {}
@@ -2670,91 +2842,322 @@
     var peer = await openPeerWithRetry(null, signaling, params.onStatus);
     var hostPeerId = PEER_PREFIX + roomCode;
 
-    var joined = await new Promise(function (resolve, reject) {
-      var settled = false;
-      var activeConn = null;
+    var OPEN_TIMEOUT_BASE_MS = 15000;
+    var HANDSHAKE_TIMEOUT_MS = 20000;
+    var MAX_CONNECT_ATTEMPTS = 2;
+    var customServerActive = Boolean(
+      (params.signalingServer !== undefined ? String(params.signalingServer || '').trim() : getStoredPeerServerRaw().trim()) &&
+      signaling.host !== DEFAULT_SIGNALING.host
+    );
 
-      function fail(message) {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        try { if (activeConn) activeConn.close(); } catch (e) {}
-        try { peer.destroy(); } catch (e) {}
-        reject(new Error(message));
-      }
+    function attemptConnectOnce(attemptNum) {
+      return new Promise(function (resolve, reject) {
+        var settled = false;
+        var timer = null;
+        var conn = null;
+        var dcRef = null;
+        var pcRef = null;
+        var attemptedReauth = false;
+        var opened = false;
+        var lastPeerErrText = '';
+        var lastIceErrText = '';
+        var iceCandidateTypes = Object.create(null);
+        var iceErrCount = 0;
 
-      var timer = setTimeout(function () {
-        fail('Could not reach room ' + roomCode + '. Verify the code and ensure the DM host tab is open.');
-      }, 12000);
-
-      peer.once('error', function (err) {
-        if (err && err.type === 'peer-unavailable') {
-          fail('Room ' + roomCode + ' was not found or the DM host is offline.');
-        } else {
-          fail((err && err.message) || 'Unable to connect to room via PeerJS.');
+        function buildOpenTimeoutMessage() {
+          var sigState = (pcRef && pcRef.signalingState) || 'unknown';
+          var iceState = (pcRef && pcRef.iceConnectionState) || 'unknown';
+          var gatherState = (pcRef && pcRef.iceGatheringState) || 'unknown';
+          var candList = Object.keys(iceCandidateTypes).join(',') || 'none';
+          var diag = {
+            roomCode: roomCode,
+            hostPeerId: hostPeerId,
+            signalingServer: signaling.host + ':' + signaling.port,
+            customServerActive: customServerActive,
+            peerOpen: Boolean(peer && peer.open),
+            peerDisconnected: Boolean(peer && peer.disconnected),
+            signalingState: sigState,
+            iceConnectionState: iceState,
+            iceGatheringState: gatherState,
+            connectionState: (pcRef && pcRef.connectionState) || 'unknown',
+            candidates: candList,
+            iceErrorCount: iceErrCount,
+            lastIceError: lastIceErrText,
+            lastPeerError: lastPeerErrText,
+          };
+          if (global.console && typeof global.console.warn === 'function') {
+            global.console.warn('[VTT_P2P] Join attempt ' + attemptNum + ' timed out:', diag);
+          }
+          var serverHint = customServerActive
+            ? ' (using custom signaling server ' + signaling.host + ')'
+            : '';
+          if (sigState === 'have-local-offer') {
+            return 'No answer from room ' + roomCode + serverHint + '. Verify the code and ensure the DM host tab is open and online.';
+          }
+          if (iceState === 'checking' || iceState === 'new' || iceState === 'disconnected') {
+            return 'Could not establish a peer-to-peer connection to room ' + roomCode +
+              ' (ICE: ' + iceState + ', gathering: ' + gatherState + ', candidates: ' + candList + ')' +
+              serverHint + '. Check firewall, VPN, or browser WebRTC privacy settings.';
+          }
+          return 'Could not reach room ' + roomCode +
+            ' (state: ' + sigState + '/' + iceState + ')' +
+            serverHint + '. Verify the code and ensure the DM host tab is open.';
         }
-      });
 
-      var conn = peer.connect(hostPeerId, { reliable: true });
-      activeConn = conn;
-      var attemptedReauth = false;
-
-      function sendFreshJoin() {
-        attemptedReauth = false;
-        conn.send({
-          type: 'p2p:join',
-          playerName: params.playerName,
-          role: params.role,
-          dmPasscode: params.dmPasscode,
-          color: params.color,
-        });
-      }
-
-      conn.once('open', function () {
-        if (params.sessionToken && params.role !== 'dm') {
-          attemptedReauth = true;
-          conn.send({
-            type: 'p2p:reauth',
-            roomId: roomCode,
-            sessionToken: params.sessionToken,
-          });
-        } else {
-          sendFreshJoin();
+        function resetTimer(ms, msgOrFn) {
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(function () {
+            var message = typeof msgOrFn === 'function' ? msgOrFn() : msgOrFn;
+            failAttempt(message, true);
+          }, ms);
         }
-      });
 
-      function onInitial(raw) {
-        if (!raw || typeof raw !== 'object') return;
-        if (raw.type === 'p2p:joined') {
+        function onChunkActivity() {
+          if (!settled && opened) {
+            resetTimer(
+              HANDSHAKE_TIMEOUT_MS,
+              'Timed out receiving room ' + roomCode + ' state from the DM host.'
+            );
+          }
+        }
+
+        function onPcIceCandidate(ev) {
+          if (!ev || !ev.candidate || !ev.candidate.candidate) return;
+          var m = / typ ([a-z0-9]+)/i.exec(ev.candidate.candidate);
+          if (m && m[1]) iceCandidateTypes[m[1].toLowerCase()] = true;
+        }
+
+        function onPcIceCandidateError(ev) {
+          iceErrCount++;
+          if (ev) {
+            lastIceErrText = String(ev.errorCode || '') + ' ' + String(ev.errorText || ev.url || '');
+          }
+        }
+
+        function onPcStateDiag() {
+          // Listeners retained only so state snapshots are logged accurately on timeout/failure
+        }
+
+        function cleanupListeners() {
+          if (timer) { clearTimeout(timer); timer = null; }
+          if (typeof peer.off === 'function') {
+            peer.off('error', onPeerError);
+            peer.off('disconnected', onPeerDisconnected);
+          } else if (typeof peer.removeListener === 'function') {
+            peer.removeListener('error', onPeerError);
+            peer.removeListener('disconnected', onPeerDisconnected);
+          }
+          if (dcRef && typeof dcRef.removeEventListener === 'function') {
+            dcRef.removeEventListener('message', onChunkActivity);
+            dcRef = null;
+          }
+          if (pcRef && typeof pcRef.removeEventListener === 'function') {
+            pcRef.removeEventListener('icecandidate', onPcIceCandidate);
+            pcRef.removeEventListener('icecandidateerror', onPcIceCandidateError);
+            pcRef.removeEventListener('iceconnectionstatechange', onPcStateDiag);
+            pcRef.removeEventListener('icegatheringstatechange', onPcStateDiag);
+            pcRef.removeEventListener('signalingstatechange', onPcStateDiag);
+            pcRef = null;
+          }
+          if (conn) {
+            if (typeof conn.off === 'function') {
+              conn.off('open', onOpen);
+              conn.off('data', onInitial);
+              conn.off('error', onConnError);
+              conn.off('close', onConnClose);
+              conn.off('iceStateChanged', onIceStateChanged);
+            } else if (typeof conn.removeListener === 'function') {
+              conn.removeListener('open', onOpen);
+              conn.removeListener('data', onInitial);
+              conn.removeListener('error', onConnError);
+              conn.removeListener('close', onConnClose);
+              conn.removeListener('iceStateChanged', onIceStateChanged);
+            }
+          }
+        }
+
+        function failAttempt(message, retryable) {
           if (settled) return;
           settled = true;
-          clearTimeout(timer);
-          conn.off('data', onInitial);
-          if (raw.auth && raw.auth.role === 'player') {
-            savePlayerSession(raw.auth, raw.auth.color || params.color);
-          }
-          resolve({ conn: conn, auth: raw.auth, initialState: raw.state });
-        } else if (raw.type === 'p2p:error') {
-          if (attemptedReauth && params.fallbackToJoin) {
-            clearPlayerSession();
-            sendFreshJoin();
-            return;
-          }
-          if (attemptedReauth && raw.message === 'Session expired or invalid.') {
-            clearPlayerSession();
-          }
-          fail(raw.message);
+          cleanupListeners();
+          try { if (conn) conn.close(); } catch (e) {}
+          var err = new Error(message);
+          err.retryable = Boolean(retryable);
+          reject(err);
         }
+
+        function onPeerDisconnected() {
+          if (opened) return;
+          failAttempt(
+            'Lost connection to PeerJS signaling server (' + signaling.host + ') while joining room ' + roomCode + '.',
+            attemptNum < MAX_CONNECT_ATTEMPTS
+          );
+        }
+
+        function onPeerError(err) {
+          lastPeerErrText = String((err && err.type) || 'unknown') + ': ' + String((err && err.message) || '');
+          if (global.console && typeof global.console.warn === 'function') {
+            global.console.warn('[VTT_P2P] Client peer error during join:', lastPeerErrText);
+          }
+          if (err && err.type === 'peer-unavailable') {
+            var serverHint = customServerActive
+              ? ' (using custom signaling server ' + signaling.host + ')'
+              : '';
+            failAttempt(
+              'Room ' + roomCode + ' was not found or the DM host is offline' + serverHint + '.',
+              attemptNum < MAX_CONNECT_ATTEMPTS
+            );
+          } else {
+            var retryableErr = isRetryablePeerError(err);
+            failAttempt(
+              (err && err.message) || 'Unable to connect to room via PeerJS.',
+              retryableErr && attemptNum < MAX_CONNECT_ATTEMPTS
+            );
+          }
+        }
+
+        function sendFreshJoin() {
+          attemptedReauth = false;
+          conn.send({
+            type: 'p2p:join',
+            playerName: params.playerName,
+            role: params.role,
+            dmPasscode: params.dmPasscode,
+            color: params.color,
+          });
+        }
+
+        function onOpen() {
+          if (settled) return;
+          opened = true;
+          if (conn.dataChannel && typeof conn.dataChannel.addEventListener === 'function') {
+            dcRef = conn.dataChannel;
+            dcRef.addEventListener('message', onChunkActivity);
+          }
+          resetTimer(
+            HANDSHAKE_TIMEOUT_MS,
+            'Connected to room ' + roomCode + ', but the DM host did not finish sending the room state.'
+          );
+          if (params.sessionToken && params.role !== 'dm') {
+            attemptedReauth = true;
+            conn.send({
+              type: 'p2p:reauth',
+              roomId: roomCode,
+              sessionToken: params.sessionToken,
+            });
+          } else {
+            sendFreshJoin();
+          }
+        }
+
+        function onInitial(raw) {
+          if (!raw || typeof raw !== 'object') return;
+          if (raw.type === 'p2p:joined') {
+            if (settled) return;
+            settled = true;
+            cleanupListeners();
+            if (raw.auth && raw.auth.role === 'player') {
+              savePlayerSession(raw.auth, raw.auth.color || params.color);
+            }
+            resolve({ conn: conn, auth: raw.auth, initialState: raw.state });
+          } else if (raw.type === 'p2p:error') {
+            if (attemptedReauth && params.fallbackToJoin) {
+              clearPlayerSession();
+              resetTimer(
+                HANDSHAKE_TIMEOUT_MS,
+                'Connected to room ' + roomCode + ', but the DM host did not respond to your join request.'
+              );
+              sendFreshJoin();
+              return;
+            }
+            if (attemptedReauth && raw.message === 'Session expired or invalid.') {
+              clearPlayerSession();
+            }
+            failAttempt(raw.message, false);
+          }
+        }
+
+        function onConnError(connErr) {
+          var detail = (connErr && connErr.message) ? ' (' + connErr.message + ')' : '';
+          failAttempt('Connection error reaching room ' + roomCode + detail + '.', attemptNum < MAX_CONNECT_ATTEMPTS);
+        }
+
+        function onConnClose() {
+          failAttempt('Connection to room ' + roomCode + ' closed.', attemptNum < MAX_CONNECT_ATTEMPTS);
+        }
+
+        function onIceStateChanged(iceState) {
+          if (iceState === 'failed') {
+            failAttempt(
+              'Could not establish a peer-to-peer connection to room ' + roomCode +
+              ' (ICE failed, candidates: ' + (Object.keys(iceCandidateTypes).join(',') || 'none') +
+              '). Check firewall, VPN, or browser privacy restrictions.',
+              attemptNum < MAX_CONNECT_ATTEMPTS
+            );
+          }
+        }
+
+        peer.on('error', onPeerError);
+        peer.on('disconnected', onPeerDisconnected);
+        var openTimeoutMs = attemptNum > 1 ? OPEN_TIMEOUT_BASE_MS + 3000 : OPEN_TIMEOUT_BASE_MS;
+        resetTimer(openTimeoutMs, buildOpenTimeoutMessage);
+
+        try {
+          conn = peer.connect(hostPeerId, { reliable: true });
+        } catch (connErr) {
+          failAttempt((connErr && connErr.message) || 'Could not reach room ' + roomCode + '.', attemptNum < MAX_CONNECT_ATTEMPTS);
+          return;
+        }
+        if (!conn) {
+          failAttempt('Could not initiate connection to room ' + roomCode + '.', attemptNum < MAX_CONNECT_ATTEMPTS);
+          return;
+        }
+        if (conn.peerConnection && typeof conn.peerConnection.addEventListener === 'function') {
+          pcRef = conn.peerConnection;
+          pcRef.addEventListener('icecandidate', onPcIceCandidate);
+          pcRef.addEventListener('icecandidateerror', onPcIceCandidateError);
+          pcRef.addEventListener('iceconnectionstatechange', onPcStateDiag);
+          pcRef.addEventListener('icegatheringstatechange', onPcStateDiag);
+          pcRef.addEventListener('signalingstatechange', onPcStateDiag);
+        }
+        conn.on('open', onOpen);
+        conn.on('data', onInitial);
+        conn.on('error', onConnError);
+        conn.on('close', onConnClose);
+        conn.on('iceStateChanged', onIceStateChanged);
+      });
+    }
+
+    var joined = null;
+    var lastJoinErr = null;
+    for (var cAttempt = 1; cAttempt <= MAX_CONNECT_ATTEMPTS; cAttempt++) {
+      if (cAttempt > 1 && typeof params.onStatus === 'function') {
+        params.onStatus('Retrying connection to room ' + roomCode + ' (' + cAttempt + '/' + MAX_CONNECT_ATTEMPTS + ')...');
       }
-      conn.on('data', onInitial);
-      conn.once('error', function () { fail('Connection error reaching room ' + roomCode + '.'); });
-      conn.once('close', function () { fail('Connection to room ' + roomCode + ' closed.'); });
-    });
+      try {
+        if (!peer.open || peer.disconnected) {
+          await waitForPeerOpen(peer, 8000);
+        }
+        joined = await attemptConnectOnce(cAttempt);
+        break;
+      } catch (joinErr) {
+        lastJoinErr = joinErr;
+        if (!joinErr || !joinErr.retryable || cAttempt >= MAX_CONNECT_ATTEMPTS) {
+          break;
+        }
+        await delayMs(600);
+      }
+    }
+    if (!joined) {
+      try { peer.destroy(); } catch (e) {}
+      throw lastJoinErr || new Error('Could not reach room ' + roomCode + '. Verify the code and ensure the DM host tab is open.');
+    }
 
     var currentConn = joined.conn;
     var connected = Boolean(currentConn && currentConn.open);
     var closed = false;
     var reconnectTimer = null;
+    var waitingPeerOpen = false;
     var retryDelay = 1200;
     var listeners = new Set();
     var connListeners = new Set();
@@ -2762,6 +3165,31 @@
     function setConnected(next) {
       connected = next;
       connListeners.forEach(function (fn) { fn(next); });
+    }
+
+    function openReconnectConn() {
+      if (closed || peer.destroyed || peer.disconnected) return;
+      try {
+        var nextConn = peer.connect(hostPeerId, { reliable: true });
+        if (!nextConn) return;
+        nextConn.once('open', function () {
+          retryDelay = 1200;
+          setConnected(true);
+          nextConn.send({
+            type: 'p2p:reauth',
+            roomId: joined.auth.roomId,
+            sessionToken: joined.auth.sessionToken,
+          });
+        });
+        attachConn(nextConn);
+      } catch (e) {
+        retryDelay = Math.min(6000, retryDelay * 1.5);
+      }
+    }
+
+    function onReconnectPeerOpen() {
+      waitingPeerOpen = false;
+      openReconnectConn();
     }
 
     function attachConn(c) {
@@ -2780,26 +3208,21 @@
       });
 
       function onDrop() {
-        if (closed) return;
+        if (closed || c !== currentConn) return;
         setConnected(false);
         if (reconnectTimer) clearTimeout(reconnectTimer);
         reconnectTimer = setTimeout(function () {
+          reconnectTimer = null;
           if (closed || peer.destroyed) return;
-          try {
-            if (peer.disconnected) peer.reconnect();
-            var nextConn = peer.connect(hostPeerId, { reliable: true });
-            nextConn.once('open', function () {
-              retryDelay = 1200;
-              setConnected(true);
-              nextConn.send({
-                type: 'p2p:reauth',
-                roomId: joined.auth.roomId,
-                sessionToken: joined.auth.sessionToken,
-              });
-            });
-            attachConn(nextConn);
-          } catch (e) {
+          if (peer.disconnected) {
+            if (!waitingPeerOpen) {
+              waitingPeerOpen = true;
+              peer.once('open', onReconnectPeerOpen);
+            }
+            try { peer.reconnect(); } catch (e) {}
             retryDelay = Math.min(6000, retryDelay * 1.5);
+          } else {
+            openReconnectConn();
           }
         }, retryDelay);
       }
@@ -2837,7 +3260,11 @@
       },
       close: function () {
         closed = true;
-        if (reconnectTimer) clearTimeout(reconnectTimer);
+        if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+        if (waitingPeerOpen && typeof peer.off === 'function') {
+          peer.off('open', onReconnectPeerOpen);
+          waitingPeerOpen = false;
+        }
         try { if (currentConn) currentConn.close(); } catch (e) {}
         try { peer.destroy(); } catch (e) {}
       },

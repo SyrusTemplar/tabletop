@@ -129,6 +129,7 @@
         direction: 0,
         speed: 0,
         opacity: 1,
+        scale: 1,
       };
     }
     var imageUrl = normalizeImageRef(raw.imageUrl || '');
@@ -138,6 +139,8 @@
     var speed = isFinite(speedNum) ? Math.max(0, Math.min(2000, Math.round(speedNum * 10000) / 10000)) : 0;
     var opRaw = raw.opacity !== undefined && raw.opacity !== '' ? Number(raw.opacity) : 1;
     var opacity = isFinite(opRaw) ? Math.max(0, Math.min(1, Math.round(opRaw * 10000) / 10000)) : 1;
+    var scaleRaw = raw.scale !== undefined && raw.scale !== '' ? Number(raw.scale) : 1;
+    var scale = (isFinite(scaleRaw) && scaleRaw > 0) ? Math.max(0.05, Math.min(10, Math.round(scaleRaw * 10000) / 10000)) : 1;
     var enabled = normalizeAnimEnabled(raw.enabled, Boolean(imageUrl));
     return {
       enabled: enabled,
@@ -146,6 +149,7 @@
       direction: direction,
       speed: speed,
       opacity: opacity,
+      scale: scale,
     };
   }
 
@@ -162,6 +166,7 @@
       speed: parts[3] !== undefined && parts[3] !== '' ? parts[3] : 0,
       opacity: parts[4] !== undefined && parts[4] !== '' ? parts[4] : 1,
       enabled: parts[5] !== undefined && parts[5] !== '' ? parts[5] : true,
+      scale: parts[6] !== undefined && parts[6] !== '' ? parts[6] : 1,
     });
   }
 
@@ -366,7 +371,7 @@
           }
           break;
         case 'GRID_OPACITY':
-          config.gridOpacity = clamp(Number(val), 0, 0.85, config.gridOpacity);
+          config.gridOpacity = clamp(Number(val), 0, 1, config.gridOpacity);
           break;
         case 'FOGEXTEND':
         case 'FOG_EXTEND':
@@ -786,13 +791,14 @@
         anim.direction + ' | ' +
         anim.speed + ' | ' +
         anim.opacity + ' | ' +
-        (anim.enabled ? '1' : '0')
+        (anim.enabled ? '1' : '0') + ' | ' +
+        anim.scale
       );
     }
     pushAnimLine('UNDERLAYANIMATION', room.underlayAnimation);
     pushAnimLine('OVERLAYANIMATION', room.overlayAnimation);
     var animHeader = animLines.length
-      ? ['', '# LAYER ANIMATIONS: UNDERLAYANIMATION (bottom, through transparent map/items) / OVERLAYANIMATION (topmost) = ImageURL | Rotation(0-360 CW) | Direction(0-360 CW) | Speed(px/s) | Opacity(0-1) | Enabled(1/0)']
+      ? ['', '# LAYER ANIMATIONS: UNDERLAYANIMATION (bottom, through transparent map/items) / OVERLAYANIMATION (topmost) = ImageURL | Rotation(0-360 CW) | Direction(0-360 CW) | Speed(px/s) | Opacity(0-1) | Enabled(1/0) | Scale']
       : [];
     return header.concat(tokenLines, itemHeader, itemLines, fogHeader, fogLines, ambHeader, ambLines, animHeader, animLines, ['']).join('\n');
   }

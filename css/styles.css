@@ -655,8 +655,7 @@ html.theme-light .roster-toggle-btn svg {
   pointer-events: none;
 }
 .roster-overlay.is-collapsed .roster-color-input,
-.roster-overlay.is-collapsed .roster-name-btn,
-.roster-overlay.is-collapsed .roster-whisper-btn {
+.roster-overlay.is-collapsed .roster-name-btn {
   pointer-events: none;
 }
 .roster-list {
@@ -812,29 +811,6 @@ html.theme-light .roster-toggle-btn svg {
 .roster-item.is-active-turn .roster-name-btn {
   color: var(--color-accent);
 }
-.roster-whisper-btn {
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  border: none;
-  background: transparent;
-  color: var(--color-font-muted);
-  pointer-events: auto;
-  opacity: 0.72;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
-  transition: color 0.15s ease, opacity 0.15s ease;
-}
-html.theme-light .roster-whisper-btn {
-  filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.9));
-}
-.roster-whisper-btn svg { width: 12px; height: 12px; }
-.roster-whisper-btn:hover { color: var(--color-accent); opacity: 1; }
-.roster-whisper-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; opacity: 1; }
 .online-text { color: var(--color-link); font-weight: 600; font-size: 10px; }
 .away-text { color: var(--color-font-muted); font-size: 10px; }
 
@@ -866,12 +842,12 @@ html.theme-light .roster-whisper-btn {
   overflow: hidden;
 }
 .order-drawer-head {
-  height: 56px;
-  padding: 0 18px;
+  min-height: 56px;
+  padding: 8px 14px 8px 18px;
   box-sizing: border-box;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-background-nav);
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
   flex-shrink: 0;
 }
 .order-game-badge {
@@ -1969,13 +1945,13 @@ html.theme-light .roster-whisper-btn {
   .ambience-head-bitrate { min-width: 96px; padding-left: 8px; }
 }
 .dm-drawer-head {
-  height: 56px;
+  min-height: 56px;
   flex-shrink: 0;
-  padding: 0 18px;
+  padding: 8px 14px 8px 18px;
   box-sizing: border-box;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-background-nav);
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
 }
 .dm-drawer-tabs {
   padding: 10px 18px;

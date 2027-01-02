@@ -958,7 +958,7 @@
       '            </div>' +
       '            <div class="seg-toggle is-compact" role="group" aria-label="Roll and chat visibility">' +
       '              <button id="vis-public" type="button" class="active" title="Visible to everyone (rolls &amp; chat)">All</button>' +
-      '              <button id="vis-secret" type="button" title="' + (isDm ? 'DM only (private rolls &amp; notes)' : 'Whisper DM (rolls &amp; chat)') + '">' + (isDm ? 'DM' : 'P+DM') + '</button>' +
+      '              <button id="vis-secret" type="button" title="' + (isDm ? 'DM only (private rolls &amp; notes)' : 'Whisper DM (rolls &amp; chat)') + '">DM</button>' +
       '            </div>' +
       '          </div>' +
       '        </div>' +
@@ -1302,20 +1302,8 @@
       }
       var sb = document.getElementById('sidebar');
       if (sb && !sb.classList.contains('sidebar-collapsed')) {
-        var isMob = window.innerWidth <= 1024;
-        if (isMob && sb.classList.contains('mobile-open')) {
-          var sr = sb.getBoundingClientRect();
-          var w = sb.offsetWidth || Math.min(window.innerWidth, 370);
-          rects.push({
-            left: Math.max(0, window.innerWidth - w),
-            right: window.innerWidth,
-            top: sr.top,
-            bottom: sr.bottom,
-          });
-        } else if (!isMob) {
-          var dsr = sb.getBoundingClientRect();
-          if (dsr.width > 0 && dsr.height > 0) rects.push(dsr);
-        }
+        var dsr = sb.getBoundingClientRect();
+        if (dsr.width > 0 && dsr.height > 0) rects.push(dsr);
       }
       return rects;
     }
@@ -2190,9 +2178,6 @@
           ? '<button type="button" class="roster-name-btn js-whisper-player" data-player-id="' + C.escapeHtml(p.id) + '" data-player-name="' + C.escapeHtml(whisperTargetName) + '" title="Whisper to ' + C.escapeHtml(whisperTargetName) + '">' + label + '</button>'
           : '<span class="roster-name-static">' + label + '</span>';
         var statusTag = !p.isOnline ? '<span class="roster-role-tag">away</span>' : '';
-        var whisperBtn = canWhisper
-          ? '<button type="button" class="roster-whisper-btn js-whisper-player" data-player-id="' + C.escapeHtml(p.id) + '" data-player-name="' + C.escapeHtml(whisperTargetName) + '" title="Whisper to ' + C.escapeHtml(whisperTargetName) + '" aria-label="Whisper to ' + C.escapeHtml(whisperTargetName) + '">' + SVG.chat + '</button>'
-          : '';
         var isDisplayWatched = isDm && p.role !== 'dm' && watchedDisplayIds.has(p.id);
         var displayEyeBadge = isDisplayWatched
           ? '<span class="roster-display-indicator" title="Showing player display area" aria-label="Showing player display area"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>'
@@ -2205,7 +2190,6 @@
           displayEyeBadge +
           statusTag +
           '  </div>' +
-          whisperBtn +
           '</div>'
         );
       }).join('');
@@ -4215,11 +4199,11 @@
             '</div>';
         drawer.innerHTML =
           '<div class="handouts-drawer-head">' +
+          '  <button id="handouts-drawer-close" type="button" class="btn ghost icon sm" style="width:22px;height:22px;padding:0;flex-shrink:0" title="Close Handout" aria-label="Close Handout">' + SVG.x + '</button>' +
           '  <div class="handouts-head-title-row">' +
           '    <span class="font-display handouts-head-title">Handout</span>' +
           '    <span id="ho-meta-line" class="handouts-meta-line"></span>' +
           '  </div>' +
-          '  <button id="handouts-drawer-close" type="button" class="btn ghost icon sm" style="width:22px;height:22px;padding:0;flex-shrink:0" title="Close Handout" aria-label="Close Handout">' + SVG.x + '</button>' +
           '</div>' +
           '<div class="handouts-drawer-body">' + bodyHtml + '</div>';
         updateHandoutMetaLine();
@@ -4296,11 +4280,11 @@
 
       drawer.innerHTML =
         '<div class="handouts-drawer-head">' +
+        '  <button id="handouts-drawer-close" type="button" class="btn ghost icon sm" style="width:22px;height:22px;padding:0;flex-shrink:0" title="Close Handout" aria-label="Close Handout">' + SVG.x + '</button>' +
         '  <div class="handouts-head-title-row">' +
         '    <span class="font-display handouts-head-title">Handout</span>' +
         '    <span id="ho-meta-line" class="handouts-meta-line"></span>' +
         '  </div>' +
-        '  <button id="handouts-drawer-close" type="button" class="btn ghost icon sm" style="width:22px;height:22px;padding:0;flex-shrink:0" title="Close Handout" aria-label="Close Handout">' + SVG.x + '</button>' +
         '</div>' +
         '<div class="handouts-action-bar">' +
         '  <div class="handouts-file-actions">' +
@@ -6712,7 +6696,7 @@
         '    <div class="font-display" style="font-size:17px;font-weight:700;color:var(--color-accent)">Initiative Order</div>' +
         '    <div class="muted-note font-mono">System: <strong style="color:var(--color-font)">' + C.escapeHtml(game) + ' · d' + sides + '</strong></div>' +
         '  </div>' +
-        '  <button id="ord-close-x" type="button" class="btn ghost icon" title="Hide Initiative drawer" aria-label="Hide Initiative drawer">' + SVG.x + '</button>' +
+        '  <button id="ord-close-x" type="button" class="btn ghost icon" style="flex-shrink:0" title="Hide Initiative drawer" aria-label="Hide Initiative drawer">' + SVG.x + '</button>' +
         '</div>' +
         '<div class="order-actions">' +
         '  <button id="ord-new" type="button" class="btn sm surface order-act-tall" title="Reset ' + getRoundWord() + ' to 1, lock turns, and reset matrix">New Encounter</button>' +
@@ -7050,6 +7034,10 @@
         }
         return;
       }
+      var prevTab = drawer.getAttribute('data-active-tab');
+      var prevBodyEl = drawer.querySelector('.dm-drawer-body');
+      var prevScrollTop = (!drawer.classList.contains('hidden') && prevTab === dmPanelTab && prevBodyEl) ? prevBodyEl.scrollTop : 0;
+
       drawer.classList.remove('hidden');
       if (diceOverlay3D && typeof diceOverlay3D.refreshLayout === 'function') {
         diceOverlay3D.refreshLayout();
@@ -7067,6 +7055,13 @@
 
       var bodyHtml = '';
       if (dmPanelTab === 'tokens') {
+        bodyHtml +=
+          '<div>' +
+          '  <button id="bd-grid-snap-btn" type="button" class="btn grid-snap-toggle' + (state.room.gridSnap === false ? ' is-unbound' : '') + '" aria-pressed="' + (state.room.gridSnap !== false ? 'true' : 'false') + '" title="Saved in .map as GRID_SNAP=1 (bound) or GRID_SNAP=0 (free)">' +
+          '    <span>Bind Tokens to Grid</span>' +
+          '    <span class="grid-snap-state">' + (state.room.gridSnap !== false ? 'ON' : 'OFF (FREE)') + '</span>' +
+          '  </button>' +
+          '</div>';
         if (sel) {
           var selOffMap = (sel.gridX + (sel.sizeCells || 1) <= 0 || sel.gridX >= state.room.gridCols || sel.gridY + (sel.sizeCells || 1) <= 0 || sel.gridY >= state.room.gridRows);
           bodyHtml +=
@@ -7189,7 +7184,7 @@
           '  <div class="grid-3">' +
           '    <div><label class="field-label muted">Background</label><input id="bd-bg-color" type="color" value="' + C.escapeHtml(state.room.bgColor || C.getDefaultBgColor()) + '" style="width:100%;height:34px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input)"></div>' +
           '    <div><label class="field-label muted">Grid Color</label><input id="bd-color" type="color" value="' + C.escapeHtml(state.room.gridColor || C.getDefaultGridColor()) + '" style="width:100%;height:34px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input)"></div>' +
-          '    <div><label class="field-label muted">Opacity (' + Math.round(state.room.gridOpacity * 100) + '%)</label><input id="bd-opacity" type="range" min="0" max="0.85" step="0.05" value="' + state.room.gridOpacity + '" style="width:100%;margin-top:8px"></div>' +
+          '    <div><label class="field-label muted" for="bd-opacity">Grid Opacity (<span id="bd-opacity-val" class="font-mono">' + Number(state.room.gridOpacity != null ? state.room.gridOpacity : 0.28).toFixed(2) + '</span>)</label><input id="bd-opacity" type="range" min="0" max="1" step="0.05" value="' + (state.room.gridOpacity != null ? state.room.gridOpacity : 0.28) + '" style="width:100%;margin-top:8px"></div>' +
           '  </div>' +
           '  <div class="grid-2">' +
           '    <div><label class="field-label muted">Game System</label><select id="bd-game" class="select" aria-label="Game system">' +
@@ -7198,15 +7193,9 @@
           '    </select></div>' +
           '    <div><label class="field-label muted">Fog Extend (0–4 squares)</label><input id="bd-fog-extend" class="input mono" type="number" min="0" max="4" step="any" value="' + (M.normalizeFogExtend ? M.normalizeFogExtend(state.room.fogExtend) : 0) + '" title="Extend every fog edge on all sides (clamped to map borders). 0 = exact grid cells."></div>' +
           '  </div>' +
-          '  <div>' +
-          '    <button id="bd-grid-snap-btn" type="button" class="btn grid-snap-toggle' + (state.room.gridSnap === false ? ' is-unbound' : '') + '" aria-pressed="' + (state.room.gridSnap !== false ? 'true' : 'false') + '" title="Saved in .map as GRID_SNAP=1 (bound) or GRID_SNAP=0 (free)">' +
-          '      <span>Bind Tokens to Grid</span>' +
-          '      <span class="grid-snap-state">' + (state.room.gridSnap !== false ? 'ON' : 'OFF (FREE)') + '</span>' +
-          '    </button>' +
-          '  </div>' +
           (function () {
             function animPanelHtml(prefix, titleText, descText, rawCfg) {
-              var cfg = M.normalizeLayerAnimation ? M.normalizeLayerAnimation(rawCfg) : { enabled: false, imageUrl: '', rotation: 0, direction: 0, speed: 0, opacity: 1 };
+              var cfg = M.normalizeLayerAnimation ? M.normalizeLayerAnimation(rawCfg) : { enabled: false, imageUrl: '', rotation: 0, direction: 0, speed: 0, opacity: 1, scale: 1 };
               return (
                 '  <div class="layer-anim-card">' +
                 '    <div class="row-between">' +
@@ -7224,8 +7213,9 @@
                 '      <div><label class="field-label muted" for="' + prefix + '-rot">Rotation (° CW)</label><input id="' + prefix + '-rot" class="input sm mono" type="number" min="0" max="360" step="any" value="' + cfg.rotation + '" title="Clockwise angle in degrees (0 points up)"></div>' +
                 '      <div><label class="field-label muted" for="' + prefix + '-dir">Direction (° CW)</label><input id="' + prefix + '-dir" class="input sm mono" type="number" min="0" max="360" step="any" value="' + cfg.direction + '" title="Clockwise movement direction in degrees (0 points up)"></div>' +
                 '      <div><label class="field-label muted" for="' + prefix + '-speed">Speed (px/s)</label><input id="' + prefix + '-speed" class="input sm mono" type="number" min="0" max="2000" step="any" value="' + cfg.speed + '" title="Movement speed in screen pixels per second"></div>' +
-                '      <div><label class="field-label muted" for="' + prefix + '-opacity">Opacity (<span id="' + prefix + '-opacity-val" class="font-mono">' + cfg.opacity.toFixed(2) + '</span>)</label><input id="' + prefix + '-opacity" type="range" min="0" max="1" step="0.05" value="' + cfg.opacity + '" style="width:100%;margin-top:8px" title="0 = invisible, 1 = fully visible"></div>' +
+                '      <div><label class="field-label muted" for="' + prefix + '-scale">Scale</label><input id="' + prefix + '-scale" class="input sm mono" type="number" min="0.05" max="10" step="any" value="' + (cfg.scale !== undefined ? cfg.scale : 1) + '" title="Image scale factor (1 = original size)"></div>' +
                 '    </div>' +
+                '    <div><label class="field-label muted" for="' + prefix + '-opacity">Opacity (<span id="' + prefix + '-opacity-val" class="font-mono">' + cfg.opacity.toFixed(2) + '</span>)</label><input id="' + prefix + '-opacity" type="range" min="0" max="1" step="0.05" value="' + cfg.opacity + '" style="width:100%;margin-top:4px" title="0 = invisible, 1 = fully visible"></div>' +
                 '  </div>'
               );
             }
@@ -7284,7 +7274,7 @@
         '<div class="dm-drawer-head">' +
         '  <div><div class="font-display" style="font-size:17px;font-weight:700;color:var(--color-accent)">Map Tools</div>' +
         (auth.dmPasscode ? '<div class="muted-note font-mono">Co-DM Passcode: <strong style="color:var(--color-font)">' + C.escapeHtml(auth.dmPasscode) + '</strong></div>' : '') +
-        '  </div><button id="dm-drawer-close" type="button" class="btn ghost icon">' + SVG.x + '</button></div>' +
+        '  </div><button id="dm-drawer-close" type="button" class="btn ghost icon" style="flex-shrink:0" title="Hide Map Tools drawer" aria-label="Hide Map Tools drawer">' + SVG.x + '</button></div>' +
         '<div class="dm-drawer-tabs"><div class="tabs-grid">' +
         '  <button type="button" class="tab-btn js-dm-tab' + (dmPanelTab === 'tokens' ? ' active' : '') + '" data-tab="tokens">Tokens (' + state.tokens.length + ')</button>' +
         '  <button type="button" class="tab-btn js-dm-tab' + (dmPanelTab === 'items' ? ' active' : '') + '" data-tab="items">Items (' + (state.items || []).length + ')</button>' +
@@ -7292,6 +7282,11 @@
         '  <button type="button" class="tab-btn js-dm-tab' + (dmPanelTab === 'textfile' ? ' active' : '') + '" data-tab="textfile">Text (.map)</button>' +
         '</div></div>' +
         '<div class="dm-drawer-body">' + bodyHtml + '</div>';
+      drawer.setAttribute('data-active-tab', dmPanelTab);
+      if (prevScrollTop > 0) {
+        var nextBodyEl = drawer.querySelector('.dm-drawer-body');
+        if (nextBodyEl) nextBodyEl.scrollTop = prevScrollTop;
+      }
 
       document.getElementById('dm-drawer-close').addEventListener('click', function () {
         setDmPanelOpen(false);
@@ -7307,6 +7302,16 @@
       });
 
       if (dmPanelTab === 'tokens') {
+        var gridSnapBtn = document.getElementById('bd-grid-snap-btn');
+        if (gridSnapBtn) {
+          gridSnapBtn.addEventListener('click', function () {
+            var nextSnap = !(state.room.gridSnap !== false);
+            sendMsg({
+              type: 'board:update',
+              patch: { gridSnap: nextSnap },
+            });
+          });
+        }
         bindImageUploadInput('nt-url-upload', 'nt-url', 'token', showToast);
         var editForm = document.getElementById('dm-edit-tok');
         if (editForm && sel) {
@@ -7476,12 +7481,22 @@
         });
         updateBoardScaleReadout();
 
+        var bdOpacInp = document.getElementById('bd-opacity');
+        var bdOpacVal = document.getElementById('bd-opacity-val');
+        if (bdOpacInp && bdOpacVal) {
+          bdOpacInp.addEventListener('input', function () {
+            var n = Number(bdOpacInp.value);
+            bdOpacVal.textContent = (isFinite(n) ? n : 0.28).toFixed(2);
+          });
+        }
+
         function readAnimForm(prefix, fallbackCfg) {
           var toggleEl = document.getElementById(prefix + '-toggle');
           var urlEl = document.getElementById(prefix + '-url');
           var rotEl = document.getElementById(prefix + '-rot');
           var dirEl = document.getElementById(prefix + '-dir');
           var spdEl = document.getElementById(prefix + '-speed');
+          var sclEl = document.getElementById(prefix + '-scale');
           var opEl = document.getElementById(prefix + '-opacity');
           var raw = {
             enabled: toggleEl ? (toggleEl.getAttribute('aria-pressed') === 'true') : Boolean(fallbackCfg && fallbackCfg.enabled),
@@ -7489,6 +7504,7 @@
             rotation: rotEl ? rotEl.value : ((fallbackCfg && fallbackCfg.rotation) || 0),
             direction: dirEl ? dirEl.value : ((fallbackCfg && fallbackCfg.direction) || 0),
             speed: spdEl ? spdEl.value : ((fallbackCfg && fallbackCfg.speed) || 0),
+            scale: sclEl ? sclEl.value : ((fallbackCfg && fallbackCfg.scale !== undefined) ? fallbackCfg.scale : 1),
             opacity: opEl ? opEl.value : ((fallbackCfg && fallbackCfg.opacity !== undefined) ? fallbackCfg.opacity : 1),
           };
           return M.normalizeLayerAnimation ? M.normalizeLayerAnimation(raw) : raw;
@@ -7534,16 +7550,6 @@
         wireAnimPanel('bd-ov', 'overlayAnimation');
         wireAnimPanel('bd-un', 'underlayAnimation');
 
-        var gridSnapBtn = document.getElementById('bd-grid-snap-btn');
-        if (gridSnapBtn) {
-          gridSnapBtn.addEventListener('click', function () {
-            var nextSnap = !(state.room.gridSnap !== false);
-            sendMsg({
-              type: 'board:update',
-              patch: { gridSnap: nextSnap },
-            });
-          });
-        }
         document.getElementById('dm-board-form').addEventListener('submit', function (e) {
           e.preventDefault();
           sendMsg({
