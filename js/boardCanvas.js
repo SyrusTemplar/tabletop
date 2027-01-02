@@ -20,7 +20,14 @@
       selectedTokenId: null,
       selectedItemId: null,
       selectedFogId: null,
+      selectedObstacleId: null,
+      selectedLightId: null,
       fogItems: options.fogItems || [],
+      obstacles: options.obstacles || [],
+      lights: options.lights || [],
+      fogGridSnap: options.fogGridSnap !== false,
+      obstacleHighlight: Boolean(options.obstacleHighlight),
+      dmVisibilityMode: options.dmVisibilityMode || 'all_map',
       dmFogOpacity: typeof options.dmFogOpacity === 'number' ? options.dmFogOpacity : 0.4,
       showTokenNames: options.showTokenNames !== false,
       playerId: options.playerId,
@@ -35,9 +42,14 @@
     var imageCache = new Map();
     var drag = null;
     var draftShape = null;
-    var draftFog = null;
+    var draftFogPoly = null;
+    var hoverFogPreview = null;
     var appendFogItemId = null;
     var cancelFogAt = 0;
+    var draftObstaclePoly = null;
+    var hoverObstaclePreview = null;
+    var hoverLightPreview = null;
+    var cancelObstacleAt = 0;
     var dropPreview = null;
     var activeMeasure = null;
     var measureConeAngle = 60;
@@ -60,9 +72,715 @@
     var destroyed = false;
     var lastAnimTimeMs = null;
     var layerAnimState = {
-      underlay: { offsetX: 0, offsetY: 0, pattern: null, patternUrl: '', patternImg: null },
-      overlay: { offsetX: 0, offsetY: 0, pattern: null, patternUrl: '', patternImg: null },
+      underlay: { offsetX: 0, offsetY: 0, pattern: null, patternUrl: '', patternImg: null, patternBrightness: 0 },
+      overlay: { offsetX: 0, offsetY: 0, pattern: null, patternUrl: '', patternImg: null, patternBrightness: 0 },
     };
+    var tintedBgCache = { url: '', img: null, hue: '#ffffff', canvas: null };
+
+    function getTintedBgSource(bgEntry, url, hue) {
+      if (!bgEntry || !bgEntry.img) return null;
+      var normHue = (M && M.normalizeLightHue) ? M.normalizeLightHue(hue) : String(hue || '#ffffff').trim().toLowerCase();
+      if (!normHue || normHue === '#ffffff') return bgEntry.img;
+      if (tintedBgCache.url === url && tintedBgCache.img === bgEntry.img && tintedBgCache.hue === normHue && tintedBgCache.canvas) {
+        return tintedBgCache.canvas;
+      }
+      var iw = bgEntry.img.naturalWidth || bgEntry.img.width || 0;
+      var ih = bgEntry.img.naturalHeight || bgEntry.img.height || 0;
+      if (iw <= 0 || ih <= 0 || typeof document === 'undefined' || typeof document.createElement !== 'function') {
+        return bgEntry.img;
+      }
+      try {
+        var off = document.createElement('canvas');
+        off.width = iw;
+        off.height = ih;
+        var octx = off.getContext('2d');
+        if (!octx) return bgEntry.img;
+        octx.drawImage(bgEntry.img, 0, 0, iw, ih);
+        octx.globalCompositeOperation = 'multiply';
+        octx.fillStyle = normHue;
+        octx.fillRect(0, 0, iw, ih);
+        octx.globalCompositeOperation = 'destination-in';
+        octx.drawImage(bgEntry.img, 0, 0, iw, ih);
+        octx.globalCompositeOperation = 'source-over';
+        tintedBgCache.url = url;
+        tintedBgCache.img = bgEntry.img;
+        tintedBgCache.hue = normHue;
+        tintedBgCache.canvas = off;
+        return off;
+      } catch (e) {
+        return bgEntry.img;
+      }
+    }
+
+    var EXCLUDED_VIS_CONDS = { blinded: true, unconscious: true, dead: true };
+    var visCache = { key: '', polygons: [] };
+    var visMaskCanvas = null;
+
+    function getEffectiveVisibilityMode() {
+      var r = state.room;
+      var blockingOn = (M && M.normalizeObstaclesBlockLight)
+        ? M.normalizeObstaclesBlockLight(r && r.obstaclesBlockLight)
+        : !(r && r.obstaclesBlockLight === false);
+      if (!blockingOn) return 'all_map';
+      if (state.role !== 'dm') return 'player';
+      var mode = state.dmVisibilityMode || 'all_map';
+      if (mode === 'player' || mode === 'enemies' || mode === 'all_tokens') return mode;
+      return 'all_map';
+    }
+
+    function isVisibilityMaskEnforced() {
+      return getEffectiveVisibilityMode() !== 'all_map';
+    }
+
+    function isTokenExcludedFromVision(token) {
+      if (!token) return true;
+      var conds = (C && C.normalizeConditions) ? C.normalizeConditions(token.conditions) : (Array.isArray(token.conditions) ? token.conditions : []);
+      for (var i = 0; i < conds.length; i++) {
+        if (EXCLUDED_VIS_CONDS[conds[i]]) return true;
+      }
+      return false;
+    }
+
+    function buildVisibilityCacheKey(mode, room) {
+      var cols = Math.max(1, Number(room && room.gridCols) || 30);
+      var rows = Math.max(1, Number(room && room.gridRows) || 30);
+      var parts = [mode, cols, rows];
+      var obs = state.obstacles || [];
+      for (var i = 0; i < obs.length; i++) {
+        var ob = obs[i];
+        if (!ob || ob.active === false || !Array.isArray(ob.points) || ob.points.length < 2) continue;
+        parts.push(ob.closed ? 'C' : 'O');
+        for (var j = 0; j < ob.points.length; j++) {
+          parts.push(Math.round((Number(ob.points[j].x) || 0) * 1000) + ',' + Math.round((Number(ob.points[j].y) || 0) * 1000));
+        }
+      }
+      parts.push('|T|');
+      var toks = state.tokens || [];
+      for (var ti = 0; ti < toks.length; ti++) {
+        var t = toks[ti];
+        if (!t) continue;
+        if (mode === 'player' && t.tokenType === 'enemy') continue;
+        if (mode === 'enemies' && t.tokenType !== 'enemy') continue;
+        if (isTokenExcludedFromVision(t)) continue;
+        var sz = Math.max(1, Math.round(Number(t.sizeCells) || 1));
+        parts.push(
+          (t.id || ti) + ':' +
+          Math.round((Number(t.gridX) || 0) * 1000) + ',' +
+          Math.round((Number(t.gridY) || 0) * 1000) + ':' +
+          sz
+        );
+      }
+      return parts.join(';');
+    }
+
+    function buildVisibilitySegmentsAndEndpoints(room) {
+      var cols = Math.max(1, Number(room && room.gridCols) || 30);
+      var rows = Math.max(1, Number(room && room.gridRows) || 30);
+      var segments = [
+        { ax: 0, ay: 0, bx: cols, by: 0 },
+        { ax: cols, ay: 0, bx: cols, by: rows },
+        { ax: cols, ay: rows, bx: 0, by: rows },
+        { ax: 0, ay: rows, bx: 0, by: 0 },
+      ];
+      var epMap = Object.create(null);
+      var endpoints = [];
+      function addPoint(x, y) {
+        var rx = Math.max(0, Math.min(cols, x));
+        var ry = Math.max(0, Math.min(rows, y));
+        var k = Math.round(rx * 10000) + ':' + Math.round(ry * 10000);
+        if (!epMap[k]) {
+          epMap[k] = true;
+          endpoints.push({ x: rx, y: ry });
+        }
+      }
+      function addSeg(ax, ay, bx, by) {
+        var dx = bx - ax;
+        var dy = by - ay;
+        if (dx * dx + dy * dy < 1e-10) return;
+        segments.push({ ax: ax, ay: ay, bx: bx, by: by });
+        addPoint(ax, ay);
+        addPoint(bx, by);
+      }
+      addPoint(0, 0);
+      addPoint(cols, 0);
+      addPoint(cols, rows);
+      addPoint(0, rows);
+
+      var obs = state.obstacles || [];
+      for (var i = 0; i < obs.length; i++) {
+        var ob = obs[i];
+        if (!ob || ob.active === false || !Array.isArray(ob.points) || ob.points.length < 2) continue;
+        var pts = ob.points;
+        for (var j = 0; j < pts.length - 1; j++) {
+          addSeg(Number(pts[j].x) || 0, Number(pts[j].y) || 0, Number(pts[j + 1].x) || 0, Number(pts[j + 1].y) || 0);
+        }
+        if (ob.closed && pts.length >= 3) {
+          var last = pts[pts.length - 1];
+          addSeg(Number(last.x) || 0, Number(last.y) || 0, Number(pts[0].x) || 0, Number(pts[0].y) || 0);
+        }
+      }
+      return { segments: segments, endpoints: endpoints };
+    }
+
+    function computeVisibilityPolygon(origin, segments, endpoints) {
+      var ox = origin.x;
+      var oy = origin.y;
+      var eps = 0.00005;
+      var angles = [];
+      for (var i = 0; i < endpoints.length; i++) {
+        var pt = endpoints[i];
+        var dx = pt.x - ox;
+        var dy = pt.y - oy;
+        if (dx * dx + dy * dy < 1e-10) continue;
+        var a = Math.atan2(dy, dx);
+        angles.push(a - eps, a, a + eps);
+      }
+      if (!angles.length) return null;
+
+      var hits = [];
+      var segLen = segments.length;
+      for (var ai = 0; ai < angles.length; ai++) {
+        var ang = angles[ai];
+        if (ang <= -Math.PI) ang += Math.PI * 2;
+        else if (ang > Math.PI) ang -= Math.PI * 2;
+        var rdx = Math.cos(ang);
+        var rdy = Math.sin(ang);
+        var bestT = Infinity;
+        var bestX = ox;
+        var bestY = oy;
+        for (var si = 0; si < segLen; si++) {
+          var seg = segments[si];
+          var sdx = seg.bx - seg.ax;
+          var sdy = seg.by - seg.ay;
+          var denom = rdx * sdy - rdy * sdx;
+          if (denom > -1e-10 && denom < 1e-10) continue;
+          var qpx = seg.ax - ox;
+          var qpy = seg.ay - oy;
+          var t = (qpx * sdy - qpy * sdx) / denom;
+          if (t < 0 || t >= bestT) continue;
+          var u = (qpx * rdy - qpy * rdx) / denom;
+          if (u >= -1e-6 && u <= 1 + 1e-6) {
+            bestT = t;
+            bestX = ox + rdx * t;
+            bestY = oy + rdy * t;
+          }
+        }
+        if (isFinite(bestT)) {
+          hits.push({ angle: ang, x: bestX, y: bestY });
+        }
+      }
+      if (hits.length < 3) return null;
+      hits.sort(function (a, b) { return a.angle - b.angle; });
+      var poly = [];
+      for (var hi = 0; hi < hits.length; hi++) {
+        var h = hits[hi];
+        if (poly.length > 0) {
+          var prev = poly[poly.length - 1];
+          if ((h.x - prev.x) * (h.x - prev.x) + (h.y - prev.y) * (h.y - prev.y) < 1e-7) continue;
+        }
+        poly.push({ x: h.x, y: h.y });
+      }
+      return poly.length >= 3 ? poly : null;
+    }
+
+    function getCachedVisibilityPolygons(room) {
+      var mode = getEffectiveVisibilityMode();
+      if (mode === 'all_map') return null;
+      var key = buildVisibilityCacheKey(mode, room);
+      if (visCache.key === key) return visCache.polygons;
+
+      var cols = Math.max(1, Number(room && room.gridCols) || 30);
+      var rows = Math.max(1, Number(room && room.gridRows) || 30);
+      var toks = state.tokens || [];
+      var origins = [];
+      var originSeen = Object.create(null);
+
+      for (var ti = 0; ti < toks.length; ti++) {
+        var t = toks[ti];
+        if (!t) continue;
+        if (mode === 'player' && t.tokenType === 'enemy') continue;
+        if (mode === 'enemies' && t.tokenType !== 'enemy') continue;
+        if (isTokenExcludedFromVision(t)) continue;
+        var sz = Math.max(1, Math.round(Number(t.sizeCells) || 1));
+        var gx0 = Number(t.gridX) || 0;
+        var gy0 = Number(t.gridY) || 0;
+        for (var dx = 0; dx < sz; dx++) {
+          for (var dy = 0; dy < sz; dy++) {
+            var cx = gx0 + dx + 0.5;
+            var cy = gy0 + dy + 0.5;
+            if (cx <= 0 || cx >= cols || cy <= 0 || cy >= rows) continue;
+            var ok = Math.round(cx * 1000) + ':' + Math.round(cy * 1000);
+            if (!originSeen[ok]) {
+              originSeen[ok] = true;
+              origins.push({ x: cx, y: cy });
+            }
+          }
+        }
+      }
+
+      var polygons = [];
+      if (origins.length > 0) {
+        var geom = buildVisibilitySegmentsAndEndpoints(room);
+        for (var oi = 0; oi < origins.length; oi++) {
+          var p = computeVisibilityPolygon(origins[oi], geom.segments, geom.endpoints);
+          if (p) polygons.push(p);
+        }
+      }
+      visCache.key = key;
+      visCache.polygons = polygons;
+      return polygons;
+    }
+
+    function isPointInPolygon(px, py, poly) {
+      var inside = false;
+      for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        var xi = poly[i].x, yi = poly[i].y;
+        var xj = poly[j].x, yj = poly[j].y;
+        var intersect = ((yi > py) !== (yj > py)) &&
+          (px < (xj - xi) * (py - yi) / ((yj - yi) || 1e-12) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function isWorldGridPointVisible(gx, gy) {
+      var polys = getCachedVisibilityPolygons(state.room);
+      if (polys === null) return true;
+      for (var i = 0; i < polys.length; i++) {
+        if (isPointInPolygon(gx, gy, polys[i])) return true;
+      }
+      return false;
+    }
+
+    function drawVisibilityMask(ctx, room, viewW, viewH, dpr, boardFill, boardScreenRect) {
+      var polys = getCachedVisibilityPolygons(room);
+      if (polys === null) return;
+      var maskAlpha = state.role === 'dm'
+        ? Math.max(0, Math.min(1, isFinite(Number(state.dmFogOpacity)) ? Number(state.dmFogOpacity) : 0.4))
+        : 1;
+      if (maskAlpha <= 0.001) return;
+      if (polys.length === 0) {
+        // No active sighted tokens for this view: obscure entire battlemap
+        ctx.save();
+        ctx.globalAlpha = maskAlpha;
+        ctx.fillStyle = boardFill;
+        ctx.fillRect(boardScreenRect.x, boardScreenRect.y, boardScreenRect.w, boardScreenRect.h);
+        ctx.restore();
+        return;
+      }
+      if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+      var mw = Math.max(1, Math.round(viewW * dpr));
+      var mh = Math.max(1, Math.round(viewH * dpr));
+      if (!visMaskCanvas) {
+        visMaskCanvas = document.createElement('canvas');
+      }
+      if (visMaskCanvas.width !== mw || visMaskCanvas.height !== mh) {
+        visMaskCanvas.width = mw;
+        visMaskCanvas.height = mh;
+      }
+      var mctx = visMaskCanvas.getContext('2d');
+      if (!mctx) return;
+
+      mctx.setTransform(1, 0, 0, 1, 0, 0);
+      mctx.clearRect(0, 0, mw, mh);
+      mctx.scale(dpr, dpr);
+      mctx.globalCompositeOperation = 'source-over';
+      mctx.fillStyle = boardFill;
+      mctx.fillRect(boardScreenRect.x, boardScreenRect.y, boardScreenRect.w, boardScreenRect.h);
+
+      mctx.globalCompositeOperation = 'destination-out';
+      mctx.fillStyle = '#000000';
+      var cellScale = room.cellSize * state.zoom;
+      mctx.beginPath();
+      for (var pi = 0; pi < polys.length; pi++) {
+        var poly = polys[pi];
+        if (!poly || poly.length < 3) continue;
+        mctx.moveTo(state.panX + poly[0].x * cellScale, state.panY + poly[0].y * cellScale);
+        for (var vi = 1; vi < poly.length; vi++) {
+          mctx.lineTo(state.panX + poly[vi].x * cellScale, state.panY + poly[vi].y * cellScale);
+        }
+        mctx.closePath();
+      }
+      mctx.fill('nonzero');
+      mctx.globalCompositeOperation = 'source-over';
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(boardScreenRect.x, boardScreenRect.y, boardScreenRect.w, boardScreenRect.h);
+      ctx.clip();
+      ctx.globalAlpha = maskAlpha;
+      ctx.drawImage(visMaskCanvas, 0, 0, viewW, viewH);
+      ctx.restore();
+    }
+
+    // ---- Dynamic Light Objects Engine (flat 2/3 range + linear falloff, obstacle shadows, flicker, exact weighted hue) ----
+    var LIGHTMAP_MAX_DIM = 320;
+    var lightMapCanvas = null;
+    var lightMapCtx = null;
+    var lightMapImageData = null;
+    var lightShadowCanvas = null;
+    var lightShadowCtx = null;
+    var lightSumW = null;
+    var lightSumR = null;
+    var lightSumG = null;
+    var lightSumB = null;
+    var lightMapW = 0;
+    var lightMapH = 0;
+    var lightLastFrameKey = '';
+    var lightFootprintCache = new Map();
+
+    function hashStringToSeed(str) {
+      var s = String(str || '');
+      var h = 2166136261;
+      for (var i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0) / 4294967296;
+    }
+
+    function hexToRgb01(hex) {
+      var h = (M && M.normalizeLightHue) ? M.normalizeLightHue(hex) : (typeof hex === 'string' && /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : '#ffffff');
+      return {
+        r: parseInt(h.slice(1, 3), 16) / 255,
+        g: parseInt(h.slice(3, 5), 16) / 255,
+        b: parseInt(h.slice(5, 7), 16) / 255,
+      };
+    }
+
+    function computeLightFalloff(distUnits, rangeUnits) {
+      if (!isFinite(rangeUnits) || rangeUnits <= 0 || !isFinite(distUnits) || distUnits >= rangeUnits) return 0;
+      var twoThirdsRange = rangeUnits * (2 / 3);
+      if (distUnits <= twoThirdsRange) return 1;
+      var val = (rangeUnits - distUnits) / (rangeUnits - twoThirdsRange);
+      return val <= 0 ? 0 : (val >= 1 ? 1 : val);
+    }
+
+    function getLightFlickerFactor(light, timeMs) {
+      var mode = (M && M.normalizeLightFlicker)
+        ? M.normalizeLightFlicker(light && light.flicker)
+        : String((light && light.flicker) || 'standard').toLowerCase();
+      if (mode === 'standard') return 1;
+      var seed = hashStringToSeed(light && (light.id || light.name || 'light')) * 97.31;
+      var t = (Number(timeMs) || 0) * 0.001 + seed;
+      if (mode === 'fire') {
+        var w = 0.86 +
+          0.075 * Math.sin(t * 6.7) +
+          0.045 * Math.sin(t * 14.3 + 1.1) +
+          0.03 * Math.sin(t * 24.9 + 2.4);
+        var dipWave = Math.sin(t * 2.1 + 0.7);
+        if (dipWave > 0.90) w -= (dipWave - 0.90) * 1.1;
+        return Math.max(0.56, Math.min(1, w));
+      }
+      if (mode === 'fluorescent') {
+        var cycle = t % 4.6;
+        var slot = Math.floor(t / 4.6);
+        var jitter = Math.abs(Math.sin(slot * 12.9898 + seed));
+        if (jitter > 0.35 && cycle < 0.48) {
+          var fWave = Math.sin(cycle * 92 + seed * 10);
+          if (fWave < -0.25) return 0.16;
+          if (fWave < 0.35) return 0.58;
+        }
+        return 0.985 + 0.015 * Math.sin(t * 60);
+      }
+      if (mode === 'malfunction') {
+        // Sporadic very short complete off-on dropouts
+        var bucket = Math.floor(t * 7.5);
+        var h1 = Math.sin(bucket * 127.1 + seed * 311.7) * 43758.5453;
+        var r1 = h1 - Math.floor(h1);
+        if (r1 < 0.045) return 0;
+        if (r1 < 0.062 && (t * 7.5 - bucket) < 0.45) return 0;
+        return 1;
+      }
+      return 1;
+    }
+
+    function getActiveRenderLights(room) {
+      var list = state.lights || [];
+      var out = [];
+      for (var i = 0; i < list.length; i++) {
+        var lt = list[i];
+        if (!lt || lt.active === false) continue;
+        var isDragged = drag && drag.mode === 'light' && drag.lightId === lt.id;
+        var lx = isDragged ? drag.targetX : (Number(lt.x) || 0);
+        var ly = isDragged ? drag.targetY : (Number(lt.y) || 0);
+        out.push({
+          id: lt.id || ('l_' + i),
+          name: lt.name || 'Light',
+          x: lx,
+          y: ly,
+          range: Number(lt.range) || ((Number(room && room.unitsPerSquare) || 5) * 6),
+          color: lt.color || '#ffffff',
+          flicker: lt.flicker || 'standard',
+        });
+      }
+      var dvGroupMode = (state.role !== 'dm') ? 'player' : (state.dmVisibilityMode || 'all_map');
+      var toks = state.tokens || [];
+      for (var ti = 0; ti < toks.length; ti++) {
+        var t = toks[ti];
+        if (!t) continue;
+        var dv = (M && M.normalizeDarkVision) ? M.normalizeDarkVision(t.darkVision) : Math.max(0, Number(t.darkVision) || 0);
+        if (dv <= 0) continue;
+        if (isTokenExcludedFromVision(t)) continue;
+        var isEnemy = t.tokenType === 'enemy';
+        if (dvGroupMode === 'player' && isEnemy) continue;
+        if (dvGroupMode === 'enemies' && !isEnemy) continue;
+        var sz = Math.max(1, Math.round(Number(t.sizeCells) || 1));
+        out.push({
+          id: 'dv_' + (t.id || ti),
+          name: (t.name || 'Token') + ' Dark Vision',
+          x: (Number(t.gridX) || 0) + sz * 0.5,
+          y: (Number(t.gridY) || 0) + sz * 0.5,
+          range: dv,
+          color: '#ffffff',
+          flicker: 'standard',
+        });
+      }
+      return out;
+    }
+
+    function buildObstacleGeomKey(room) {
+      var cols = Math.max(1, Number(room && room.gridCols) || 30);
+      var rows = Math.max(1, Number(room && room.gridRows) || 30);
+      var parts = [cols, rows];
+      var obs = state.obstacles || [];
+      for (var i = 0; i < obs.length; i++) {
+        var ob = obs[i];
+        if (!ob || ob.active === false || !Array.isArray(ob.points) || ob.points.length < 2) continue;
+        parts.push(ob.closed ? 'C' : 'O');
+        for (var j = 0; j < ob.points.length; j++) {
+          parts.push(Math.round((Number(ob.points[j].x) || 0) * 1000) + ',' + Math.round((Number(ob.points[j].y) || 0) * 1000));
+        }
+      }
+      return parts.join(';');
+    }
+
+    function getLightFootprint(lt, lw, lh, cols, rows, ups, blockingOn, obsKey, obsGeom) {
+      var rangeCells = Math.max(0.05, lt.range / ups);
+      var key = [
+        lw, lh, cols, rows,
+        Math.round(lt.x * 1000), Math.round(lt.y * 1000),
+        Math.round(rangeCells * 1000),
+        blockingOn ? 'B' : 'N',
+        blockingOn ? obsKey : '',
+      ].join('|');
+      var cached = lightFootprintCache.get(lt.id);
+      if (cached && cached.key === key) return cached;
+
+      var sx = lw / cols;
+      var sy = lh / rows;
+      var x0 = Math.max(0, Math.floor((lt.x - rangeCells) * sx) - 1);
+      var y0 = Math.max(0, Math.floor((lt.y - rangeCells) * sy) - 1);
+      var x1 = Math.min(lw - 1, Math.ceil((lt.x + rangeCells) * sx) + 1);
+      var y1 = Math.min(lh - 1, Math.ceil((lt.y + rangeCells) * sy) + 1);
+      var bw = Math.max(0, x1 - x0 + 1);
+      var bh = Math.max(0, y1 - y0 + 1);
+      var buf = new Float32Array(bw * bh);
+
+      var shadowAlpha = null;
+      if (blockingOn && bw > 0 && bh > 0 && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+        var poly = (lt.x > 0 && lt.x < cols && lt.y > 0 && lt.y < rows)
+          ? computeVisibilityPolygon({ x: lt.x, y: lt.y }, obsGeom.segments, obsGeom.endpoints)
+          : null;
+        if (poly && poly.length >= 3) {
+          if (!lightShadowCanvas) {
+            lightShadowCanvas = document.createElement('canvas');
+            lightShadowCtx = lightShadowCanvas.getContext('2d');
+          }
+          if (lightShadowCanvas.width < bw || lightShadowCanvas.height < bh) {
+            lightShadowCanvas.width = Math.max(lightShadowCanvas.width, bw);
+            lightShadowCanvas.height = Math.max(lightShadowCanvas.height, bh);
+          }
+          if (lightShadowCtx) {
+            lightShadowCtx.setTransform(1, 0, 0, 1, 0, 0);
+            lightShadowCtx.clearRect(0, 0, bw, bh);
+            lightShadowCtx.fillStyle = '#ffffff';
+            lightShadowCtx.beginPath();
+            lightShadowCtx.moveTo(poly[0].x * sx - x0, poly[0].y * sy - y0);
+            for (var pi = 1; pi < poly.length; pi++) {
+              lightShadowCtx.lineTo(poly[pi].x * sx - x0, poly[pi].y * sy - y0);
+            }
+            lightShadowCtx.closePath();
+            lightShadowCtx.fill();
+            shadowAlpha = lightShadowCtx.getImageData(0, 0, bw, bh).data;
+          }
+        } else {
+          // Point outside board or fully degenerate polygon casts no light
+          var emptyEntry = { key: key, x0: x0, y0: y0, bw: 0, bh: 0, buf: new Float32Array(0) };
+          lightFootprintCache.set(lt.id, emptyEntry);
+          return emptyEntry;
+        }
+      }
+
+      for (var ly = 0; ly < bh; ly++) {
+        var gy = (y0 + ly + 0.5) / sy;
+        var dy = gy - lt.y;
+        var rowOff = ly * bw;
+        for (var lx = 0; lx < bw; lx++) {
+          var gx = (x0 + lx + 0.5) / sx;
+          var dx = gx - lt.x;
+          var distCells = Math.sqrt(dx * dx + dy * dy);
+          if (distCells >= rangeCells) continue;
+          var falloff = computeLightFalloff(distCells * ups, lt.range);
+          if (falloff <= 0) continue;
+          if (shadowAlpha) {
+            var sa = shadowAlpha[(rowOff + lx) * 4 + 3];
+            if (sa === 0) continue;
+            falloff *= (sa / 255);
+          }
+          buf[rowOff + lx] = falloff;
+        }
+      }
+
+      var entry = { key: key, x0: x0, y0: y0, bw: bw, bh: bh, buf: buf };
+      lightFootprintCache.set(lt.id, entry);
+      return entry;
+    }
+
+    function updateAndGetDynamicLightMap(room, activeLights, ambientIntensity, ambientHue, blockingOn, timeMs) {
+      if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+      var cols = Math.max(1, Number(room && room.gridCols) || 30);
+      var rows = Math.max(1, Number(room && room.gridRows) || 30);
+      var ups = (M && M.normalizeUnitsPerSquare) ? M.normalizeUnitsPerSquare(room && room.unitsPerSquare) : (Number(room && room.unitsPerSquare) || 5);
+      var aspect = cols / rows;
+      var lw = aspect >= 1 ? LIGHTMAP_MAX_DIM : Math.max(32, Math.round(LIGHTMAP_MAX_DIM * aspect));
+      var lh = aspect >= 1 ? Math.max(32, Math.round(LIGHTMAP_MAX_DIM / aspect)) : LIGHTMAP_MAX_DIM;
+
+      if (!lightMapCanvas || lightMapW !== lw || lightMapH !== lh) {
+        lightMapCanvas = document.createElement('canvas');
+        lightMapCanvas.width = lw;
+        lightMapCanvas.height = lh;
+        lightMapCtx = lightMapCanvas.getContext('2d');
+        lightMapImageData = lightMapCtx.createImageData(lw, lh);
+        var count = lw * lh;
+        lightSumW = new Float32Array(count);
+        lightSumR = new Float32Array(count);
+        lightSumG = new Float32Array(count);
+        lightSumB = new Float32Array(count);
+        lightMapW = lw;
+        lightMapH = lh;
+        lightLastFrameKey = '';
+      }
+
+      var hasFlicker = false;
+      var flickerFactors = new Array(activeLights.length);
+      var frameKeyParts = [lw, lh, Math.round(ambientIntensity * 10000), ambientHue, blockingOn ? 'B' : 'N'];
+      for (var i = 0; i < activeLights.length; i++) {
+        var lt = activeLights[i];
+        var f = getLightFlickerFactor(lt, timeMs);
+        flickerFactors[i] = f;
+        var mode = (M && M.normalizeLightFlicker) ? M.normalizeLightFlicker(lt.flicker) : String(lt.flicker || 'standard').toLowerCase();
+        if (mode !== 'standard') hasFlicker = true;
+        frameKeyParts.push(
+          lt.id + ':' +
+          Math.round(lt.x * 1000) + ',' +
+          Math.round(lt.y * 1000) + ':' +
+          Math.round(lt.range * 100) + ':' +
+          lt.color + ':' +
+          Math.round(f * 1000)
+        );
+      }
+      var obsKey = blockingOn ? buildObstacleGeomKey(room) : '';
+      if (blockingOn) frameKeyParts.push(obsKey);
+      var frameKey = frameKeyParts.join(';');
+      if (!hasFlicker && frameKey === lightLastFrameKey) return lightMapCanvas;
+      if (hasFlicker && frameKey === lightLastFrameKey) return lightMapCanvas;
+
+      var obsGeom = blockingOn ? buildVisibilitySegmentsAndEndpoints(room) : null;
+      var ambRgb = hexToRgb01(ambientHue);
+      var baseW = ambientIntensity;
+      var baseR = ambientIntensity * ambRgb.r;
+      var baseG = ambientIntensity * ambRgb.g;
+      var baseB = ambientIntensity * ambRgb.b;
+      var totalPx = lw * lh;
+      lightSumW.fill(baseW);
+      lightSumR.fill(baseR);
+      lightSumG.fill(baseG);
+      lightSumB.fill(baseB);
+
+      // Prune deleted light ids from cache occasionally
+      if (lightFootprintCache.size > activeLights.length + 12) {
+        var liveIds = Object.create(null);
+        for (var li = 0; li < activeLights.length; li++) liveIds[activeLights[li].id] = true;
+        lightFootprintCache.forEach(function (_v, k) {
+          if (!liveIds[k]) lightFootprintCache.delete(k);
+        });
+      }
+
+      for (var ai = 0; ai < activeLights.length; ai++) {
+        var ff = flickerFactors[ai];
+        if (ff <= 0.001) continue;
+        var aLt = activeLights[ai];
+        var fp = getLightFootprint(aLt, lw, lh, cols, rows, ups, blockingOn, obsKey, obsGeom);
+        if (fp.bw <= 0 || fp.bh <= 0) continue;
+        var lRgb = hexToRgb01(aLt.color);
+        var lr = lRgb.r;
+        var lg = lRgb.g;
+        var lb = lRgb.b;
+        var fBuf = fp.buf;
+        for (var py = 0; py < fp.bh; py++) {
+          var rowBase = (fp.y0 + py) * lw + fp.x0;
+          var srcBase = py * fp.bw;
+          for (var px = 0; px < fp.bw; px++) {
+            var v = fBuf[srcBase + px];
+            if (v <= 0) continue;
+            var w = v * ff;
+            var dst = rowBase + px;
+            lightSumW[dst] += w;
+            lightSumR[dst] += w * lr;
+            lightSumG[dst] += w * lg;
+            lightSumB[dst] += w * lb;
+          }
+        }
+      }
+
+      var data = lightMapImageData.data;
+      for (var idx = 0; idx < totalPx; idx++) {
+        var sw = lightSumW[idx];
+        var o = idx * 4;
+        if (sw <= 0.0001) {
+          data[o] = 0;
+          data[o + 1] = 0;
+          data[o + 2] = 0;
+          data[o + 3] = 255;
+        } else {
+          var outI = sw > 1 ? 1 : sw;
+          var inv = outI / sw;
+          var rByte = Math.round(lightSumR[idx] * inv * 255);
+          var gByte = Math.round(lightSumG[idx] * inv * 255);
+          var bByte = Math.round(lightSumB[idx] * inv * 255);
+          data[o] = rByte > 255 ? 255 : (rByte < 0 ? 0 : rByte);
+          data[o + 1] = gByte > 255 ? 255 : (gByte < 0 ? 0 : gByte);
+          data[o + 2] = bByte > 255 ? 255 : (bByte < 0 ? 0 : bByte);
+          data[o + 3] = 255;
+        }
+      }
+      lightMapCtx.putImageData(lightMapImageData, 0, 0);
+      lightLastFrameKey = frameKey;
+      return lightMapCanvas;
+    }
+
+    function shouldShowDmLightMarkers() {
+      return state.role === 'dm' && (state.toolMode === 'light' || Boolean(state.obstacleHighlight));
+    }
+
+    function findLightsAtWorld(wx, wy) {
+      if (!shouldShowDmLightMarkers()) return [];
+      var cs = state.room.cellSize;
+      var hitRadiusPx = 18 / Math.max(0.25, state.zoom);
+      var out = [];
+      var list = state.lights || [];
+      for (var i = list.length - 1; i >= 0; i--) {
+        var lt = list[i];
+        if (!lt) continue;
+        var lx = (Number(lt.x) || 0) * cs;
+        var ly = (Number(lt.y) || 0) * cs;
+        if (Math.hypot(wx - lx, wy - ly) <= hitRadiusPx) {
+          out.push(lt);
+        }
+      }
+      return out;
+    }
     var playerViewports = Object.create(null);
     var playerViewportOrder = 0;
     var ctrlKeyHeld = false;
@@ -95,14 +813,38 @@
       if (tw <= 0 || th <= 0) return;
       var st = layerAnimState[layerKey];
       if (!st) return;
-      if (st.patternUrl !== animCfg.imageUrl || st.patternImg !== entry.img || !st.pattern) {
+      var brRaw = Number(animCfg.brightness);
+      var brightness = isFinite(brRaw) ? Math.max(-1, Math.min(1, Math.round(brRaw * 10000) / 10000)) : 0;
+      if (st.patternUrl !== animCfg.imageUrl || st.patternImg !== entry.img || st.patternBrightness !== brightness || !st.pattern) {
+        var patSource = entry.img;
+        if (Math.abs(brightness) > 0.0005 && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+          try {
+            var off = document.createElement('canvas');
+            off.width = tw;
+            off.height = th;
+            var octx = off.getContext('2d');
+            if (octx) {
+              octx.drawImage(entry.img, 0, 0, tw, th);
+              octx.globalCompositeOperation = 'source-atop';
+              octx.fillStyle = brightness < 0
+                ? 'rgba(0,0,0,' + Math.min(1, -brightness) + ')'
+                : 'rgba(255,255,255,' + Math.min(1, brightness) + ')';
+              octx.fillRect(0, 0, tw, th);
+              octx.globalCompositeOperation = 'source-over';
+              patSource = off;
+            }
+          } catch (e) {
+            patSource = entry.img;
+          }
+        }
         try {
-          st.pattern = ctx.createPattern(entry.img, 'repeat');
+          st.pattern = ctx.createPattern(patSource, 'repeat');
         } catch (e) {
           st.pattern = null;
         }
         st.patternUrl = animCfg.imageUrl;
         st.patternImg = entry.img;
+        st.patternBrightness = brightness;
       }
       if (!st.pattern) return;
 
@@ -366,36 +1108,135 @@
       return (gx + cw <= 0) || (gx >= r.gridCols) || (gy + ch <= 0) || (gy >= r.gridRows);
     }
 
-    function cellInFogRect(gx, gy, r) {
-      return gx >= r.x1 && gx <= r.x2 && gy >= r.y1 && gy <= r.y2;
+    function getRawFogPolygons(fi) {
+      if (!fi) return [];
+      if (Array.isArray(fi.polygons) && fi.polygons.length) return fi.polygons;
+      if (M && typeof M.normalizeFogPolygons === 'function') {
+        return M.normalizeFogPolygons(fi.polygons, fi.rects, state.room.gridCols, state.room.gridRows);
+      }
+      return [];
     }
 
-    function getFogRectBounds(rr, room) {
-      var cs = room.cellSize;
-      var extRaw = Number(room.fogExtend);
+    function expandFogPolygon(poly, ext, room) {
+      if (!Array.isArray(poly) || poly.length < 3) return [];
+      var maxC = room.gridCols;
+      var maxR = room.gridRows;
+      if (!(ext > 0)) {
+        return poly.map(function (pt) {
+          return { x: Math.max(0, Math.min(maxC, Number(pt.x) || 0)), y: Math.max(0, Math.min(maxR, Number(pt.y) || 0)) };
+        });
+      }
+      var n = poly.length;
+      var area2 = 0;
+      for (var i = 0; i < n; i++) {
+        var a = poly[i];
+        var b = poly[(i + 1) % n];
+        area2 += a.x * b.y - b.x * a.y;
+      }
+      var sign = area2 >= 0 ? 1 : -1;
+      var edgeNormals = [];
+      for (var e = 0; e < n; e++) {
+        var p0 = poly[e];
+        var p1 = poly[(e + 1) % n];
+        var dx = p1.x - p0.x;
+        var dy = p1.y - p0.y;
+        var len = Math.hypot(dx, dy);
+        if (len > 1e-6) {
+          edgeNormals.push({ x: (sign * dy) / len, y: (-sign * dx) / len });
+        } else {
+          edgeNormals.push({ x: 0, y: 0 });
+        }
+      }
+      var out = [];
+      for (var v = 0; v < n; v++) {
+        var nPrev = edgeNormals[(v - 1 + n) % n];
+        var nNext = edgeNormals[v];
+        var bx = nPrev.x + nNext.x;
+        var by = nPrev.y + nNext.y;
+        var bLen = Math.hypot(bx, by);
+        var ox = 0;
+        var oy = 0;
+        if (bLen > 1e-6) {
+          bx /= bLen;
+          by /= bLen;
+          var dot = bx * nNext.x + by * nNext.y;
+          var miter = Math.abs(dot) > 0.2 ? Math.min(ext * 2, ext / dot) : ext;
+          ox = bx * miter;
+          oy = by * miter;
+        } else {
+          ox = nNext.x * ext;
+          oy = nNext.y * ext;
+        }
+        out.push({
+          x: Math.max(0, Math.min(maxC, poly[v].x + ox)),
+          y: Math.max(0, Math.min(maxR, poly[v].y + oy)),
+        });
+      }
+      return out;
+    }
+
+    function getFogItemPolygons(fi, room) {
+      var raw = getRawFogPolygons(fi);
+      if (!raw.length) return [];
+      var r = room || state.room;
+      var extRaw = Number(r.fogExtend);
       var ext = (isFinite(extRaw) && extRaw > 0) ? Math.min(4, Math.round(extRaw * 100) / 100) : 0;
-      var maxW = room.gridCols * cs;
-      var maxH = room.gridRows * cs;
-      var left = Math.max(0, (rr.x1 - ext) * cs);
-      var top = Math.max(0, (rr.y1 - ext) * cs);
-      var right = Math.min(maxW, (rr.x2 + 1 + ext) * cs);
-      var bottom = Math.min(maxH, (rr.y2 + 1 + ext) * cs);
-      return {
-        x: left,
-        y: top,
-        w: Math.max(0, right - left),
-        h: Math.max(0, bottom - top),
-      };
+      var out = [];
+      for (var i = 0; i < raw.length; i++) {
+        var ep = expandFogPolygon(raw[i], ext, r);
+        if (ep.length >= 3) out.push(ep);
+      }
+      return out;
     }
 
-    function findFogItemsAtCell(gx, gy) {
+    function pointInPolygon(px, py, poly) {
+      if (!Array.isArray(poly) || poly.length < 3) return false;
+      var inside = false;
+      for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        var xi = poly[i].x, yi = poly[i].y;
+        var xj = poly[j].x, yj = poly[j].y;
+        if (((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-12) + xi)) {
+          inside = !inside;
+        }
+      }
+      return inside;
+    }
+
+    function getFogPolygonVisualCenter(poly) {
+      if (!Array.isArray(poly) || !poly.length) return { x: 0, y: 0 };
+      var n = poly.length;
+      var area2 = 0;
+      var cx = 0;
+      var cy = 0;
+      for (var i = 0; i < n; i++) {
+        var p0 = poly[i];
+        var p1 = poly[(i + 1) % n];
+        var cross = p0.x * p1.y - p1.x * p0.y;
+        area2 += cross;
+        cx += (p0.x + p1.x) * cross;
+        cy += (p0.y + p1.y) * cross;
+      }
+      if (Math.abs(area2) > 1e-5) {
+        cx /= (3 * area2);
+        cy /= (3 * area2);
+        if (pointInPolygon(cx, cy, poly)) return { x: cx, y: cy };
+      }
+      var sx = 0, sy = 0;
+      for (var k = 0; k < n; k++) { sx += poly[k].x; sy += poly[k].y; }
+      return { x: sx / n, y: sy / n };
+    }
+
+    function findFogItemsAtWorld(wx, wy) {
       var list = state.fogItems || [];
+      var cs = state.room.cellSize || 1;
+      var gx = wx / cs;
+      var gy = wy / cs;
       var matches = [];
       for (var i = list.length - 1; i >= 0; i--) {
         var fi = list[i];
-        var rects = fi.rects || [];
-        for (var j = 0; j < rects.length; j++) {
-          if (cellInFogRect(gx, gy, rects[j])) {
+        var polys = getFogItemPolygons(fi, state.room);
+        for (var j = 0; j < polys.length; j++) {
+          if (pointInPolygon(gx, gy, polys[j])) {
             matches.push(fi);
             break;
           }
@@ -404,16 +1245,16 @@
       return matches;
     }
 
-    function getCellFogFactor(gx, gy, nowMs) {
+    function getWorldPointFogFactor(gx, gy, nowMs) {
       var list = state.fogItems || [];
       var maxFactor = 0;
       for (var i = 0; i < list.length; i++) {
         var fi = list[i];
         var f = getFogItemFactor(fi, nowMs);
         if (f <= maxFactor) continue;
-        var rects = fi.rects || [];
-        for (var j = 0; j < rects.length; j++) {
-          if (cellInFogRect(gx, gy, rects[j])) {
+        var polys = getFogItemPolygons(fi, state.room);
+        for (var j = 0; j < polys.length; j++) {
+          if (pointInPolygon(gx, gy, polys[j])) {
             maxFactor = f;
             break;
           }
@@ -423,24 +1264,132 @@
       return maxFactor;
     }
 
-    function isCellUnderActiveFog(gx, gy) {
+    function isWorldPointUnderActiveFog(gx, gy) {
       var list = state.fogItems || [];
       for (var i = 0; i < list.length; i++) {
         var fi = list[i];
         if (!fi.active) continue;
-        var rects = fi.rects || [];
-        for (var j = 0; j < rects.length; j++) {
-          if (cellInFogRect(gx, gy, rects[j])) return true;
+        var polys = getFogItemPolygons(fi, state.room);
+        for (var j = 0; j < polys.length; j++) {
+          if (pointInPolygon(gx, gy, polys[j])) return true;
         }
       }
       return false;
     }
 
+    function getObstacleThicknessCells(ob, room) {
+      var r = room || state.room;
+      var ups = (M && M.normalizeUnitsPerSquare)
+        ? M.normalizeUnitsPerSquare(r && r.unitsPerSquare)
+        : (Number(r && r.unitsPerSquare) > 0 ? Number(r.unitsPerSquare) : 5);
+      var t = (ob && isFinite(Number(ob.thickness))) ? Math.max(0.01, Number(ob.thickness)) : 0.05;
+      return Math.max(0.001, t / ups);
+    }
+
+    function distPointToSegmentSq(px, py, ax, ay, bx, by) {
+      var dx = bx - ax;
+      var dy = by - ay;
+      var lenSq = dx * dx + dy * dy;
+      if (lenSq <= 1e-12) {
+        var ex = px - ax;
+        var ey = py - ay;
+        return ex * ex + ey * ey;
+      }
+      var t = ((px - ax) * dx + (py - ay) * dy) / lenSq;
+      if (t < 0) t = 0;
+      else if (t > 1) t = 1;
+      var cx = ax + t * dx;
+      var cy = ay + t * dy;
+      var rx = px - cx;
+      var ry = py - cy;
+      return rx * rx + ry * ry;
+    }
+
+    function getObstacleDistanceCells(gx, gy, ob) {
+      var pts = ob && Array.isArray(ob.points) ? ob.points : [];
+      if (pts.length < 2) return Infinity;
+      var isClosed = Boolean(ob.closed && pts.length >= 3);
+      if (isClosed && pointInPolygon(gx, gy, pts)) return 0;
+      var segCount = isClosed ? pts.length : (pts.length - 1);
+      var minDistSq = Infinity;
+      for (var i = 0; i < segCount; i++) {
+        var a = pts[i];
+        var b = pts[(i + 1) % pts.length];
+        var d2 = distPointToSegmentSq(gx, gy, a.x, a.y, b.x, b.y);
+        if (d2 < minDistSq) minDistSq = d2;
+      }
+      return Math.sqrt(minDistSq);
+    }
+
+    function findObstaclesAtWorld(wx, wy) {
+      var list = state.obstacles || [];
+      if (!list.length) return [];
+      var cs = state.room.cellSize || 64;
+      var gx = wx / cs;
+      var gy = wy / cs;
+      var minHoverCells = 14 / (cs * Math.max(0.3, state.zoom || 1));
+      var matches = [];
+      for (var i = 0; i < list.length; i++) {
+        var ob = list[i];
+        if (!ob || !Array.isArray(ob.points) || ob.points.length < 2) continue;
+        var halfThickCells = getObstacleThicknessCells(ob, state.room) / 2;
+        var tol = Math.max(minHoverCells, halfThickCells);
+        var d = getObstacleDistanceCells(gx, gy, ob);
+        if (d <= tol) {
+          matches.push({ ob: ob, dist: d });
+        }
+      }
+      matches.sort(function (a, b) { return a.dist - b.dist; });
+      return matches.map(function (m) { return m.ob; });
+    }
+
+    function tokenHitsActiveObstacle(token, gx, gy, room) {
+      var list = state.obstacles || [];
+      if (!list.length || !token) return null;
+      var r = room || state.room;
+      var sz = Math.max(1, Number(token.sizeCells) || 1);
+      var cx = gx + sz / 2;
+      var cy = gy + sz / 2;
+      var tokRadius = sz * 0.41;
+      for (var i = 0; i < list.length; i++) {
+        var ob = list[i];
+        if (!ob || ob.active === false) continue;
+        var pts = Array.isArray(ob.points) ? ob.points : [];
+        if (pts.length < 2) continue;
+        var halfThick = getObstacleThicknessCells(ob, r) / 2;
+        var hitRadius = tokRadius + halfThick;
+        var isClosed = Boolean(ob.closed && pts.length >= 3);
+        if (isClosed) {
+          if (pointInPolygon(cx, cy, pts)) return ob;
+          for (var ai = 0; ai < 8; ai++) {
+            var ang = (ai * Math.PI) / 4;
+            if (pointInPolygon(cx + Math.cos(ang) * tokRadius * 0.72, cy + Math.sin(ang) * tokRadius * 0.72, pts)) {
+              return ob;
+            }
+          }
+        }
+        var segCount = isClosed ? pts.length : (pts.length - 1);
+        var hitRadSq = hitRadius * hitRadius;
+        for (var si = 0; si < segCount; si++) {
+          var a = pts[si];
+          var b = pts[(si + 1) % pts.length];
+          if (distPointToSegmentSq(cx, cy, a.x, a.y, b.x, b.y) <= hitRadSq) {
+            return ob;
+          }
+        }
+      }
+      return null;
+    }
+
     function isTokenFullyUnderActiveFog(token) {
       var sz = Math.max(1, token.sizeCells || 1);
-      for (var dx = 0; dx < sz; dx++) {
-        for (var dy = 0; dy < sz; dy++) {
-          if (!isCellUnderActiveFog(token.gridX + dx, token.gridY + dy)) return false;
+      if (!isWorldPointUnderActiveFog(token.gridX + sz / 2, token.gridY + sz / 2)) return false;
+      var steps = Math.min(5, Math.max(3, Math.ceil(sz) + 2));
+      for (var ix = 0; ix < steps; ix++) {
+        var fx = 0.16 + (0.68 * ix) / (steps - 1);
+        for (var iy = 0; iy < steps; iy++) {
+          var fy = 0.16 + (0.68 * iy) / (steps - 1);
+          if (!isWorldPointUnderActiveFog(token.gridX + fx * sz, token.gridY + fy * sz)) return false;
         }
       }
       return true;
@@ -448,9 +1397,13 @@
 
     function isTokenFullyUnderSolidFog(token, nowMs) {
       var sz = Math.max(1, token.sizeCells || 1);
-      for (var dx = 0; dx < sz; dx++) {
-        for (var dy = 0; dy < sz; dy++) {
-          if (getCellFogFactor(token.gridX + dx, token.gridY + dy, nowMs) < 0.98) return false;
+      if (getWorldPointFogFactor(token.gridX + sz / 2, token.gridY + sz / 2, nowMs) < 0.98) return false;
+      var steps = Math.min(5, Math.max(3, Math.ceil(sz) + 2));
+      for (var ix = 0; ix < steps; ix++) {
+        var fx = 0.16 + (0.68 * ix) / (steps - 1);
+        for (var iy = 0; iy < steps; iy++) {
+          var fy = 0.16 + (0.68 * iy) / (steps - 1);
+          if (getWorldPointFogFactor(token.gridX + fx * sz, token.gridY + fy * sz, nowMs) < 0.98) return false;
         }
       }
       return true;
@@ -458,9 +1411,7 @@
 
     function isTokenCenterUnderSolidFog(token, nowMs) {
       var sz = Math.max(1, token.sizeCells || 1);
-      var cx = Math.floor(token.gridX + sz / 2);
-      var cy = Math.floor(token.gridY + sz / 2);
-      return getCellFogFactor(cx, cy, nowMs) >= 0.98;
+      return getWorldPointFogFactor(token.gridX + sz / 2, token.gridY + sz / 2, nowMs) >= 0.98;
     }
 
     function isHiddenEnemyForPlayer(token) {
@@ -471,10 +1422,12 @@
     }
 
     function findTokensAtWorld(wx, wy) {
+      var cs = state.room.cellSize || 1;
       if (isPlayerFogEnforced()) {
-        var cellX = Math.floor(wx / state.room.cellSize);
-        var cellY = Math.floor(wy / state.room.cellSize);
-        if (isCellUnderActiveFog(cellX, cellY)) return [];
+        if (isWorldPointUnderActiveFog(wx / cs, wy / cs)) return [];
+      }
+      if (state.role !== 'dm' && isVisibilityMaskEnforced()) {
+        if (!isWorldGridPointVisible(wx / cs, wy / cs)) return [];
       }
       var hits = [];
       for (var i = state.tokens.length - 1; i >= 0; i--) {
@@ -493,6 +1446,21 @@
       return findTokensAtWorld(wx, wy)[0] || null;
     }
 
+    function isItemActive(it) {
+      return !it || it.active !== false;
+    }
+
+    function canDmSeeInactiveItem(it) {
+      if (!it || isItemActive(it)) return true;
+      if (state.role !== 'dm') return false;
+      return Boolean(
+        state.obstacleHighlight ||
+        state.selectedItemId === it.id ||
+        (movingItem && movingItem.itemId === it.id) ||
+        (rotatingItem && rotatingItem.itemId === it.id)
+      );
+    }
+
     function findItemsAtWorld(wx, wy) {
       var list = state.items || [];
       var hits = [];
@@ -501,6 +1469,7 @@
         for (var i = list.length - 1; i >= 0; i--) {
           var it = list[i];
           if ((it.layer || 'floor') !== targetLayer) continue;
+          if (!isItemActive(it) && !(state.role === 'dm' && (state.obstacleHighlight || state.selectedItemId === it.id))) continue;
           var w = (it.widthCells || 1) * state.room.cellSize;
           var h = (it.heightCells || 1) * state.room.cellSize;
           var cx = it.gridX * state.room.cellSize + w / 2;
@@ -536,6 +1505,7 @@
       for (var i = 0; i < list.length; i++) {
         var it = list[i];
         if (it.layer !== 'sky') continue;
+        if (!isItemActive(it)) continue;
         var ix0 = it.gridX;
         var iy0 = it.gridY;
         var ix1 = ix0 + (it.widthCells || 1);
@@ -554,13 +1524,15 @@
       var cy = y + h / 2;
       var rot = normalizeRotation(overrideRotation !== undefined ? overrideRotation : (it.rotation || 0));
       var op = normalizeOpacity(it.opacity);
+      var isInactive = !isItemActive(it);
+      var effectiveOp = isInactive ? op * 0.28 : op;
       var entry = getImage(it.imageUrl, false);
       ctx.save();
       ctx.translate(cx, cy);
       if (rot) ctx.rotate(rot * Math.PI / 180);
-      if (op < 1) {
+      if (effectiveOp < 1) {
         ctx.save();
-        ctx.globalAlpha = ctx.globalAlpha * op;
+        ctx.globalAlpha = ctx.globalAlpha * effectiveOp;
       }
       if (entry && entry.status === 'loaded') {
         ctx.drawImage(entry.img, -w / 2, -h / 2, w, h);
@@ -578,14 +1550,14 @@
           ctx.fillText(it.name, 0, 0, Math.max(12, w - 8));
         }
       }
-      if (op < 1) ctx.restore();
+      if (effectiveOp < 1) ctx.restore();
       if (isSelected) {
         ctx.strokeStyle = '#f59e0b';
         ctx.lineWidth = 2.5 / state.zoom;
         ctx.setLineDash([6 / state.zoom, 4 / state.zoom]);
         ctx.strokeRect(-w / 2, -h / 2, w, h);
-      } else if (state.role === 'dm' && isOutsideBoard(it.gridX, it.gridY, it.widthCells || 1, it.heightCells || 1)) {
-        ctx.strokeStyle = 'rgba(148,163,184,0.75)';
+      } else if (state.role === 'dm' && (isInactive || isOutsideBoard(it.gridX, it.gridY, it.widthCells || 1, it.heightCells || 1))) {
+        ctx.strokeStyle = isInactive ? 'rgba(148,163,184,0.85)' : 'rgba(148,163,184,0.75)';
         ctx.lineWidth = 1.5 / state.zoom;
         ctx.setLineDash([5 / state.zoom, 4 / state.zoom]);
         ctx.strokeRect(-w / 2, -h / 2, w, h);
@@ -1079,6 +2051,32 @@
       return dEdge < rTok - eps;
     }
 
+    function isTokenHiddenFromPlayersForMeasure(token, nowFog, playerFogOn) {
+      if (!token || state.role === 'dm') return false;
+      var visMaskOn = isVisibilityMaskEnforced();
+      if (!playerFogOn && !visMaskOn) return false;
+      if (playerFogOn && (isTokenFullyUnderSolidFog(token, nowFog) || isTokenFullyUnderActiveFog(token))) return true;
+      var sz = Math.max(1, Number(token.sizeCells) || 1);
+      var cx = token.gridX + sz / 2;
+      var cy = token.gridY + sz / 2;
+      function isSamplePtVisible(px, py) {
+        if (playerFogOn && (getWorldPointFogFactor(px, py, nowFog) >= 0.98 || isWorldPointUnderActiveFog(px, py))) return false;
+        if (visMaskOn && !isWorldGridPointVisible(px, py)) return false;
+        return true;
+      }
+      if (isSamplePtVisible(cx, cy)) return false;
+      var r1 = sz * 0.20;
+      var r2 = sz * 0.38;
+      for (var k = 0; k < 8; k++) {
+        var ang = (k * Math.PI) / 4;
+        var ca = Math.cos(ang);
+        var sa = Math.sin(ang);
+        if (isSamplePtVisible(cx + ca * r1, cy + sa * r1)) return false;
+        if (isSamplePtVisible(cx + ca * r2, cy + sa * r2)) return false;
+      }
+      return true;
+    }
+
     function drawMeasureTokenHighlights(ctx, measures, room, nowFog, playerFogOn) {
       if (!measures || !measures.length || !state.tokens || !state.tokens.length) return;
       var invZ = Math.max(0.45, Math.min(2.4, 1 / (state.zoom || 1)));
@@ -1094,7 +2092,7 @@
           var spanCells = Math.max(1, Number(token.sizeCells) || 1);
           if (state.role !== 'dm' && isOutsideBoard(token.gridX, token.gridY, spanCells, spanCells, room)) continue;
           if (isHiddenEnemyForPlayer(token)) continue;
-          if (playerFogOn && isTokenFullyUnderSolidFog(token, nowFog)) continue;
+          if (isTokenHiddenFromPlayersForMeasure(token, nowFog, playerFogOn)) continue;
           if (!isTokenAffectedByMeasure(token, m)) continue;
           marked[token.id] = true;
           var spanPx = spanCells * room.cellSize;
@@ -1489,8 +2487,8 @@
         canvas.style.cursor = 'crosshair';
         return;
       }
-      if (appendFogItemId || state.toolMode === 'fog' || state.toolMode === 'ping' || isDrawTool(state.toolMode) || isMeasureTool(state.toolMode)) {
-        canvas.style.cursor = 'crosshair';
+      if (appendFogItemId || state.toolMode === 'fog' || state.toolMode === 'obstacle' || state.toolMode === 'light' || state.toolMode === 'ping' || isDrawTool(state.toolMode) || isMeasureTool(state.toolMode)) {
+        canvas.style.cursor = (drag && drag.mode === 'light') ? 'grabbing' : 'crosshair';
         return;
       }
       var hov = state.hoverTokenId
@@ -1546,7 +2544,7 @@
           }
         }
 
-        var boardFill = room.bgColor || (isLight ? '#ffffff' : '#000000');
+        var boardFill = room.bgColor || '#000000';
         var boardScreenRect = {
           x: state.panX,
           y: state.panY,
@@ -1567,10 +2565,23 @@
 
         var hasBgImage = Boolean(room.bgImageUrl && String(room.bgImageUrl).trim());
 
+        var activeRenderLights = getActiveRenderLights(room);
+        var hasDynamicLights = activeRenderLights.length > 0;
+        var dmAllMapLightOverride = state.role === 'dm' && (state.dmVisibilityMode || 'all_map') === 'all_map';
+        var ambientIntensityForFrame = dmAllMapLightOverride
+          ? 1
+          : ((M && M.normalizeLightIntensity) ? M.normalizeLightIntensity(room.lightIntensity) : 1);
+        var ambientHueForFrame = (M && M.normalizeLightHue) ? M.normalizeLightHue(room.lightHue) : (room.lightHue || '#ffffff');
+        var obstaclesBlockLightForFrame = (M && M.normalizeObstaclesBlockLight)
+          ? M.normalizeObstaclesBlockLight(room.obstaclesBlockLight)
+          : !(room && room.obstaclesBlockLight === false);
+
         if (hasBgImage) {
           var bgEntry = getImage(room.bgImageUrl, true);
           if (bgEntry && bgEntry.status === 'loaded') {
-            ctx.drawImage(bgEntry.img, 0, 0, bw, bh);
+            var bgLightHue = hasDynamicLights ? '#ffffff' : ambientHueForFrame;
+            var bgDrawSource = getTintedBgSource(bgEntry, room.bgImageUrl, bgLightHue) || bgEntry.img;
+            ctx.drawImage(bgDrawSource, 0, 0, bw, bh);
           } else {
             for (var gx = 0; gx < room.gridCols; gx++) {
               for (var gy = 0; gy < room.gridRows; gy++) {
@@ -1602,31 +2613,11 @@
         ctx.stroke();
         ctx.restore();
 
-        ctx.strokeStyle = isLight ? 'rgba(24,74,114,0.35)' : 'rgba(255,255,255,0.22)';
-        ctx.lineWidth = 2 / state.zoom;
-        ctx.strokeRect(0, 0, bw, bh);
-
-        // Chessboard coordinates (A,B,C... / 1,2,3...)
-        ctx.save();
-        ctx.font = '600 12px "JetBrains Mono", monospace';
-        ctx.fillStyle = isLight ? '#184a72' : 'rgba(255,255,255,0.88)';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        for (var ci = 0; ci < room.gridCols; ci++) {
-          var colStr = M.colIndexToLetters(ci);
-          var cx = (ci + 0.5) * room.cellSize;
-          ctx.fillText(colStr, cx, -14);
-          ctx.fillText(colStr, cx, bh + 14);
+        if (state.role === 'dm') {
+          ctx.strokeStyle = isLight ? 'rgba(24,74,114,0.35)' : 'rgba(255,255,255,0.22)';
+          ctx.lineWidth = 2 / state.zoom;
+          ctx.strokeRect(0, 0, bw, bh);
         }
-        for (var ri = 0; ri < room.gridRows; ri++) {
-          var rowStr = String(room.gridRows - ri);
-          var cy = (ri + 0.5) * room.cellSize;
-          ctx.textAlign = 'right';
-          ctx.fillText(rowStr, -10, cy);
-          ctx.textAlign = 'left';
-          ctx.fillText(rowStr, bw + 10, cy);
-        }
-        ctx.restore();
 
         // Drag snap preview
         if (drag && drag.mode === 'token' && drag.tokenId) {
@@ -1683,6 +2674,7 @@
         if (state.items && state.items.length > 0) {
           for (var fi = 0; fi < state.items.length; fi++) {
             var fit = state.items[fi];
+            if (!canDmSeeInactiveItem(fit)) continue;
             if (state.role !== 'dm' && isOutsideBoard(fit.gridX, fit.gridY, fit.widthCells || 1, fit.heightCells || 1, room)) continue;
             if ((fit.layer || 'floor') === 'floor') {
               var fitOut = state.role === 'dm' && isOutsideBoard(fit.gridX, fit.gridY, fit.widthCells || 1, fit.heightCells || 1, room);
@@ -1853,6 +2845,7 @@
         if (state.items && state.items.length > 0) {
           for (var ki = 0; ki < state.items.length; ki++) {
             var kit = state.items[ki];
+            if (!canDmSeeInactiveItem(kit)) continue;
             if (state.role !== 'dm' && isOutsideBoard(kit.gridX, kit.gridY, kit.widthCells || 1, kit.heightCells || 1, room)) continue;
             if (kit.layer === 'sky') {
               var kitOut = state.role === 'dm' && isOutsideBoard(kit.gridX, kit.gridY, kit.widthCells || 1, kit.heightCells || 1, room);
@@ -1999,10 +2992,96 @@
           }
         }
 
-        // Fog of War overlays (single-pass composite per fade bucket prevents double-darkening overlapping rects)
+        // Obstacles (visible to all when active; DM also sees deactivated & highlight accents when Highlight / Obstacle tool active)
+        var obsList = state.obstacles || [];
+        var obsHighlightQueue = [];
+        if (obsList.length > 0) {
+          var isDmObsView = state.role === 'dm';
+          var invZObs = 1 / Math.max(0.3, state.zoom || 1);
+          var highlightAllObs = isDmObsView && (Boolean(state.obstacleHighlight) || state.toolMode === 'obstacle');
+          var obstaclesInvisibleForFrame = (M && M.normalizeObstaclesInvisible)
+            ? M.normalizeObstaclesInvisible(room.obstaclesInvisible)
+            : Boolean(room && room.obstaclesInvisible);
+          for (var obi = 0; obi < obsList.length; obi++) {
+            var ob = obsList[obi];
+            if (!ob || !Array.isArray(ob.points) || ob.points.length < 2) continue;
+            var obActive = ob.active !== false;
+            var isSelObs = isDmObsView && state.selectedObstacleId === ob.id;
+            var showObs = (obActive && !obstaclesInvisibleForFrame) || highlightAllObs || isSelObs;
+            if (!showObs) continue;
+            var obPts = ob.points;
+            var obClosed = Boolean(ob.closed && obPts.length >= 3);
+            var obColor = /^#[0-9a-fA-F]{6}$/.test(ob.color || '') ? ob.color : '#000000';
+            var thickCells = getObstacleThicknessCells(ob, room);
+            var strokeWorld = Math.max(1.6 * invZObs, thickCells * room.cellSize);
+
+            if (obActive && !obstaclesInvisibleForFrame) {
+              ctx.save();
+              ctx.beginPath();
+              ctx.moveTo(obPts[0].x * room.cellSize, obPts[0].y * room.cellSize);
+              for (var opi = 1; opi < obPts.length; opi++) {
+                ctx.lineTo(obPts[opi].x * room.cellSize, obPts[opi].y * room.cellSize);
+              }
+              if (obClosed) ctx.closePath();
+              if (obClosed) {
+                ctx.fillStyle = obColor;
+                ctx.fill('nonzero');
+              }
+              ctx.strokeStyle = obColor;
+              ctx.lineWidth = strokeWorld;
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.stroke();
+              ctx.restore();
+            }
+
+            if (!obActive || highlightAllObs || isSelObs) {
+              obsHighlightQueue.push({
+                ob: ob,
+                obPts: obPts,
+                obClosed: obClosed,
+                obColor: obColor,
+                obActive: obActive,
+                isSelObs: isSelObs,
+                highlightAllObs: highlightAllObs,
+                strokeWorld: strokeWorld,
+                invZObs: invZObs,
+              });
+            }
+          }
+        }
+
+        // Unified Lighting Pass: blends Ambient Intensity + Hue with active Light objects
+        // (weighted-average hue, sum intensity clamped to 1, 2/3 constant + linear falloff, obstacle shadows)
+        if (hasDynamicLights) {
+          var lmCanvas = updateAndGetDynamicLightMap(
+            room,
+            activeRenderLights,
+            ambientIntensityForFrame,
+            ambientHueForFrame,
+            obstaclesBlockLightForFrame,
+            time
+          );
+          if (lmCanvas) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'multiply';
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(lmCanvas, 0, 0, bw, bh);
+            ctx.restore();
+          }
+        } else if (ambientIntensityForFrame < 0.9999) {
+          // Fast path when no Light objects are active: ambient darkness overlay (bg image already tinted)
+          ctx.save();
+          ctx.fillStyle = '#000000';
+          ctx.globalAlpha = Math.max(0, Math.min(1, 1 - ambientIntensityForFrame));
+          ctx.fillRect(0, 0, bw, bh);
+          ctx.restore();
+        }
+
+        // Fog of War overlays (single-pass composite per fade bucket prevents double-darkening overlapping polygons)
         var fogList = state.fogItems || [];
+        var isDmView = state.role === 'dm';
         if (fogList.length > 0) {
-          var isDmView = state.role === 'dm';
           var baseFogAlpha = isDmView
             ? Math.max(0, Math.min(1, Number(state.dmFogOpacity)))
             : 1;
@@ -2013,15 +3092,15 @@
               var fItem = fogList[fg];
               var fFactor = getFogItemFactor(fItem, nowFog);
               if (fFactor <= 0.001) continue;
-              var fRects = fItem.rects || [];
-              if (!fRects.length) continue;
+              var fPolys = getFogItemPolygons(fItem, room);
+              if (!fPolys.length) continue;
               var qKey = fFactor >= 0.999 ? '255' : String(Math.round(fFactor * 255));
               if (!fogBuckets[qKey]) {
                 var effAlpha = baseFogAlpha * (fFactor >= 0.999 ? 1 : fFactor);
                 fogBuckets[qKey] = { alpha: effAlpha, items: [] };
                 bucketKeys.push(qKey);
               }
-              fogBuckets[qKey].items.push(fRects);
+              fogBuckets[qKey].items.push(fPolys);
             }
             bucketKeys.sort(function (a, b) { return Number(a) - Number(b); });
             for (var bk = 0; bk < bucketKeys.length; bk++) {
@@ -2030,11 +3109,15 @@
               ctx.save();
               ctx.beginPath();
               for (var bi = 0; bi < bucket.items.length; bi++) {
-                var bRects = bucket.items[bi];
-                for (var fr = 0; fr < bRects.length; fr++) {
-                  var fb = getFogRectBounds(bRects[fr], room);
-                  if (fb.w <= 0 || fb.h <= 0) continue;
-                  ctx.rect(fb.x, fb.y, fb.w, fb.h);
+                var bPolys = bucket.items[bi];
+                for (var fp = 0; fp < bPolys.length; fp++) {
+                  var bPoly = bPolys[fp];
+                  if (!bPoly || bPoly.length < 3) continue;
+                  ctx.moveTo(bPoly[0].x * room.cellSize, bPoly[0].y * room.cellSize);
+                  for (var pv = 1; pv < bPoly.length; pv++) {
+                    ctx.lineTo(bPoly[pv].x * room.cellSize, bPoly[pv].y * room.cellSize);
+                  }
+                  ctx.closePath();
                 }
               }
               ctx.globalAlpha = bucket.alpha >= 0.999 ? 1 : bucket.alpha;
@@ -2043,73 +3126,451 @@
               ctx.restore();
             }
           }
+        }
 
-          if (isDmView && (state.toolMode === 'fog' || state.selectedFogId || appendFogItemId)) {
+        ctx.restore(); // end main world transform
+
+        // Overlay Animation: topmost ambient animated layer tiled 1:1 across the entire viewport
+        if (room.overlayAnimation) {
+          drawLayerAnimation(ctx, 'overlay', room.overlayAnimation, room, rect.width, rect.height, animDt, null);
+        }
+
+        // Obstacle-based 2D Visibility Mask (solid background color matching boardFill)
+        // Masks map, underlay/overlay animations, grid, items, tokens (partial!), fog, and active obstacle bodies inside boardScreenRect.
+        if (isVisibilityMaskEnforced()) {
+          drawVisibilityMask(ctx, room, rect.width, rect.height, dpr, boardFill, boardScreenRect);
+        }
+
+        // Post-mask world overlay pass: DM highlights/edit outlines, draft tools, pings, measurements
+        ctx.save();
+        ctx.translate(state.panX, state.panY);
+        ctx.scale(state.zoom, state.zoom);
+
+        // DM-only obstacle highlight outlines & deactivated previews (remain legible above darkness & visibility mask)
+        if (obsHighlightQueue.length > 0) {
+          for (var ohq = 0; ohq < obsHighlightQueue.length; ohq++) {
+            var hItem = obsHighlightQueue[ohq];
+            var hOb = hItem.ob;
+            var hPts = hItem.obPts;
+            var hClosed = hItem.obClosed;
+            var hColor = hItem.obColor;
+            var hActive = hItem.obActive;
+            var hSel = hItem.isSelObs;
+            var hStroke = hItem.strokeWorld;
+            var hInvZ = hItem.invZObs;
+
             ctx.save();
-            for (var fg2 = 0; fg2 < fogList.length; fg2++) {
-              var fi2 = fogList[fg2];
-              var showZone = state.toolMode === 'fog' || state.selectedFogId === fi2.id || appendFogItemId === fi2.id;
-              if (!showZone) continue;
-              var rects2 = fi2.rects || [];
-              if (!rects2.length) continue;
-              var isSelFog = state.selectedFogId === fi2.id || appendFogItemId === fi2.id;
-              ctx.strokeStyle = isSelFog
-                ? '#f59e0b'
-                : (fi2.active ? 'rgba(245,158,11,0.75)' : 'rgba(148,163,184,0.75)');
-              ctx.lineWidth = (isSelFog ? 2.5 : 1.75) / state.zoom;
-              ctx.setLineDash(fi2.active && !isSelFog ? [] : [6 / state.zoom, 4 / state.zoom]);
-              for (var fr2 = 0; fr2 < rects2.length; fr2++) {
-                var fb2 = getFogRectBounds(rects2[fr2], room);
-                ctx.strokeRect(fb2.x, fb2.y, fb2.w, fb2.h);
+            ctx.beginPath();
+            ctx.moveTo(hPts[0].x * room.cellSize, hPts[0].y * room.cellSize);
+            for (var hpi = 1; hpi < hPts.length; hpi++) {
+              ctx.lineTo(hPts[hpi].x * room.cellSize, hPts[hpi].y * room.cellSize);
+            }
+            if (hClosed) ctx.closePath();
+
+            if (!hActive) {
+              ctx.globalAlpha = 0.56;
+              if (hClosed) {
+                ctx.fillStyle = hColor;
+                ctx.save();
+                ctx.globalAlpha = 0.18;
+                ctx.fill('nonzero');
+                ctx.restore();
               }
+              ctx.strokeStyle = hColor;
+              ctx.lineWidth = Math.max(2 * hInvZ, hStroke);
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.setLineDash([7 * hInvZ, 5 * hInvZ]);
+              ctx.stroke();
               ctx.setLineDash([]);
-              var firstB = getFogRectBounds(rects2[0], room);
-              var lblX = firstB.x + 6;
-              var lblY = firstB.y + 6;
-              var stateTxt = fi2.active ? 'HIDDEN' : 'OPEN';
-              var badgeTxt = (fi2.name || 'Fog') + ' · ' + stateTxt;
+            }
+
+            if (hItem.highlightAllObs || hSel) {
+              ctx.save();
+              ctx.strokeStyle = hSel ? '#fbbf24' : (hActive ? '#fef08a' : '#94a3b8');
+              ctx.lineWidth = Math.max(2 * hInvZ, hStroke * 0.25 + 2.2 * hInvZ);
+              ctx.globalAlpha = hSel ? 0.95 : 0.72;
+              ctx.setLineDash(hActive ? [5 * hInvZ, 4 * hInvZ] : [4 * hInvZ, 4 * hInvZ]);
+              ctx.stroke();
+              ctx.setLineDash([]);
+              var bPt = hClosed ? getFogPolygonVisualCenter(hPts) : hPts[Math.floor(hPts.length / 2)];
+              var bTxt = (hOb.name || 'Obstacle') + ' · ' + (hActive ? 'ON' : 'OFF');
+              ctx.globalAlpha = 1;
               ctx.font = '700 ' + Math.max(10, Math.round(11 / Math.max(0.65, state.zoom))) + 'px "Plus Jakarta Sans", sans-serif';
-              var bw2 = ctx.measureText(badgeTxt).width + 12;
-              var bh2 = Math.max(18, Math.round(20 / Math.max(0.7, state.zoom)));
-              ctx.fillStyle = 'rgba(15,23,42,0.88)';
-              ctx.fillRect(lblX, lblY, bw2, bh2);
-              ctx.strokeStyle = isSelFog ? '#f59e0b' : (fi2.active ? '#f59e0b' : '#64748b');
-              ctx.lineWidth = 1.2 / state.zoom;
-              ctx.strokeRect(lblX, lblY, bw2, bh2);
-              ctx.fillStyle = fi2.active ? '#fde68a' : '#cbd5e1';
+              var obw = ctx.measureText(bTxt).width + 12;
+              var obh = Math.max(18, Math.round(20 / Math.max(0.7, state.zoom)));
+              var olx = Math.max(4, Math.min(bw - obw - 4, bPt.x * room.cellSize - obw / 2));
+              var oly = Math.max(4, Math.min(bh - obh - 4, bPt.y * room.cellSize - obh / 2));
+              ctx.fillStyle = 'rgba(15,23,42,0.9)';
+              ctx.fillRect(olx, oly, obw, obh);
+              ctx.strokeStyle = hSel ? '#fbbf24' : (hActive ? hColor : '#64748b');
+              ctx.lineWidth = 1.2 * hInvZ;
+              ctx.strokeRect(olx, oly, obw, obh);
+              ctx.fillStyle = hActive ? '#fde68a' : '#cbd5e1';
               ctx.textAlign = 'left';
               ctx.textBaseline = 'middle';
-              ctx.fillText(badgeTxt, lblX + 6, lblY + bh2 / 2);
+              ctx.fillText(bTxt, olx + 6, oly + obh / 2);
+              ctx.restore();
             }
             ctx.restore();
           }
         }
 
-        // Draft fog rectangle while DM drags in Fog Mode or appends to a FOGITEM
-        if (draftFog) {
-          var dx1 = Math.min(draftFog.startX, draftFog.curX);
-          var dy1 = Math.min(draftFog.startY, draftFog.curY);
-          var dx2 = Math.max(draftFog.startX, draftFog.curX);
-          var dy2 = Math.max(draftFog.startY, draftFog.curY);
-          var dfx = dx1 * room.cellSize;
-          var dfy = dy1 * room.cellSize;
-          var dfw = (dx2 - dx1 + 1) * room.cellSize;
-          var dfh = (dy2 - dy1 + 1) * room.cellSize;
+        if (fogList.length > 0 && isDmView && (state.toolMode === 'fog' || state.selectedFogId || appendFogItemId)) {
           ctx.save();
-          ctx.fillStyle = 'rgba(17,24,39,0.55)';
-          ctx.fillRect(dfx, dfy, dfw, dfh);
-          ctx.strokeStyle = '#f59e0b';
-          ctx.lineWidth = 2.5 / state.zoom;
-          ctx.setLineDash([6 / state.zoom, 4 / state.zoom]);
-          ctx.strokeRect(dfx, dfy, dfw, dfh);
-          ctx.setLineDash([]);
-          var dfLabel = (appendFogItemId ? '+ ' : 'FOG ') + M.gridToChessCoord(dx1, dy2, room.gridRows, 1) + (dx1 === dx2 && dy1 === dy2 ? '' : ':' + M.gridToChessCoord(dx2, dy1, room.gridRows, 1));
-          ctx.font = '700 12px "JetBrains Mono", monospace';
-          ctx.fillStyle = '#fde68a';
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'top';
-          ctx.fillText(dfLabel, dfx + 6, dfy + 5);
+          for (var fg2 = 0; fg2 < fogList.length; fg2++) {
+            var fi2 = fogList[fg2];
+            var showZone = state.toolMode === 'fog' || state.selectedFogId === fi2.id || appendFogItemId === fi2.id;
+            if (!showZone) continue;
+            var polys2 = getFogItemPolygons(fi2, room);
+            if (!polys2.length) continue;
+            var isSelFog = state.selectedFogId === fi2.id || appendFogItemId === fi2.id;
+            ctx.strokeStyle = isSelFog
+              ? '#f59e0b'
+              : (fi2.active ? 'rgba(245,158,11,0.75)' : 'rgba(148,163,184,0.75)');
+            ctx.lineWidth = (isSelFog ? 2.5 : 1.75) / state.zoom;
+            ctx.setLineDash(fi2.active && !isSelFog ? [] : [6 / state.zoom, 4 / state.zoom]);
+            for (var fp2 = 0; fp2 < polys2.length; fp2++) {
+              var p2 = polys2[fp2];
+              if (!p2 || p2.length < 3) continue;
+              ctx.beginPath();
+              ctx.moveTo(p2[0].x * room.cellSize, p2[0].y * room.cellSize);
+              for (var pv2 = 1; pv2 < p2.length; pv2++) {
+                ctx.lineTo(p2[pv2].x * room.cellSize, p2[pv2].y * room.cellSize);
+              }
+              ctx.closePath();
+              ctx.stroke();
+            }
+            ctx.setLineDash([]);
+            var badgePt = getFogPolygonVisualCenter(polys2[0]);
+            var stateTxt = fi2.active ? 'HIDDEN' : 'OPEN';
+            var badgeTxt = (fi2.name || 'Fog') + ' · ' + stateTxt;
+            ctx.font = '700 ' + Math.max(10, Math.round(11 / Math.max(0.65, state.zoom))) + 'px "Plus Jakarta Sans", sans-serif';
+            var bw2 = ctx.measureText(badgeTxt).width + 12;
+            var bh2 = Math.max(18, Math.round(20 / Math.max(0.7, state.zoom)));
+            var lblX = Math.max(4, Math.min(bw - bw2 - 4, badgePt.x * room.cellSize - bw2 / 2));
+            var lblY = Math.max(4, Math.min(bh - bh2 - 4, badgePt.y * room.cellSize - bh2 / 2));
+            ctx.fillStyle = 'rgba(15,23,42,0.88)';
+            ctx.fillRect(lblX, lblY, bw2, bh2);
+            ctx.strokeStyle = isSelFog ? '#f59e0b' : (fi2.active ? '#f59e0b' : '#64748b');
+            ctx.lineWidth = 1.2 / state.zoom;
+            ctx.strokeRect(lblX, lblY, bw2, bh2);
+            ctx.fillStyle = fi2.active ? '#fde68a' : '#cbd5e1';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(badgeTxt, lblX + 6, lblY + bh2 / 2);
+          }
           ctx.restore();
+        }
+
+        // Hover vertex guide & active closed-polyline draft preview for DM in Fog Mode or Append Mode
+        if (state.role === 'dm' && (draftFogPoly || (hoverFogPreview && (state.toolMode === 'fog' || appendFogItemId)))) {
+          var invZFog = 1 / Math.max(0.3, state.zoom || 1);
+          if (draftFogPoly && draftFogPoly.points.length) {
+            var dPts = draftFogPoly.points;
+            var hovPt = draftFogPoly.hoverPoint || dPts[dPts.length - 1];
+            var previewPts = dPts.slice();
+            if (!draftFogPoly.snapToStart && hovPt) {
+              var lastPlaced = dPts[dPts.length - 1];
+              if (Math.hypot(hovPt.x - lastPlaced.x, hovPt.y - lastPlaced.y) > 0.001) {
+                previewPts.push(hovPt);
+              }
+            }
+            ctx.save();
+            if (previewPts.length >= 3) {
+              ctx.beginPath();
+              ctx.moveTo(previewPts[0].x * room.cellSize, previewPts[0].y * room.cellSize);
+              for (var pvi = 1; pvi < previewPts.length; pvi++) {
+                ctx.lineTo(previewPts[pvi].x * room.cellSize, previewPts[pvi].y * room.cellSize);
+              }
+              ctx.closePath();
+              ctx.fillStyle = 'rgba(17,24,39,0.52)';
+              ctx.fill();
+            }
+            // Committed polygon edges
+            ctx.beginPath();
+            ctx.moveTo(dPts[0].x * room.cellSize, dPts[0].y * room.cellSize);
+            for (var dpi = 1; dpi < dPts.length; dpi++) {
+              ctx.lineTo(dPts[dpi].x * room.cellSize, dPts[dpi].y * room.cellSize);
+            }
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 2.4 * invZFog;
+            ctx.stroke();
+            // Rubber-band edge to cursor & tentative closing segment
+            var targetCursorPt = draftFogPoly.snapToStart ? dPts[0] : hovPt;
+            if (targetCursorPt) {
+              var lp = dPts[dPts.length - 1];
+              ctx.beginPath();
+              ctx.moveTo(lp.x * room.cellSize, lp.y * room.cellSize);
+              ctx.lineTo(targetCursorPt.x * room.cellSize, targetCursorPt.y * room.cellSize);
+              if (!draftFogPoly.snapToStart && dPts.length >= 2) {
+                ctx.lineTo(dPts[0].x * room.cellSize, dPts[0].y * room.cellSize);
+              }
+              ctx.strokeStyle = 'rgba(251,191,36,0.9)';
+              ctx.lineWidth = 1.8 * invZFog;
+              ctx.setLineDash([6 * invZFog, 4 * invZFog]);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+            // Start vertex closing ring (active once 3+ points placed)
+            var sx0 = dPts[0].x * room.cellSize;
+            var sy0 = dPts[0].y * room.cellSize;
+            if (dPts.length >= 3) {
+              ctx.beginPath();
+              ctx.arc(sx0, sy0, (draftFogPoly.snapToStart ? 9 : 7) * invZFog, 0, Math.PI * 2);
+              ctx.fillStyle = draftFogPoly.snapToStart ? 'rgba(245,158,11,0.35)' : 'rgba(15,23,42,0.75)';
+              ctx.fill();
+              ctx.strokeStyle = '#fbbf24';
+              ctx.lineWidth = (draftFogPoly.snapToStart ? 2.6 : 1.8) * invZFog;
+              ctx.stroke();
+            }
+            // Vertex nodes
+            for (var vni = 0; vni < dPts.length; vni++) {
+              ctx.beginPath();
+              ctx.arc(dPts[vni].x * room.cellSize, dPts[vni].y * room.cellSize, (vni === 0 ? 4.4 : 3.4) * invZFog, 0, Math.PI * 2);
+              ctx.fillStyle = vni === 0 ? '#fef3c7' : '#f59e0b';
+              ctx.fill();
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 1.2 * invZFog;
+              ctx.stroke();
+            }
+            // Compact status pill near start vertex
+            var statusLbl = (appendFogItemId ? '+ POLY ' : 'POLY ') + dPts.length + ' pt' + (dPts.length === 1 ? '' : 's') +
+              (dPts.length >= 3 ? (draftFogPoly.snapToStart ? ' · Click to close' : ' · Dbl-click / Enter / Click start') : ' · Click next point');
+            var fontPx = Math.max(9, Math.round(11 * invZFog));
+            ctx.font = '700 ' + fontPx + 'px "JetBrains Mono", monospace';
+            var stW = ctx.measureText(statusLbl).width + 12 * invZFog;
+            var stH = 18 * invZFog;
+            var stX = Math.max(4, Math.min(bw - stW - 4, sx0 + 10 * invZFog));
+            var stY = Math.max(4, sy0 - stH - 8 * invZFog);
+            ctx.fillStyle = 'rgba(15,23,42,0.9)';
+            ctx.fillRect(stX, stY, stW, stH);
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 1 * invZFog;
+            ctx.strokeRect(stX, stY, stW, stH);
+            ctx.fillStyle = '#fde68a';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(statusLbl, stX + 6 * invZFog, stY + stH / 2);
+            ctx.restore();
+          } else if (hoverFogPreview && (state.toolMode === 'fog' || appendFogItemId)) {
+            ctx.save();
+            var hpx = hoverFogPreview.x * room.cellSize;
+            var hpy = hoverFogPreview.y * room.cellSize;
+            ctx.beginPath();
+            ctx.arc(hpx, hpy, 4.5 * invZFog, 0, Math.PI * 2);
+            ctx.fillStyle = state.fogGridSnap !== false ? '#f59e0b' : '#38bdf8';
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.4 * invZFog;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // Hover vertex guide & active open/closed obstacle polyline draft preview for DM in Obstacle Mode
+        if (state.role === 'dm' && (draftObstaclePoly || (hoverObstaclePreview && state.toolMode === 'obstacle'))) {
+          var invZObD = 1 / Math.max(0.3, state.zoom || 1);
+          if (draftObstaclePoly && draftObstaclePoly.points.length) {
+            var odPts = draftObstaclePoly.points;
+            var ohovPt = draftObstaclePoly.hoverPoint || odPts[odPts.length - 1];
+            var opreviewPts = odPts.slice();
+            if (!draftObstaclePoly.snapToStart && ohovPt) {
+              var olastPlaced = odPts[odPts.length - 1];
+              if (Math.hypot(ohovPt.x - olastPlaced.x, ohovPt.y - olastPlaced.y) > 0.001) {
+                opreviewPts.push(ohovPt);
+              }
+            }
+            ctx.save();
+            if (draftObstaclePoly.snapToStart && odPts.length >= 3) {
+              ctx.beginPath();
+              ctx.moveTo(odPts[0].x * room.cellSize, odPts[0].y * room.cellSize);
+              for (var opvi = 1; opvi < odPts.length; opvi++) {
+                ctx.lineTo(odPts[opvi].x * room.cellSize, odPts[opvi].y * room.cellSize);
+              }
+              ctx.closePath();
+              ctx.fillStyle = 'rgba(239,68,68,0.28)';
+              ctx.fill();
+            }
+            // Committed polyline edges
+            ctx.beginPath();
+            ctx.moveTo(odPts[0].x * room.cellSize, odPts[0].y * room.cellSize);
+            for (var odpi = 1; odpi < odPts.length; odpi++) {
+              ctx.lineTo(odPts[odpi].x * room.cellSize, odPts[odpi].y * room.cellSize);
+            }
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 2.6 * invZObD;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+            // Rubber-band edge to cursor
+            var otargetPt = draftObstaclePoly.snapToStart ? odPts[0] : ohovPt;
+            if (otargetPt) {
+              var olp = odPts[odPts.length - 1];
+              ctx.beginPath();
+              ctx.moveTo(olp.x * room.cellSize, olp.y * room.cellSize);
+              ctx.lineTo(otargetPt.x * room.cellSize, otargetPt.y * room.cellSize);
+              ctx.strokeStyle = 'rgba(248,113,113,0.92)';
+              ctx.lineWidth = 1.9 * invZObD;
+              ctx.setLineDash([6 * invZObD, 4 * invZObD]);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+            // Start vertex magnetic close ring (3+ pts closes polygon)
+            var osx0 = odPts[0].x * room.cellSize;
+            var osy0 = odPts[0].y * room.cellSize;
+            if (odPts.length >= 3) {
+              ctx.beginPath();
+              ctx.arc(osx0, osy0, (draftObstaclePoly.snapToStart ? 9 : 7) * invZObD, 0, Math.PI * 2);
+              ctx.fillStyle = draftObstaclePoly.snapToStart ? 'rgba(239,68,68,0.35)' : 'rgba(15,23,42,0.75)';
+              ctx.fill();
+              ctx.strokeStyle = '#fca5a5';
+              ctx.lineWidth = (draftObstaclePoly.snapToStart ? 2.6 : 1.8) * invZObD;
+              ctx.stroke();
+            }
+            // Vertex nodes
+            for (var ovni = 0; ovni < odPts.length; ovni++) {
+              ctx.beginPath();
+              ctx.arc(odPts[ovni].x * room.cellSize, odPts[ovni].y * room.cellSize, (ovni === 0 ? 4.4 : 3.4) * invZObD, 0, Math.PI * 2);
+              ctx.fillStyle = ovni === 0 ? '#fee2e2' : '#ef4444';
+              ctx.fill();
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 1.2 * invZObD;
+              ctx.stroke();
+            }
+            // Compact status pill
+            var oStatusLbl = 'OBSTACLE ' + odPts.length + ' pt' + (odPts.length === 1 ? '' : 's') +
+              (odPts.length >= 3
+                ? (draftObstaclePoly.snapToStart ? ' · Click to finish CLOSED' : ' · Dbl-click/Enter = Open · Start pt = Closed')
+                : (odPts.length >= 2 ? ' · Dbl-click/Enter = Open · Click more' : ' · Click next point'));
+            var oFontPx = Math.max(9, Math.round(11 * invZObD));
+            ctx.font = '700 ' + oFontPx + 'px "JetBrains Mono", monospace';
+            var ostW = ctx.measureText(oStatusLbl).width + 12 * invZObD;
+            var ostH = 18 * invZObD;
+            var ostX = Math.max(4, Math.min(bw - ostW - 4, osx0 + 10 * invZObD));
+            var ostY = Math.max(4, osy0 - ostH - 8 * invZObD);
+            ctx.fillStyle = 'rgba(15,23,42,0.92)';
+            ctx.fillRect(ostX, ostY, ostW, ostH);
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 1 * invZObD;
+            ctx.strokeRect(ostX, ostY, ostW, ostH);
+            ctx.fillStyle = '#fecaca';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(oStatusLbl, ostX + 6 * invZObD, ostY + ostH / 2);
+            ctx.restore();
+          } else if (hoverObstaclePreview && state.toolMode === 'obstacle') {
+            ctx.save();
+            var ohx = hoverObstaclePreview.x * room.cellSize;
+            var ohy = hoverObstaclePreview.y * room.cellSize;
+            ctx.beginPath();
+            ctx.arc(ohx, ohy, 4.5 * invZObD, 0, Math.PI * 2);
+            ctx.fillStyle = state.fogGridSnap !== false ? '#ef4444' : '#38bdf8';
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.4 * invZObD;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // DM-only Light point markers (visible only in Light mode or when Highlight for DM is ON)
+        if (shouldShowDmLightMarkers()) {
+          var dmLights = state.lights || [];
+          var upsMarker = (M && M.normalizeUnitsPerSquare) ? M.normalizeUnitsPerSquare(room && room.unitsPerSquare) : (Number(room && room.unitsPerSquare) || 5);
+          var invZL = 1 / Math.max(0.25, state.zoom);
+          for (var lmi = 0; lmi < dmLights.length; lmi++) {
+            var mLt = dmLights[lmi];
+            if (!mLt) continue;
+            var isDragLt = drag && drag.mode === 'light' && drag.lightId === mLt.id;
+            var mx = (isDragLt ? drag.targetX : (Number(mLt.x) || 0)) * room.cellSize;
+            var my = (isDragLt ? drag.targetY : (Number(mLt.y) || 0)) * room.cellSize;
+            var mActive = mLt.active !== false;
+            var mColor = (M && M.normalizeLightHue) ? M.normalizeLightHue(mLt.color) : (mLt.color || '#ffffff');
+            var mRangePx = ((Number(mLt.range) || (upsMarker * 6)) / upsMarker) * room.cellSize;
+            var isSelLt = state.selectedLightId === mLt.id || isDragLt;
+
+            ctx.save();
+            // Range ring in Light mode or when selected/dragging
+            if (state.toolMode === 'light' || isSelLt) {
+              ctx.beginPath();
+              ctx.arc(mx, my, mRangePx, 0, Math.PI * 2);
+              ctx.strokeStyle = mActive ? mColor : 'rgba(148,163,184,0.55)';
+              ctx.globalAlpha = isSelLt ? 0.72 : (mActive ? 0.42 : 0.24);
+              ctx.lineWidth = (isSelLt ? 1.8 : 1.2) * invZL;
+              ctx.setLineDash([6 * invZL, 5 * invZL]);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+
+            // Outer glow ring for active lights
+            var mr = (isSelLt ? 12 : 10) * invZL;
+            ctx.globalAlpha = 1;
+            if (mActive) {
+              ctx.beginPath();
+              ctx.arc(mx, my, mr * 1.5, 0, Math.PI * 2);
+              ctx.fillStyle = mColor;
+              ctx.globalAlpha = 0.28;
+              ctx.fill();
+              ctx.globalAlpha = 1;
+            }
+
+            // Marker circle
+            ctx.beginPath();
+            ctx.arc(mx, my, mr, 0, Math.PI * 2);
+            ctx.fillStyle = mActive ? mColor : 'rgba(30,41,59,0.9)';
+            ctx.fill();
+            ctx.lineWidth = (isSelLt ? 2.4 : 1.6) * invZL;
+            ctx.strokeStyle = mActive ? '#0f172a' : 'rgba(203,213,225,0.75)';
+            if (!mActive) ctx.setLineDash([3 * invZL, 2.5 * invZL]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Subtle inner sun/bulb glyph + rays
+            ctx.beginPath();
+            ctx.arc(mx, my, mr * 0.34, 0, Math.PI * 2);
+            ctx.fillStyle = mActive ? '#0f172a' : 'rgba(148,163,184,0.8)';
+            ctx.fill();
+            if (mActive) {
+              ctx.strokeStyle = '#0f172a';
+              ctx.lineWidth = 1.15 * invZL;
+              for (var ryi = 0; ryi < 6; ryi++) {
+                var rAng = (ryi * Math.PI) / 3;
+                ctx.beginPath();
+                ctx.moveTo(mx + Math.cos(rAng) * mr * 0.5, my + Math.sin(rAng) * mr * 0.5);
+                ctx.lineTo(mx + Math.cos(rAng) * mr * 0.72, my + Math.sin(rAng) * mr * 0.72);
+                ctx.stroke();
+              }
+            }
+
+            // Compact label
+            var lblText = (mLt.name || 'Light') + (mActive ? '' : ' (OFF)');
+            ctx.font = '600 ' + Math.round(10.5 * invZL) + 'px "Plus Jakarta Sans", system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            var lTw = ctx.measureText(lblText).width;
+            var lPadX = 4 * invZL;
+            var lBy = my + mr + 4 * invZL;
+            ctx.fillStyle = 'rgba(15,23,42,0.84)';
+            ctx.fillRect(mx - lTw / 2 - lPadX, lBy - 1 * invZL, lTw + lPadX * 2, 13.5 * invZL);
+            ctx.fillStyle = mActive ? '#f8fafc' : '#94a3b8';
+            ctx.fillText(lblText, mx, lBy);
+            ctx.restore();
+          }
+
+          if (hoverLightPreview && state.toolMode === 'light' && !drag) {
+            ctx.save();
+            var lhx = hoverLightPreview.x * room.cellSize;
+            var lhy = hoverLightPreview.y * room.cellSize;
+            ctx.beginPath();
+            ctx.arc(lhx, lhy, 5 * invZL, 0, Math.PI * 2);
+            ctx.fillStyle = state.fogGridSnap !== false ? '#f59e0b' : '#38bdf8';
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.4 * invZL;
+            ctx.stroke();
+            ctx.restore();
+          }
         }
 
         // Animated map pings (visible to all players and DM; masked under active fog for players)
@@ -2118,7 +3579,8 @@
           pings = pings.filter(function (pg) { return nowPing - pg.startedAt < PING_DURATION; });
           for (var pi = 0; pi < pings.length; pi++) {
             var pg = pings[pi];
-            if (playerFogOn && isCellUnderActiveFog(Math.floor(pg.col), Math.floor(pg.row))) continue;
+            if (playerFogOn && isWorldPointUnderActiveFog(pg.col, pg.row)) continue;
+            if (state.role !== 'dm' && isVisibilityMaskEnforced() && !isWorldGridPointVisible(pg.col, pg.row)) continue;
             var age = (nowPing - pg.startedAt) / PING_DURATION;
             var px = pg.col * room.cellSize;
             var py = pg.row * room.cellSize;
@@ -2192,12 +3654,7 @@
           }
         }
 
-        ctx.restore(); // end world transform
-
-        // Overlay Animation: topmost animated layer tiled 1:1 across the entire viewport
-        if (room.overlayAnimation) {
-          drawLayerAnimation(ctx, 'overlay', room.overlayAnimation, room, rect.width, rect.height, animDt, null);
-        }
+        ctx.restore(); // end post-mask world overlay transform
 
         // DM view: live tracked player display viewport rectangles (screen space)
         if (state.role === 'dm') {
@@ -2255,8 +3712,13 @@
       }
       var iw = mit.widthCells || 1;
       var ih = mit.heightCells || 1;
-      var gx = Math.floor(wx / state.room.cellSize - (iw - 1) / 2);
-      var gy = Math.floor(wy / state.room.cellSize - (ih - 1) / 2);
+      var snapOn = state.room.gridSnap !== false && state.fogGridSnap !== false;
+      var gx = snapOn
+        ? Math.floor(wx / state.room.cellSize - (iw - 1) / 2)
+        : Math.round((wx / state.room.cellSize - iw / 2) * 100) / 100;
+      var gy = snapOn
+        ? Math.floor(wy / state.room.cellSize - (ih - 1) / 2)
+        : Math.round((wy / state.room.cellSize - ih / 2) * 100) / 100;
       if (state.role === 'dm') {
         movingItem.targetGridX = Math.max(-50, Math.min(state.room.gridCols + 50, gx));
         movingItem.targetGridY = Math.max(-50, Math.min(state.room.gridRows + 50, gy));
@@ -2307,10 +3769,104 @@
       return true;
     }
 
-    function cancelAppendFogRect() {
-      if (!appendFogItemId && !draftFog) return false;
+    function computeFogPointAtClient(clientX, clientY) {
+      var w = clientToWorld(clientX, clientY);
+      var cs = state.room.cellSize || 1;
+      var gx = Math.max(0, Math.min(state.room.gridCols, w.x / cs));
+      var gy = Math.max(0, Math.min(state.room.gridRows, w.y / cs));
+      if (state.fogGridSnap !== false) {
+        gx = Math.round(gx);
+        gy = Math.round(gy);
+      } else {
+        gx = Math.round(gx * 1000) / 1000;
+        gy = Math.round(gy * 1000) / 1000;
+      }
+      return { x: gx, y: gy };
+    }
+
+    function isNearDraftStart(clientX, clientY) {
+      if (!draftFogPoly || draftFogPoly.points.length < 3) return false;
+      var rect = canvas.getBoundingClientRect();
+      var p0 = draftFogPoly.points[0];
+      var sx = rect.left + p0.x * state.room.cellSize * state.zoom + state.panX;
+      var sy = rect.top + p0.y * state.room.cellSize * state.zoom + state.panY;
+      return Math.hypot(clientX - sx, clientY - sy) <= 13;
+    }
+
+    function polygonSignedArea2(pts) {
+      var s = 0;
+      for (var i = 0; i < pts.length; i++) {
+        var a = pts[i];
+        var b = pts[(i + 1) % pts.length];
+        s += a.x * b.y - b.x * a.y;
+      }
+      return s;
+    }
+
+    function finalizeDraftFogPoly(clientX, clientY) {
+      if (!draftFogPoly) return false;
+      var pts = draftFogPoly.points.slice();
+      if (pts.length < 3 || Math.abs(polygonSignedArea2(pts)) < 0.0005) {
+        draftFogPoly = null;
+        if (appendFogItemId) appendFogItemId = null;
+        updateCursor();
+        return false;
+      }
+      var targetAppendId = appendFogItemId;
+      draftFogPoly = null;
+      if (targetAppendId) {
+        appendFogItemId = null;
+        updateCursor();
+        if (options.onAppendFogPolygon) options.onAppendFogPolygon(targetAppendId, pts);
+        return true;
+      }
+      updateCursor();
+      if (options.onCreateFogPolygon) {
+        options.onCreateFogPolygon(pts, clientX, clientY);
+      }
+      return true;
+    }
+
+    function isNearObstacleDraftStart(clientX, clientY) {
+      if (!draftObstaclePoly || draftObstaclePoly.points.length < 3) return false;
+      var rect = canvas.getBoundingClientRect();
+      var p0 = draftObstaclePoly.points[0];
+      var sx = rect.left + p0.x * state.room.cellSize * state.zoom + state.panX;
+      var sy = rect.top + p0.y * state.room.cellSize * state.zoom + state.panY;
+      return Math.hypot(clientX - sx, clientY - sy) <= 13;
+    }
+
+    function finalizeDraftObstaclePoly(isClosed, clientX, clientY) {
+      if (!draftObstaclePoly) return false;
+      var pts = draftObstaclePoly.points.slice();
+      var closed = Boolean(isClosed && pts.length >= 3);
+      if (pts.length < 2) {
+        draftObstaclePoly = null;
+        updateCursor();
+        return false;
+      }
+      if (closed && Math.abs(polygonSignedArea2(pts)) < 0.0005) {
+        closed = false;
+      }
+      draftObstaclePoly = null;
+      updateCursor();
+      if (options.onCreateObstacle) {
+        options.onCreateObstacle({ points: pts, closed: closed }, clientX, clientY);
+      }
+      return true;
+    }
+
+    function cancelDraftObstacle() {
+      if (!draftObstaclePoly) return false;
+      draftObstaclePoly = null;
+      updateCursor();
+      return true;
+    }
+
+    function cancelAppendFogPolygon() {
+      if (!appendFogItemId && !draftFogPoly) return false;
       appendFogItemId = null;
-      draftFog = null;
+      draftFogPoly = null;
       updateCursor();
       return true;
     }
@@ -2322,10 +3878,47 @@
           updateCursor();
         }
       }
+      var tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
+      var isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable);
+      if (!isTyping && draftFogPoly) {
+        if (e.key === 'Enter' && draftFogPoly.points.length >= 3) {
+          e.preventDefault();
+          finalizeDraftFogPoly(draftFogPoly.lastClickClientX || 240, draftFogPoly.lastClickClientY || 240);
+          return;
+        }
+        if (e.key === 'Backspace') {
+          e.preventDefault();
+          if (draftFogPoly.points.length > 1) {
+            draftFogPoly.points.pop();
+            draftFogPoly.snapToStart = false;
+          } else {
+            draftFogPoly = null;
+          }
+          return;
+        }
+      }
+      if (!isTyping && draftObstaclePoly) {
+        if (e.key === 'Enter' && draftObstaclePoly.points.length >= 2) {
+          e.preventDefault();
+          finalizeDraftObstaclePoly(false, draftObstaclePoly.lastClickClientX || 240, draftObstaclePoly.lastClickClientY || 240);
+          return;
+        }
+        if (e.key === 'Backspace') {
+          e.preventDefault();
+          if (draftObstaclePoly.points.length > 1) {
+            draftObstaclePoly.points.pop();
+            draftObstaclePoly.snapToStart = false;
+          } else {
+            draftObstaclePoly = null;
+          }
+          return;
+        }
+      }
       if (e.key === 'Escape') {
         if (movingItem) cancelMovingItem();
         if (rotatingItem) cancelRotatingItem();
-        if (appendFogItemId || draftFog) cancelAppendFogRect();
+        if (appendFogItemId || draftFogPoly) cancelAppendFogPolygon();
+        if (draftObstaclePoly) cancelDraftObstacle();
         if (activeMeasure) clearActiveMeasure(true);
       }
     }
@@ -2433,25 +4026,163 @@
           return;
         }
       }
-      if (state.role === 'dm' && (appendFogItemId || state.toolMode === 'fog')) {
-        if (e.button === 2 && appendFogItemId) {
-          cancelFogAt = Date.now();
-          cancelAppendFogRect();
-          return;
+      if (state.role === 'dm' && (appendFogItemId || state.toolMode === 'fog') && !e.shiftKey) {
+        if (e.button === 2) {
+          if (draftFogPoly) {
+            cancelFogAt = Date.now();
+            if (draftFogPoly.points.length > 1) {
+              draftFogPoly.points.pop();
+              draftFogPoly.snapToStart = false;
+            } else {
+              draftFogPoly = null;
+            }
+            return;
+          }
+          if (appendFogItemId) {
+            cancelFogAt = Date.now();
+            cancelAppendFogPolygon();
+            return;
+          }
         }
         if (e.button === 0) {
-          try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-          var fInfo = computeCellAtClient(e.clientX, e.clientY);
-          draftFog = {
-            startX: fInfo.gridX,
-            startY: fInfo.gridY,
-            curX: fInfo.gridX,
-            curY: fInfo.gridY,
-            startClientX: e.clientX,
-            startClientY: e.clientY,
-            hasDragged: false,
-          };
+          panAnim = null;
+          var fp = computeFogPointAtClient(e.clientX, e.clientY);
+          var fWorld = clientToWorld(e.clientX, e.clientY);
+          if (!draftFogPoly) {
+            if (!appendFogItemId && !e.ctrlKey) {
+              var hitFogsDown = findFogItemsAtWorld(fWorld.x, fWorld.y);
+              if (hitFogsDown.length > 0 && options.onToggleFog) {
+                options.onToggleFog(hitFogsDown[0].id);
+                return;
+              }
+            }
+            draftFogPoly = {
+              points: [{ x: fp.x, y: fp.y }],
+              hoverPoint: { x: fp.x, y: fp.y },
+              snapToStart: false,
+              lastClickAt: performance.now(),
+              lastClickClientX: e.clientX,
+              lastClickClientY: e.clientY,
+            };
+            updateCursor();
+            return;
+          }
+          if (isNearDraftStart(e.clientX, e.clientY)) {
+            finalizeDraftFogPoly(e.clientX, e.clientY);
+            return;
+          }
+          var nowClick = performance.now();
+          var isDbl = (nowClick - draftFogPoly.lastClickAt) < 340 &&
+            Math.hypot(e.clientX - draftFogPoly.lastClickClientX, e.clientY - draftFogPoly.lastClickClientY) < 9;
+          if (isDbl) {
+            if (draftFogPoly.points.length >= 3) {
+              finalizeDraftFogPoly(e.clientX, e.clientY);
+            }
+            return;
+          }
+          var lastPt = draftFogPoly.points[draftFogPoly.points.length - 1];
+          if (Math.hypot(fp.x - lastPt.x, fp.y - lastPt.y) >= 0.002) {
+            draftFogPoly.points.push({ x: fp.x, y: fp.y });
+          }
+          draftFogPoly.hoverPoint = { x: fp.x, y: fp.y };
+          draftFogPoly.snapToStart = false;
+          draftFogPoly.lastClickAt = nowClick;
+          draftFogPoly.lastClickClientX = e.clientX;
+          draftFogPoly.lastClickClientY = e.clientY;
           updateCursor();
+          return;
+        }
+      }
+      if (state.role === 'dm' && state.toolMode === 'obstacle' && !e.shiftKey) {
+        if (e.button === 2) {
+          if (draftObstaclePoly) {
+            cancelObstacleAt = Date.now();
+            if (draftObstaclePoly.points.length > 1) {
+              draftObstaclePoly.points.pop();
+              draftObstaclePoly.snapToStart = false;
+            } else {
+              draftObstaclePoly = null;
+            }
+            updateCursor();
+            return;
+          }
+        }
+        if (e.button === 0) {
+          panAnim = null;
+          var op = computeFogPointAtClient(e.clientX, e.clientY);
+          var oWorld = clientToWorld(e.clientX, e.clientY);
+          if (!draftObstaclePoly) {
+            if (!e.ctrlKey) {
+              var hitObsDown = findObstaclesAtWorld(oWorld.x, oWorld.y);
+              if (hitObsDown.length > 0 && options.onToggleObstacle) {
+                options.onToggleObstacle(hitObsDown[0].id);
+                return;
+              }
+            }
+            draftObstaclePoly = {
+              points: [{ x: op.x, y: op.y }],
+              hoverPoint: { x: op.x, y: op.y },
+              snapToStart: false,
+              lastClickAt: performance.now(),
+              lastClickClientX: e.clientX,
+              lastClickClientY: e.clientY,
+            };
+            updateCursor();
+            return;
+          }
+          if (isNearObstacleDraftStart(e.clientX, e.clientY)) {
+            finalizeDraftObstaclePoly(true, e.clientX, e.clientY);
+            return;
+          }
+          var nowObClick = performance.now();
+          var isObDbl = (nowObClick - draftObstaclePoly.lastClickAt) < 340 &&
+            Math.hypot(e.clientX - draftObstaclePoly.lastClickClientX, e.clientY - draftObstaclePoly.lastClickClientY) < 9;
+          if (isObDbl) {
+            if (draftObstaclePoly.points.length >= 2) {
+              finalizeDraftObstaclePoly(false, e.clientX, e.clientY);
+            }
+            return;
+          }
+          var lastObPt = draftObstaclePoly.points[draftObstaclePoly.points.length - 1];
+          if (Math.hypot(op.x - lastObPt.x, op.y - lastObPt.y) >= 0.002) {
+            draftObstaclePoly.points.push({ x: op.x, y: op.y });
+          }
+          draftObstaclePoly.hoverPoint = { x: op.x, y: op.y };
+          draftObstaclePoly.snapToStart = false;
+          draftObstaclePoly.lastClickAt = nowObClick;
+          draftObstaclePoly.lastClickClientX = e.clientX;
+          draftObstaclePoly.lastClickClientY = e.clientY;
+          updateCursor();
+          return;
+        }
+      }
+      if (state.role === 'dm' && state.toolMode === 'light' && !e.shiftKey) {
+        if (e.button === 0) {
+          panAnim = null;
+          var lw = clientToWorld(e.clientX, e.clientY);
+          var hitLts = findLightsAtWorld(lw.x, lw.y);
+          if (hitLts.length > 0) {
+            var pickLt = hitLts[0];
+            drag = {
+              mode: 'light',
+              lightId: pickLt.id,
+              startClientX: e.clientX,
+              startClientY: e.clientY,
+              startX: Number(pickLt.x) || 0,
+              startY: Number(pickLt.y) || 0,
+              targetX: Number(pickLt.x) || 0,
+              targetY: Number(pickLt.y) || 0,
+              hasMoved: false,
+            };
+            state.selectedLightId = pickLt.id;
+            try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+            updateCursor();
+            return;
+          }
+          var lpt = computeFogPointAtClient(e.clientX, e.clientY);
+          if (options.onCreateLightPoint) {
+            options.onCreateLightPoint(lpt.x, lpt.y, e.clientX, e.clientY);
+          }
           return;
         }
       }
@@ -2556,8 +4287,12 @@
             tokens: lpTokens,
             item: state.toolMode === 'fog' ? null : (lpItems[0] || null),
             items: lpItems,
-            fogItems: findFogItemsAtCell(info.gridX, info.gridY),
+            fogItems: findFogItemsAtWorld(info.world.x, info.world.y),
             fogMode: state.toolMode === 'fog',
+            obstacles: findObstaclesAtWorld(info.world.x, info.world.y),
+            obstacleMode: state.toolMode === 'obstacle',
+            lights: findLightsAtWorld(info.world.x, info.world.y),
+            lightMode: state.toolMode === 'light',
           });
         }, 480);
       }
@@ -2661,15 +4396,32 @@
         updateCursor();
         return;
       }
-      if (draftFog) {
-        var fGx = Math.max(0, Math.min(Math.max(0, state.room.gridCols - 1), Math.floor(w.x / state.room.cellSize)));
-        var fGy = Math.max(0, Math.min(Math.max(0, state.room.gridRows - 1), Math.floor(w.y / state.room.cellSize)));
-        draftFog.curX = fGx;
-        draftFog.curY = fGy;
-        if (Math.hypot(e.clientX - draftFog.startClientX, e.clientY - draftFog.startClientY) > 6 || fGx !== draftFog.startX || fGy !== draftFog.startY) {
-          draftFog.hasDragged = true;
-        }
+      if (draftFogPoly) {
+        var dfp = computeFogPointAtClient(e.clientX, e.clientY);
+        draftFogPoly.hoverPoint = dfp;
+        draftFogPoly.snapToStart = isNearDraftStart(e.clientX, e.clientY);
         return;
+      }
+      if (state.role === 'dm' && (state.toolMode === 'fog' || appendFogItemId)) {
+        hoverFogPreview = computeFogPointAtClient(e.clientX, e.clientY);
+      } else {
+        hoverFogPreview = null;
+      }
+      if (draftObstaclePoly) {
+        var dop = computeFogPointAtClient(e.clientX, e.clientY);
+        draftObstaclePoly.hoverPoint = dop;
+        draftObstaclePoly.snapToStart = isNearObstacleDraftStart(e.clientX, e.clientY);
+        return;
+      }
+      if (state.role === 'dm' && state.toolMode === 'obstacle') {
+        hoverObstaclePreview = computeFogPointAtClient(e.clientX, e.clientY);
+      } else {
+        hoverObstaclePreview = null;
+      }
+      if (state.role === 'dm' && state.toolMode === 'light') {
+        hoverLightPreview = computeFogPointAtClient(e.clientX, e.clientY);
+      } else {
+        hoverLightPreview = null;
       }
       if (draftShape) {
         draftShape.x2 = Math.max(0, Math.min(state.room.gridCols, w.x / state.room.cellSize));
@@ -2722,6 +4474,10 @@
           drag.targetGridX = Math.max(0, Math.min(maxX, nextTX));
           drag.targetGridY = Math.max(0, Math.min(maxY, nextTY));
         }
+      } else if (drag.mode === 'light' && drag.lightId) {
+        var lMovePt = computeFogPointAtClient(e.clientX, e.clientY);
+        drag.targetX = lMovePt.x;
+        drag.targetY = lMovePt.y;
       }
     }
 
@@ -2749,35 +4505,6 @@
         }
         return;
       }
-      if (draftFog) {
-        var df = draftFog;
-        draftFog = null;
-        var targetAppendId = appendFogItemId;
-        var rect = {
-          x1: Math.min(df.startX, df.curX),
-          y1: Math.min(df.startY, df.curY),
-          x2: Math.max(df.startX, df.curX),
-          y2: Math.max(df.startY, df.curY),
-        };
-        if (targetAppendId) {
-          appendFogItemId = null;
-          updateCursor();
-          if (options.onAppendFogRect) options.onAppendFogRect(targetAppendId, rect);
-          return;
-        }
-        updateCursor();
-        if (!df.hasDragged) {
-          var hitFogs = findFogItemsAtCell(df.startX, df.startY);
-          if (hitFogs.length > 0 && options.onToggleFog) {
-            options.onToggleFog(hitFogs[0].id);
-            return;
-          }
-        }
-        if (options.onCreateFogRect) {
-          options.onCreateFogRect(rect, e.clientX, e.clientY);
-        }
-        return;
-      }
       if (draftShape) {
         var fin = draftShape;
         draftShape = null;
@@ -2795,8 +4522,28 @@
       if (d.mode === 'token' && d.tokenId && d.hasMoved) {
         var tok = state.tokens.find(function (t) { return t.id === d.tokenId; });
         if (tok && (tok.gridX !== d.targetGridX || tok.gridY !== d.targetGridY)) {
+          if (state.role !== 'dm' && tokenHitsActiveObstacle(tok, d.targetGridX, d.targetGridY, state.room)) {
+            if (options.onBlockedByObstacle) options.onBlockedByObstacle(tok);
+            return;
+          }
           options.onMoveToken(d.tokenId, d.targetGridX, d.targetGridY);
         }
+      } else if (d.mode === 'light' && d.lightId && d.hasMoved) {
+        if (options.onMoveLight && (d.startX !== d.targetX || d.startY !== d.targetY)) {
+          options.onMoveLight(d.lightId, d.targetX, d.targetY);
+        }
+      }
+    }
+
+    function onDblClick(e) {
+      if (state.role === 'dm' && draftFogPoly && draftFogPoly.points.length >= 3) {
+        e.preventDefault();
+        finalizeDraftFogPoly(e.clientX, e.clientY);
+        return;
+      }
+      if (state.role === 'dm' && draftObstaclePoly && draftObstaclePoly.points.length >= 2) {
+        e.preventDefault();
+        finalizeDraftObstaclePoly(false, e.clientX, e.clientY);
       }
     }
 
@@ -2806,10 +4553,12 @@
       if (Date.now() - cancelMoveAt < 350) return;
       if (Date.now() - cancelRotateAt < 350) return;
       if (Date.now() - cancelFogAt < 350) return;
+      if (Date.now() - cancelObstacleAt < 350) return;
       if (Date.now() - cancelMeasureAt < 350) return;
       if (cancelMovingItem()) return;
       if (cancelRotatingItem()) return;
-      if (cancelAppendFogRect()) return;
+      if (cancelAppendFogPolygon()) return;
+      if (cancelDraftObstacle()) return;
       if (clearActiveMeasure(true)) return;
       if (state.role === 'dm' && state.toolMode === 'ping' && options.onPingMap) {
         var pInfo = computeCellAtClient(e.clientX, e.clientY);
@@ -2823,19 +4572,28 @@
       var hitTokens = findTokensAtWorld(info.world.x, info.world.y);
       var hit = hitTokens[0] || null;
       var hitItems = findItemsAtWorld(info.world.x, info.world.y);
-      var hitFogs = findFogItemsAtCell(info.gridX, info.gridY);
-      if (hit && state.toolMode !== 'fog') options.onSelectToken(hit.id);
+      var hitFogs = findFogItemsAtWorld(info.world.x, info.world.y);
+      var hitObs = findObstaclesAtWorld(info.world.x, info.world.y);
+      var hitLights = findLightsAtWorld(info.world.x, info.world.y);
+      var inDesignOverlayMode = state.toolMode === 'fog' || state.toolMode === 'obstacle' || state.toolMode === 'light';
+      if (hit && !inDesignOverlayMode) options.onSelectToken(hit.id);
       options.onDmContextMenu({
         clientX: e.clientX,
         clientY: e.clientY,
         gridX: info.rawGridX,
         gridY: info.rawGridY,
-        token: state.toolMode === 'fog' ? null : hit,
+        worldGridX: info.world.x / state.room.cellSize,
+        worldGridY: info.world.y / state.room.cellSize,
+        token: inDesignOverlayMode ? null : hit,
         tokens: hitTokens,
-        item: state.toolMode === 'fog' ? null : (hitItems[0] || null),
+        item: inDesignOverlayMode ? null : (hitItems[0] || null),
         items: hitItems,
         fogItems: hitFogs,
         fogMode: state.toolMode === 'fog',
+        obstacles: hitObs,
+        obstacleMode: state.toolMode === 'obstacle',
+        lights: hitLights,
+        lightMode: state.toolMode === 'light',
       });
     }
 
@@ -3108,6 +4866,7 @@
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerUp);
     canvas.addEventListener('pointercancel', onPointerUp);
+    canvas.addEventListener('dblclick', onDblClick);
     canvas.addEventListener('mousedown', onMiddleBlock);
     canvas.addEventListener('auxclick', onMiddleBlock);
     canvas.addEventListener('contextmenu', onContextMenu);
@@ -3160,6 +4919,21 @@
           state.fogItems = patch.fogItems;
           syncFogAnimState(state.fogItems);
         }
+        if (patch.obstacles) {
+          state.obstacles = patch.obstacles;
+        }
+        if (patch.lights) {
+          state.lights = patch.lights;
+        }
+        if (patch.fogGridSnap !== undefined) {
+          state.fogGridSnap = Boolean(patch.fogGridSnap);
+        }
+        if (patch.obstacleHighlight !== undefined) {
+          state.obstacleHighlight = Boolean(patch.obstacleHighlight);
+        }
+        if (patch.dmVisibilityMode !== undefined) {
+          state.dmVisibilityMode = patch.dmVisibilityMode;
+        }
         if (typeof patch.dmFogOpacity === 'number') state.dmFogOpacity = Math.max(0, Math.min(1, patch.dmFogOpacity));
         if (patch.showTokenNames !== undefined) state.showTokenNames = Boolean(patch.showTokenNames);
         if (patch.localColor) state.localColor = patch.localColor;
@@ -3167,6 +4941,8 @@
         if (patch.selectedTokenId !== undefined) state.selectedTokenId = patch.selectedTokenId;
         if (patch.selectedItemId !== undefined) state.selectedItemId = patch.selectedItemId;
         if (patch.selectedFogId !== undefined) state.selectedFogId = patch.selectedFogId;
+        if (patch.selectedObstacleId !== undefined) state.selectedObstacleId = patch.selectedObstacleId;
+        if (patch.selectedLightId !== undefined) state.selectedLightId = patch.selectedLightId;
       },
       addPing: function (ping) {
         if (!ping) return;
@@ -3184,6 +4960,18 @@
         var nextKind = measureToolKind(mode);
         if (activeMeasure && (!nextKind || nextKind !== activeMeasure.kind)) {
           clearActiveMeasure(true);
+        }
+        if (mode !== 'fog') {
+          draftFogPoly = null;
+          hoverFogPreview = null;
+        }
+        if (mode !== 'obstacle') {
+          draftObstaclePoly = null;
+          hoverObstaclePreview = null;
+        }
+        if (mode !== 'light') {
+          hoverLightPreview = null;
+          state.selectedLightId = null;
         }
         state.toolMode = mode;
         updateCursor();
@@ -3346,15 +5134,61 @@
         return true;
       },
       cancelRotatingItem: cancelRotatingItem,
-      startAppendFogRect: function (fogId) {
+      startAppendFogPolygon: function (fogId) {
         var fi = (state.fogItems || []).find(function (x) { return x.id === fogId; });
         if (!fi) return false;
+        draftFogPoly = null;
         appendFogItemId = fi.id;
         state.selectedFogId = fi.id;
         updateCursor();
         return true;
       },
-      cancelAppendFogRect: cancelAppendFogRect,
+      startDraftFogPolygon: function (gridX, gridY) {
+        if (state.role !== 'dm') return false;
+        var sx = Math.max(0, Math.min(state.room.gridCols, Number(gridX) || 0));
+        var sy = Math.max(0, Math.min(state.room.gridRows, Number(gridY) || 0));
+        if (state.fogGridSnap !== false) {
+          sx = Math.round(sx);
+          sy = Math.round(sy);
+        } else {
+          sx = Math.round(sx * 1000) / 1000;
+          sy = Math.round(sy * 1000) / 1000;
+        }
+        draftFogPoly = {
+          points: [{ x: sx, y: sy }],
+          hoverPoint: { x: sx, y: sy },
+          snapToStart: false,
+          lastClickAt: performance.now(),
+          lastClickClientX: 0,
+          lastClickClientY: 0,
+        };
+        updateCursor();
+        return true;
+      },
+      cancelAppendFogPolygon: cancelAppendFogPolygon,
+      startDraftObstacle: function (gridX, gridY) {
+        if (state.role !== 'dm') return false;
+        var sx = Math.max(0, Math.min(state.room.gridCols, Number(gridX) || 0));
+        var sy = Math.max(0, Math.min(state.room.gridRows, Number(gridY) || 0));
+        if (state.fogGridSnap !== false) {
+          sx = Math.round(sx);
+          sy = Math.round(sy);
+        } else {
+          sx = Math.round(sx * 1000) / 1000;
+          sy = Math.round(sy * 1000) / 1000;
+        }
+        draftObstaclePoly = {
+          points: [{ x: sx, y: sy }],
+          hoverPoint: { x: sx, y: sy },
+          snapToStart: false,
+          lastClickAt: performance.now(),
+          lastClickClientX: 0,
+          lastClickClientY: 0,
+        };
+        updateCursor();
+        return true;
+      },
+      cancelDraftObstacle: cancelDraftObstacle,
       destroy: function () {
         destroyed = true;
         clearLongPress();
@@ -3381,6 +5215,7 @@
         canvas.removeEventListener('pointermove', onPointerMove);
         canvas.removeEventListener('pointerup', onPointerUp);
         canvas.removeEventListener('pointercancel', onPointerUp);
+        canvas.removeEventListener('dblclick', onDblClick);
         canvas.removeEventListener('mousedown', onMiddleBlock);
         canvas.removeEventListener('auxclick', onMiddleBlock);
         canvas.removeEventListener('contextmenu', onContextMenu);

@@ -333,8 +333,8 @@
     return applyTheme(getTheme() === 'theme-light' ? 'theme-dark' : 'theme-light');
   }
 
-  function getDefaultBgColor(theme) {
-    return (theme || getTheme()) === 'theme-light' ? '#ffffff' : '#000000';
+  function getDefaultBgColor() {
+    return '#000000';
   }
 
   function getDefaultGridColor(theme) {

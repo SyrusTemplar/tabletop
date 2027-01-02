@@ -121,13 +121,14 @@ AMBIENCE3=https://www.youtube.com/watch?v=exampleTrack3 | 35 | 0 | 0 | Boss Enco
 # --- Layer Animations (UNDERLAYANIMATION bottommost through transparent map/items; OVERLAYANIMATION topmost over entire viewport) ---
 # Both tile seamlessly across the viewport.
 # Format:
-# UNDERLAYANIMATION=ImageURL | Rotation(0-360 CW) | Direction(0-360 CW) | Speed(px/sec) | Opacity(0-1) | Enabled(1=on,0=off,optional) | Scale(optional,default 1)
-# OVERLAYANIMATION=ImageURL | Rotation(0-360 CW) | Direction(0-360 CW) | Speed(px/sec) | Opacity(0-1) | Enabled(1=on,0=off,optional) | Scale(optional,default 1)
+# UNDERLAYANIMATION=ImageURL | Rotation(0-360 CW) | Direction(0-360 CW) | Speed(px/sec) | Opacity(0-1) | Enabled(1=on,0=off,optional) | Scale(optional,default 1) | Brightness(-1 to 1,optional,default 0)
+# OVERLAYANIMATION=ImageURL | Rotation(0-360 CW) | Direction(0-360 CW) | Speed(px/sec) | Opacity(0-1) | Enabled(1=on,0=off,optional) | Scale(optional,default 1) | Brightness(-1 to 1,optional,default 0)
 # - Rotation: clockwise angle in degrees (0 points up)
 # - Direction: clockwise movement direction in degrees (0 points up)
 # - Speed: movement speed in screen pixels per second
 # - Opacity: 0 = invisible, 1 = fully visible
 # - Enabled: optional, defaults to 1 when ImageURL is set
 # - Scale: optional scale factor (0.05 to 10, defaults to 1 = original image size)
-UNDERLAYANIMATION=https://example.com/assets/fx/drifting_clouds.png | 0 | 90 | 18 | 0.85 | 1 | 1.5
-OVERLAYANIMATION=https://example.com/assets/fx/falling_rain.png | 15 | 195 | 180 | 0.45 | 1 | 1
+# - Brightness: optional lighten/darken adjustment (-1 = darken to black, 0 = original, +1 = lighten to white)
+UNDERLAYANIMATION=https://example.com/assets/fx/drifting_clouds.png | 0 | 90 | 18 | 0.85 | 1 | 1.5 | 0
+OVERLAYANIMATION=https://example.com/assets/fx/falling_rain.png | 15 | 195 | 180 | 0.45 | 1 | 1 | 0

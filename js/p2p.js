@@ -544,6 +544,10 @@
       gridColor: validHex(parsedText && parsedText.gridColor, defaultGrid),
       gridOpacity: clampFloat(parsedText && parsedText.gridOpacity, 0, 1, 0.28),
       fogExtend: M.normalizeFogExtend ? M.normalizeFogExtend(parsedText && parsedText.fogExtend) : 0,
+      lightIntensity: M.normalizeLightIntensity ? M.normalizeLightIntensity(params.lightIntensity != null ? params.lightIntensity : (parsedText && parsedText.lightIntensity)) : 1,
+      lightHue: M.normalizeLightHue ? M.normalizeLightHue(params.lightHue != null ? params.lightHue : (parsedText && parsedText.lightHue)) : '#ffffff',
+      obstaclesBlockLight: M.normalizeObstaclesBlockLight ? M.normalizeObstaclesBlockLight(params.obstaclesBlockLight != null ? params.obstaclesBlockLight : (parsedText && parsedText.obstaclesBlockLight)) : true,
+      obstaclesInvisible: M.normalizeObstaclesInvisible ? M.normalizeObstaclesInvisible(params.obstaclesInvisible != null ? params.obstaclesInvisible : (parsedText && parsedText.obstaclesInvisible)) : false,
       game: M.normalizeGame ? M.normalizeGame(parsedText && parsedText.game) : 'D&D',
       turnLock: false,
       turnPillVisible: false,
@@ -610,6 +614,7 @@
           ringColor: pt.ringColor,
           conditions: C.normalizeConditions(pt.conditions),
           initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(pt.initiativeMod) : 1,
+          darkVision: M.normalizeDarkVision ? M.normalizeDarkVision(pt.darkVision) : 0,
           notes: pt.notes,
           updatedAt: now,
         });
@@ -629,52 +634,174 @@
           name: sanitizeText(pi.name, 48, 'Item'),
           layer: pi.layer === 'sky' ? 'sky' : 'floor',
           imageUrl: String(pi.imageUrl).trim(),
-          gridX: clampCoord(pi.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, true),
-          gridY: clampCoord(pi.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, Math.max(0, roomConfig.gridRows - h), true),
+          gridX: clampCoord(pi.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, false),
+          gridY: clampCoord(pi.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, Math.max(0, roomConfig.gridRows - h), false),
           widthCells: w,
           heightCells: h,
           rotation: normalizeRotation(pi.rotation || 0),
           opacity: normalizeOpacity(pi.opacity),
+          active: M.normalizeItemActive ? M.normalizeItemActive(pi.active) : (pi.active !== false),
           notes: sanitizeText(pi.notes, 200, ''),
           updatedAt: now,
         });
       });
     }
 
-    function normalizeFogRects(rawRects) {
+    function normalizeFogPolygons(rawPolys, legacyRects) {
+      if (M && typeof M.normalizeFogPolygons === 'function') {
+        return M.normalizeFogPolygons(rawPolys, legacyRects, roomConfig.gridCols, roomConfig.gridRows);
+      }
+      var cols = Math.max(1, roomConfig.gridCols);
+      var rows = Math.max(1, roomConfig.gridRows);
       var out = [];
-      var maxC = Math.max(0, roomConfig.gridCols - 1);
-      var maxR = Math.max(0, roomConfig.gridRows - 1);
-      var list = Array.isArray(rawRects) ? rawRects : [];
-      for (var ri = 0; ri < list.length && out.length < 64; ri++) {
-        var r = list[ri];
-        if (!r || typeof r !== 'object') continue;
-        var a = clampInt(r.x1, 0, maxC, 0);
-        var b = clampInt(r.x2, 0, maxC, a);
-        var c = clampInt(r.y1, 0, maxR, 0);
-        var d = clampInt(r.y2, 0, maxR, c);
-        out.push({
-          x1: Math.min(a, b),
-          y1: Math.min(c, d),
-          x2: Math.max(a, b),
-          y2: Math.max(c, d),
-        });
+      var list = Array.isArray(rawPolys) ? rawPolys : [];
+      for (var pi = 0; pi < list.length && out.length < 64; pi++) {
+        var ring = list[pi];
+        if (!Array.isArray(ring)) continue;
+        var pts = [];
+        for (var k = 0; k < ring.length && pts.length < 256; k++) {
+          var p = ring[k];
+          if (!p || typeof p !== 'object') continue;
+          var nx = clampFloat(p.x, 0, cols, NaN);
+          var ny = clampFloat(p.y, 0, rows, NaN);
+          if (!Number.isFinite(nx) || !Number.isFinite(ny)) continue;
+          nx = Math.round(nx * 1000) / 1000;
+          ny = Math.round(ny * 1000) / 1000;
+          pts.push({ x: nx, y: ny });
+        }
+        if (pts.length >= 3) out.push(pts);
       }
       return out;
+    }
+
+    function cloneFogPolygons(polys) {
+      return (Array.isArray(polys) ? polys : []).map(function (poly) {
+        return (Array.isArray(poly) ? poly : []).map(function (pt) {
+          return { x: pt.x, y: pt.y };
+        });
+      });
+    }
+
+    function cloneFogItem(fi) {
+      return Object.assign({}, fi, { polygons: cloneFogPolygons(fi.polygons) });
+    }
+
+    function normalizeObstaclePoints(rawPts, isClosed) {
+      var cols = Math.max(1, roomConfig.gridCols || 30);
+      var rows = Math.max(1, roomConfig.gridRows || 30);
+      if (M && typeof M.normalizeObstaclePoints === 'function') {
+        return M.normalizeObstaclePoints(rawPts, cols, rows, isClosed);
+      }
+      if (!Array.isArray(rawPts)) return [];
+      var pts = [];
+      for (var i = 0; i < rawPts.length && pts.length < 256; i++) {
+        var pt = rawPts[i];
+        if (!pt || typeof pt !== 'object') continue;
+        var nx = clampFloat(pt.x, 0, cols, NaN);
+        var ny = clampFloat(pt.y, 0, rows, NaN);
+        if (!Number.isFinite(nx) || !Number.isFinite(ny)) continue;
+        nx = Math.round(nx * 1000) / 1000;
+        ny = Math.round(ny * 1000) / 1000;
+        if (pts.length > 0 && Math.hypot(nx - pts[pts.length - 1].x, ny - pts[pts.length - 1].y) < 0.001) continue;
+        pts.push({ x: nx, y: ny });
+      }
+      if (isClosed && pts.length >= 2 && Math.hypot(pts[pts.length - 1].x - pts[0].x, pts[pts.length - 1].y - pts[0].y) < 0.001) {
+        pts.pop();
+      }
+      return pts;
+    }
+
+    function normalizeObstacleThickness(val) {
+      if (M && typeof M.normalizeObstacleThickness === 'function') {
+        return M.normalizeObstacleThickness(val);
+      }
+      var n = Number(val);
+      if (!Number.isFinite(n)) return 0.05;
+      return Math.max(0.01, Math.min(500, Math.round(n * 10000) / 10000));
+    }
+
+    function cloneObstacle(ob) {
+      return Object.assign({}, ob, {
+        points: (Array.isArray(ob.points) ? ob.points : []).map(function (pt) {
+          return { x: pt.x, y: pt.y };
+        }),
+      });
+    }
+
+    function normalizeLightFlicker(val) {
+      if (M && typeof M.normalizeLightFlicker === 'function') return M.normalizeLightFlicker(val);
+      var s = String(val == null ? '' : val).trim().toLowerCase();
+      return (s === 'fire' || s === 'fluorescent' || s === 'malfunction') ? s : 'standard';
+    }
+
+    function normalizeLightRange(val) {
+      var def = (roomConfig.unitsPerSquare || 5) * 6;
+      if (M && typeof M.normalizeLightRange === 'function') return M.normalizeLightRange(val, def);
+      var n = Number(val);
+      return (isFinite(n) && n > 0) ? Math.max(0.1, Math.min(10000, n)) : def;
+    }
+
+    function cloneLight(lt) {
+      return Object.assign({}, lt);
     }
 
     var fogItemsMap = new Map();
     if (parsedText && parsedText.fogItems) {
       parsedText.fogItems.forEach(function (pf, idx) {
-        var normRects = normalizeFogRects(pf.rects);
-        if (!normRects.length) return;
+        var normPolys = normalizeFogPolygons(pf.polygons, pf.rects);
+        if (!normPolys.length) return;
         var fid = randomId();
         fogItemsMap.set(fid, {
           id: fid,
           roomId: roomCode,
           name: sanitizeText(pf.name, 48, 'Fog ' + (idx + 1)),
           active: pf.active !== false,
-          rects: normRects,
+          polygons: normPolys,
+          updatedAt: now,
+        });
+      });
+    }
+
+    var obstaclesMap = new Map();
+    if (parsedText && parsedText.obstacles) {
+      parsedText.obstacles.forEach(function (po, idx) {
+        var closed = Boolean(po.closed);
+        var normPts = normalizeObstaclePoints(po.points, closed);
+        if (normPts.length < 2) return;
+        if (closed && normPts.length < 3) closed = false;
+        var oid = randomId();
+        obstaclesMap.set(oid, {
+          id: oid,
+          roomId: roomCode,
+          name: sanitizeText(po.name, 48, 'Obstacle ' + (idx + 1)),
+          active: po.active !== false,
+          closed: closed,
+          thickness: normalizeObstacleThickness(po.thickness),
+          color: validHex(po.color, '#000000'),
+          note: sanitizeText(po.note || '', 200, ''),
+          points: normPts,
+          updatedAt: now,
+        });
+      });
+    }
+
+    var lightsMap = new Map();
+    if (parsedText && parsedText.lights) {
+      parsedText.lights.forEach(function (pl, idx) {
+        var lx = clampCoord(pl.x, 0, roomConfig.gridCols, roomConfig.gridCols / 2, false);
+        var ly = clampCoord(pl.y, 0, roomConfig.gridRows, roomConfig.gridRows / 2, false);
+        var lid = randomId();
+        lightsMap.set(lid, {
+          id: lid,
+          roomId: roomCode,
+          name: sanitizeText(pl.name, 48, 'Light ' + (idx + 1)),
+          active: pl.active !== false,
+          x: lx,
+          y: ly,
+          range: normalizeLightRange(pl.range),
+          color: validHex(pl.color, '#ffffff'),
+          flicker: normalizeLightFlicker(pl.flicker),
+          note: sanitizeText(pl.note || '', 200, ''),
           updatedAt: now,
         });
       });
@@ -1103,11 +1230,27 @@
 
     function getSortedFogItems() {
       return Array.from(fogItemsMap.values())
-        .map(function (fi) {
-          return Object.assign({}, fi, {
-            rects: fi.rects.map(function (r) { return Object.assign({}, r); }),
-          });
-        })
+        .map(cloneFogItem)
+        .sort(function (a, b) {
+          var nc = String(a.name || '').localeCompare(String(b.name || ''));
+          if (nc !== 0) return nc;
+          return String(a.id || '').localeCompare(String(b.id || ''));
+        });
+    }
+
+    function getSortedObstacles() {
+      return Array.from(obstaclesMap.values())
+        .map(cloneObstacle)
+        .sort(function (a, b) {
+          var nc = String(a.name || '').localeCompare(String(b.name || ''));
+          if (nc !== 0) return nc;
+          return String(a.id || '').localeCompare(String(b.id || ''));
+        });
+    }
+
+    function getSortedLights() {
+      return Array.from(lightsMap.values())
+        .map(cloneLight)
         .sort(function (a, b) {
           var nc = String(a.name || '').localeCompare(String(b.name || ''));
           if (nc !== 0) return nc;
@@ -1135,13 +1278,15 @@
         : getSortedTokens().filter(function (t) { return !isEntityOutsideBoard(t, false); });
       var visItems = isReqDm
         ? getSortedItems()
-        : getSortedItems().filter(function (it) { return !isEntityOutsideBoard(it, true); });
+        : getSortedItems().filter(function (it) { return !isEntityOutsideBoard(it, true) && it.active !== false; });
       return {
         room: Object.assign({}, roomConfig),
         players: getPublicPlayers(),
         tokens: visTokens,
         items: visItems,
         fogItems: getSortedFogItems(),
+        obstacles: getSortedObstacles(),
+        lights: getSortedLights(),
         shapes: shapes.slice(),
         messages: getMessagesForPlayer(requester),
         ambience: cloneAmbience(),
@@ -1199,6 +1344,10 @@
       if (patch.gridColor !== undefined) roomConfig.gridColor = validHex(patch.gridColor, roomConfig.gridColor);
       if (patch.gridOpacity !== undefined) roomConfig.gridOpacity = clampFloat(patch.gridOpacity, 0, 1, roomConfig.gridOpacity);
       if (patch.fogExtend !== undefined) roomConfig.fogExtend = M.normalizeFogExtend ? M.normalizeFogExtend(patch.fogExtend) : roomConfig.fogExtend;
+      if (patch.lightIntensity !== undefined) roomConfig.lightIntensity = M.normalizeLightIntensity ? M.normalizeLightIntensity(patch.lightIntensity) : clampFloat(patch.lightIntensity, 0, 1, 1);
+      if (patch.lightHue !== undefined) roomConfig.lightHue = M.normalizeLightHue ? M.normalizeLightHue(patch.lightHue) : validHex(patch.lightHue, '#ffffff');
+      if (patch.obstaclesBlockLight !== undefined) roomConfig.obstaclesBlockLight = M.normalizeObstaclesBlockLight ? M.normalizeObstaclesBlockLight(patch.obstaclesBlockLight) : Boolean(patch.obstaclesBlockLight);
+      if (patch.obstaclesInvisible !== undefined) roomConfig.obstaclesInvisible = M.normalizeObstaclesInvisible ? M.normalizeObstaclesInvisible(patch.obstaclesInvisible) : Boolean(patch.obstaclesInvisible);
       if (patch.game !== undefined) roomConfig.game = M.normalizeGame ? M.normalizeGame(patch.game) : roomConfig.game;
       if (patch.overlayAnimation !== undefined) {
         var nextOv = M.normalizeLayerAnimation ? M.normalizeLayerAnimation(patch.overlayAnimation) : null;
@@ -1228,6 +1377,8 @@
         tokensMap.clear();
         itemsMap.clear();
         fogItemsMap.clear();
+        obstaclesMap.clear();
+        lightsMap.clear();
         shapes = [];
         lastInitModByToken = Object.create(null);
         initSession = null;
@@ -1242,11 +1393,19 @@
           t.gridY = clampCoord(t.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, 0, false);
         });
         itemsMap.forEach(function (it) {
-          it.gridX = clampCoord(it.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, true);
-          it.gridY = clampCoord(it.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, 0, true);
+          it.gridX = clampCoord(it.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, false);
+          it.gridY = clampCoord(it.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, 0, false);
         });
         fogItemsMap.forEach(function (fi) {
-          fi.rects = normalizeFogRects(fi.rects);
+          fi.polygons = normalizeFogPolygons(fi.polygons, fi.rects);
+          delete fi.rects;
+        });
+        obstaclesMap.forEach(function (ob) {
+          ob.points = normalizeObstaclePoints(ob.points, ob.closed);
+        });
+        lightsMap.forEach(function (lt) {
+          lt.x = clampCoord(lt.x, 0, roomConfig.gridCols, roomConfig.gridCols / 2, false);
+          lt.y = clampCoord(lt.y, 0, roomConfig.gridRows, roomConfig.gridRows / 2, false);
         });
       }
     }
@@ -1306,6 +1465,10 @@
       roomConfig.gridColor = validHex(parsed.gridColor, C.getDefaultGridColor ? C.getDefaultGridColor() : '#ffffff');
       roomConfig.gridOpacity = clampFloat(parsed.gridOpacity, 0, 1, 0.28);
       roomConfig.fogExtend = M.normalizeFogExtend ? M.normalizeFogExtend(parsed.fogExtend) : 0;
+      roomConfig.lightIntensity = M.normalizeLightIntensity ? M.normalizeLightIntensity(parsed.lightIntensity) : 1;
+      roomConfig.lightHue = M.normalizeLightHue ? M.normalizeLightHue(parsed.lightHue) : '#ffffff';
+      roomConfig.obstaclesBlockLight = M.normalizeObstaclesBlockLight ? M.normalizeObstaclesBlockLight(parsed.obstaclesBlockLight) : true;
+      roomConfig.obstaclesInvisible = M.normalizeObstaclesInvisible ? M.normalizeObstaclesInvisible(parsed.obstaclesInvisible) : false;
       roomConfig.game = M.normalizeGame ? M.normalizeGame(parsed.game) : 'D&D';
       roomConfig.overlayAnimation = M.normalizeLayerAnimation ? M.normalizeLayerAnimation(parsed.overlayAnimation) : null;
       if (roomConfig.overlayAnimation && roomConfig.overlayAnimation.imageUrl && !C.isValidImageUrl(roomConfig.overlayAnimation.imageUrl)) {
@@ -1328,6 +1491,8 @@
       tokensMap.clear();
       itemsMap.clear();
       fogItemsMap.clear();
+      obstaclesMap.clear();
+      lightsMap.clear();
       shapes = [];
       lastInitModByToken = Object.create(null);
       initSession = null;
@@ -1348,6 +1513,7 @@
           ringColor: pt.ringColor,
           conditions: C.normalizeConditions(pt.conditions),
           initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(pt.initiativeMod) : 1,
+          darkVision: M.normalizeDarkVision ? M.normalizeDarkVision(pt.darkVision) : 0,
           notes: pt.notes,
           updatedAt: ts,
         });
@@ -1364,26 +1530,64 @@
           name: sanitizeText(pi.name, 48, 'Item'),
           layer: pi.layer === 'sky' ? 'sky' : 'floor',
           imageUrl: String(pi.imageUrl).trim(),
-          gridX: clampCoord(pi.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, true),
-          gridY: clampCoord(pi.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, Math.max(0, roomConfig.gridRows - h), true),
+          gridX: clampCoord(pi.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, false),
+          gridY: clampCoord(pi.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, Math.max(0, roomConfig.gridRows - h), false),
           widthCells: w,
           heightCells: h,
           rotation: normalizeRotation(pi.rotation || 0),
           opacity: normalizeOpacity(pi.opacity),
+          active: M.normalizeItemActive ? M.normalizeItemActive(pi.active) : (pi.active !== false),
           notes: sanitizeText(pi.notes, 200, ''),
           updatedAt: ts,
         });
       });
       (parsed.fogItems || []).forEach(function (pf, idx) {
-        var normRects = normalizeFogRects(pf.rects);
-        if (!normRects.length) return;
+        var normPolys = normalizeFogPolygons(pf.polygons, pf.rects);
+        if (!normPolys.length) return;
         var fid = randomId();
         fogItemsMap.set(fid, {
           id: fid,
           roomId: roomCode,
           name: sanitizeText(pf.name, 48, 'Fog ' + (idx + 1)),
           active: pf.active !== false,
-          rects: normRects,
+          polygons: normPolys,
+          updatedAt: ts,
+        });
+      });
+      (parsed.obstacles || []).forEach(function (po, idx) {
+        var closed = Boolean(po.closed);
+        var normPts = normalizeObstaclePoints(po.points, closed);
+        if (normPts.length < 2) return;
+        if (closed && normPts.length < 3) closed = false;
+        var oid = randomId();
+        obstaclesMap.set(oid, {
+          id: oid,
+          roomId: roomCode,
+          name: sanitizeText(po.name, 48, 'Obstacle ' + (idx + 1)),
+          active: po.active !== false,
+          closed: closed,
+          thickness: normalizeObstacleThickness(po.thickness),
+          color: validHex(po.color, '#000000'),
+          note: sanitizeText(po.note || '', 200, ''),
+          points: normPts,
+          updatedAt: ts,
+        });
+      });
+      (parsed.lights || []).forEach(function (pl, idx) {
+        var lx = clampCoord(pl.x, 0, roomConfig.gridCols, roomConfig.gridCols / 2, false);
+        var ly = clampCoord(pl.y, 0, roomConfig.gridRows, roomConfig.gridRows / 2, false);
+        var lid = randomId();
+        lightsMap.set(lid, {
+          id: lid,
+          roomId: roomCode,
+          name: sanitizeText(pl.name, 48, 'Light ' + (idx + 1)),
+          active: pl.active !== false,
+          x: lx,
+          y: ly,
+          range: normalizeLightRange(pl.range),
+          color: validHex(pl.color, '#ffffff'),
+          flicker: normalizeLightFlicker(pl.flicker),
+          note: sanitizeText(pl.note || '', 200, ''),
           updatedAt: ts,
         });
       });
@@ -1465,6 +1669,7 @@
               ringColor: validHex(msg.token.ringColor, '#d97706'),
               conditions: C.normalizeConditions(msg.token.conditions),
               initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(msg.token.initiativeMod) : 1,
+              darkVision: M.normalizeDarkVision ? M.normalizeDarkVision(msg.token.darkVision) : 0,
               notes: sanitizeText(msg.token.notes, 200, ''),
               updatedAt: ts,
             };
@@ -1524,6 +1729,7 @@
             if (p.ringColor !== undefined) existing.ringColor = validHex(p.ringColor, existing.ringColor);
             if (p.conditions !== undefined) existing.conditions = C.normalizeConditions(p.conditions);
             if (p.initiativeMod !== undefined) existing.initiativeMod = M.normalizeInitiativeMod ? M.normalizeInitiativeMod(p.initiativeMod) : existing.initiativeMod;
+            if (p.darkVision !== undefined) existing.darkVision = M.normalizeDarkVision ? M.normalizeDarkVision(p.darkVision) : existing.darkVision;
             if (p.notes !== undefined) existing.notes = sanitizeText(p.notes, 200, '');
             existing.updatedAt = roomConfig.updatedAt = new Date().toISOString();
             var nowExOutside = isEntityOutsideBoard(existing, false);
@@ -1558,21 +1764,22 @@
               name: sanitizeText(rawItem.name, 48, 'Map Item'),
               layer: rawItem.layer === 'sky' ? 'sky' : 'floor',
               imageUrl: String(rawItem.imageUrl).trim(),
-              gridX: clampCoord(rawItem.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, true),
-              gridY: clampCoord(rawItem.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, Math.max(0, roomConfig.gridRows - ih), true),
+              gridX: clampCoord(rawItem.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, false),
+              gridY: clampCoord(rawItem.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, Math.max(0, roomConfig.gridRows - ih), false),
               widthCells: iw,
               heightCells: ih,
               rotation: normalizeRotation(rawItem.rotation || 0),
               opacity: normalizeOpacity(rawItem.opacity),
+              active: M.normalizeItemActive ? M.normalizeItemActive(rawItem.active) : (rawItem.active !== false),
               notes: sanitizeText(rawItem.notes, 200, ''),
               updatedAt: its,
             };
             itemsMap.set(createdItem.id, createdItem);
             roomConfig.updatedAt = its;
-            var itemCreatedOut = isEntityOutsideBoard(createdItem, true);
+            var itemCreatedHidden = isEntityOutsideBoard(createdItem, true) || createdItem.active === false;
             broadcastAll(
               { type: 'item:created', item: Object.assign({}, createdItem) },
-              itemCreatedOut ? function (pl) { return pl.role === 'dm'; } : null
+              itemCreatedHidden ? function (pl) { return pl.role === 'dm'; } : null
             );
             break;
           }
@@ -1580,7 +1787,7 @@
             if (!isDm) { replyError('Only the DM can move or resize map items.'); return; }
             var exItem = itemsMap.get(msg.itemId);
             if (!exItem) return;
-            var wasItemOutside = isEntityOutsideBoard(exItem, true);
+            var wasItemHidden = isEntityOutsideBoard(exItem, true) || exItem.active === false;
             var ip = msg.patch || {};
             if (ip.imageUrl !== undefined) {
               if (!C.isValidImageUrl(ip.imageUrl)) throw new Error('Invalid item image URL.');
@@ -1591,25 +1798,26 @@
             exItem.widthCells = nw;
             exItem.heightCells = nh;
             exItem.gridX = ip.gridX !== undefined
-              ? clampCoord(ip.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, exItem.gridX, true)
-              : clampCoord(exItem.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, true);
+              ? clampCoord(ip.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, exItem.gridX, false)
+              : clampCoord(exItem.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, 0, false);
             exItem.gridY = ip.gridY !== undefined
-              ? clampCoord(ip.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, exItem.gridY, true)
-              : clampCoord(exItem.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, 0, true);
+              ? clampCoord(ip.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, exItem.gridY, false)
+              : clampCoord(exItem.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, 0, false);
             if (ip.name !== undefined) exItem.name = sanitizeText(ip.name, 48, exItem.name);
             if (ip.layer === 'floor' || ip.layer === 'sky') exItem.layer = ip.layer;
             if (ip.rotation !== undefined) exItem.rotation = normalizeRotation(ip.rotation);
             if (ip.opacity !== undefined) exItem.opacity = normalizeOpacity(ip.opacity);
+            if (ip.active !== undefined) exItem.active = M.normalizeItemActive ? M.normalizeItemActive(ip.active) : (ip.active !== false);
             if (ip.notes !== undefined) exItem.notes = sanitizeText(ip.notes, 200, '');
             exItem.updatedAt = roomConfig.updatedAt = new Date().toISOString();
-            var nowItemOutside = isEntityOutsideBoard(exItem, true);
+            var nowItemHidden = isEntityOutsideBoard(exItem, true) || exItem.active === false;
             var itemCopy = Object.assign({}, exItem);
             broadcastAll({ type: 'item:updated', item: itemCopy }, function (pl) { return pl.role === 'dm'; });
-            if (!wasItemOutside && !nowItemOutside) {
+            if (!wasItemHidden && !nowItemHidden) {
               broadcastAll({ type: 'item:updated', item: itemCopy }, function (pl) { return pl.role !== 'dm'; });
-            } else if (wasItemOutside && !nowItemOutside) {
+            } else if (wasItemHidden && !nowItemHidden) {
               broadcastAll({ type: 'item:created', item: itemCopy }, function (pl) { return pl.role !== 'dm'; });
-            } else if (!wasItemOutside && nowItemOutside) {
+            } else if (!wasItemHidden && nowItemHidden) {
               broadcastAll({ type: 'item:deleted', itemId: exItem.id }, function (pl) { return pl.role !== 'dm'; });
             }
             break;
@@ -1624,20 +1832,20 @@
           case 'fog:create': {
             if (!isDm) { replyError('Only the DM can add fog of war overlays.'); return; }
             var rawFog = msg.fogItem || {};
-            var fRects = normalizeFogRects(rawFog.rects);
-            if (!fRects.length) { replyError('Fog item requires at least one valid rectangle.'); return; }
+            var fPolys = normalizeFogPolygons(rawFog.polygons, rawFog.rects);
+            if (!fPolys.length) { replyError('Fog item requires at least one closed polygon (3+ points).'); return; }
             var fts = new Date().toISOString();
             var createdFog = {
               id: randomId(),
               roomId: roomCode,
               name: sanitizeText(rawFog.name, 48, 'Fog ' + (fogItemsMap.size + 1)),
               active: rawFog.active !== false,
-              rects: fRects,
+              polygons: fPolys,
               updatedAt: fts,
             };
             fogItemsMap.set(createdFog.id, createdFog);
             roomConfig.updatedAt = fts;
-            broadcastAll({ type: 'fog:created', fogItem: Object.assign({}, createdFog, { rects: createdFog.rects.map(function (r) { return Object.assign({}, r); }) }) });
+            broadcastAll({ type: 'fog:created', fogItem: cloneFogItem(createdFog) });
             break;
           }
           case 'fog:update': {
@@ -1647,13 +1855,14 @@
             var fp = msg.patch || {};
             if (fp.name !== undefined) exFog.name = sanitizeText(fp.name, 48, exFog.name);
             if (fp.active !== undefined) exFog.active = Boolean(fp.active);
-            if (fp.rects !== undefined) {
-              var nextRects = normalizeFogRects(fp.rects);
-              if (!nextRects.length) { replyError('Fog item must keep at least one rectangle.'); return; }
-              exFog.rects = nextRects;
+            if (fp.polygons !== undefined || fp.rects !== undefined) {
+              var nextPolys = normalizeFogPolygons(fp.polygons, fp.rects);
+              if (!nextPolys.length) { replyError('Fog item must keep at least one closed polygon.'); return; }
+              exFog.polygons = nextPolys;
+              delete exFog.rects;
             }
             exFog.updatedAt = roomConfig.updatedAt = new Date().toISOString();
-            broadcastAll({ type: 'fog:updated', fogItem: Object.assign({}, exFog, { rects: exFog.rects.map(function (r) { return Object.assign({}, r); }) }) });
+            broadcastAll({ type: 'fog:updated', fogItem: cloneFogItem(exFog) });
             break;
           }
           case 'fog:toggle': {
@@ -1662,7 +1871,7 @@
             if (!tgFog) return;
             tgFog.active = msg.active !== undefined ? Boolean(msg.active) : !tgFog.active;
             tgFog.updatedAt = roomConfig.updatedAt = new Date().toISOString();
-            broadcastAll({ type: 'fog:updated', fogItem: Object.assign({}, tgFog, { rects: tgFog.rects.map(function (r) { return Object.assign({}, r); }) }) });
+            broadcastAll({ type: 'fog:updated', fogItem: cloneFogItem(tgFog) });
             break;
           }
           case 'fog:delete': {
@@ -1683,6 +1892,125 @@
             });
             roomConfig.updatedAt = ats;
             broadcastAll({ type: 'fog:replaced', fogItems: getSortedFogItems() });
+            break;
+          }
+          case 'obstacle:create': {
+            if (!isDm) { replyError('Only the DM can add obstacles.'); return; }
+            var rawOb = msg.obstacle || {};
+            var obClosed = Boolean(rawOb.closed);
+            var obPts = normalizeObstaclePoints(rawOb.points, obClosed);
+            if (obPts.length < 2) { replyError('Obstacle requires at least 2 points.'); return; }
+            if (obClosed && obPts.length < 3) obClosed = false;
+            var ots = new Date().toISOString();
+            var createdOb = {
+              id: randomId(),
+              roomId: roomCode,
+              name: sanitizeText(rawOb.name, 48, 'Obstacle ' + (obstaclesMap.size + 1)),
+              active: rawOb.active !== false,
+              closed: obClosed,
+              thickness: normalizeObstacleThickness(rawOb.thickness),
+              color: validHex(rawOb.color, '#000000'),
+              note: sanitizeText(rawOb.note || '', 200, ''),
+              points: obPts,
+              updatedAt: ots,
+            };
+            obstaclesMap.set(createdOb.id, createdOb);
+            roomConfig.updatedAt = ots;
+            broadcastAll({ type: 'obstacle:created', obstacle: cloneObstacle(createdOb) });
+            break;
+          }
+          case 'obstacle:update': {
+            if (!isDm) { replyError('Only the DM can edit obstacles.'); return; }
+            var exOb = obstaclesMap.get(msg.obstacleId);
+            if (!exOb) return;
+            var op = msg.patch || {};
+            if (op.name !== undefined) exOb.name = sanitizeText(op.name, 48, exOb.name);
+            if (op.active !== undefined) exOb.active = Boolean(op.active);
+            if (op.closed !== undefined) exOb.closed = Boolean(op.closed);
+            if (op.thickness !== undefined) exOb.thickness = normalizeObstacleThickness(op.thickness);
+            if (op.color !== undefined) exOb.color = validHex(op.color, exOb.color);
+            if (op.note !== undefined) exOb.note = sanitizeText(op.note, 200, '');
+            if (op.points !== undefined) {
+              var nextObPts = normalizeObstaclePoints(op.points, exOb.closed);
+              if (nextObPts.length < 2) { replyError('Obstacle must keep at least 2 points.'); return; }
+              exOb.points = nextObPts;
+            }
+            if (exOb.closed && exOb.points.length < 3) exOb.closed = false;
+            exOb.updatedAt = roomConfig.updatedAt = new Date().toISOString();
+            broadcastAll({ type: 'obstacle:updated', obstacle: cloneObstacle(exOb) });
+            break;
+          }
+          case 'obstacle:toggle': {
+            if (!isDm) { replyError('Only the DM can toggle obstacles.'); return; }
+            var tgOb = obstaclesMap.get(msg.obstacleId);
+            if (!tgOb) return;
+            tgOb.active = msg.active !== undefined ? Boolean(msg.active) : !tgOb.active;
+            tgOb.updatedAt = roomConfig.updatedAt = new Date().toISOString();
+            broadcastAll({ type: 'obstacle:updated', obstacle: cloneObstacle(tgOb) });
+            break;
+          }
+          case 'obstacle:delete': {
+            if (!isDm) { replyError('Only the DM can delete obstacles.'); return; }
+            if (obstaclesMap.delete(msg.obstacleId)) {
+              roomConfig.updatedAt = new Date().toISOString();
+              broadcastAll({ type: 'obstacle:deleted', obstacleId: msg.obstacleId });
+            }
+            break;
+          }
+          case 'light:create': {
+            if (!isDm) { replyError('Only the DM can add lights.'); return; }
+            var rawLt = msg.light || {};
+            var lts = new Date().toISOString();
+            var createdLt = {
+              id: randomId(),
+              roomId: roomCode,
+              name: sanitizeText(rawLt.name, 48, 'Light ' + (lightsMap.size + 1)),
+              active: rawLt.active !== false,
+              x: clampCoord(rawLt.x, 0, roomConfig.gridCols, roomConfig.gridCols / 2, false),
+              y: clampCoord(rawLt.y, 0, roomConfig.gridRows, roomConfig.gridRows / 2, false),
+              range: normalizeLightRange(rawLt.range),
+              color: validHex(rawLt.color, '#ffffff'),
+              flicker: normalizeLightFlicker(rawLt.flicker),
+              note: sanitizeText(rawLt.note || '', 200, ''),
+              updatedAt: lts,
+            };
+            lightsMap.set(createdLt.id, createdLt);
+            roomConfig.updatedAt = lts;
+            broadcastAll({ type: 'light:created', light: cloneLight(createdLt) });
+            break;
+          }
+          case 'light:update': {
+            if (!isDm) { replyError('Only the DM can edit lights.'); return; }
+            var exLt = lightsMap.get(msg.lightId);
+            if (!exLt) return;
+            var lp = msg.patch || {};
+            if (lp.name !== undefined) exLt.name = sanitizeText(lp.name, 48, exLt.name);
+            if (lp.active !== undefined) exLt.active = Boolean(lp.active);
+            if (lp.x !== undefined) exLt.x = clampCoord(lp.x, 0, roomConfig.gridCols, exLt.x, false);
+            if (lp.y !== undefined) exLt.y = clampCoord(lp.y, 0, roomConfig.gridRows, exLt.y, false);
+            if (lp.range !== undefined) exLt.range = normalizeLightRange(lp.range);
+            if (lp.color !== undefined) exLt.color = validHex(lp.color, exLt.color);
+            if (lp.flicker !== undefined) exLt.flicker = normalizeLightFlicker(lp.flicker);
+            if (lp.note !== undefined) exLt.note = sanitizeText(lp.note, 200, '');
+            exLt.updatedAt = roomConfig.updatedAt = new Date().toISOString();
+            broadcastAll({ type: 'light:updated', light: cloneLight(exLt) });
+            break;
+          }
+          case 'light:toggle': {
+            if (!isDm) { replyError('Only the DM can toggle lights.'); return; }
+            var tgLt = lightsMap.get(msg.lightId);
+            if (!tgLt) return;
+            tgLt.active = msg.active !== undefined ? Boolean(msg.active) : !tgLt.active;
+            tgLt.updatedAt = roomConfig.updatedAt = new Date().toISOString();
+            broadcastAll({ type: 'light:updated', light: cloneLight(tgLt) });
+            break;
+          }
+          case 'light:delete': {
+            if (!isDm) { replyError('Only the DM can delete lights.'); return; }
+            if (lightsMap.delete(msg.lightId)) {
+              roomConfig.updatedAt = new Date().toISOString();
+              broadcastAll({ type: 'light:deleted', lightId: msg.lightId });
+            }
             break;
           }
           case 'board:update': {

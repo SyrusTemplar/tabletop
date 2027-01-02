@@ -45,11 +45,17 @@
     cycle: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9.5A8 8 0 0 1 19.5 9.5"/><polyline points="19.8 5.4 19.5 9.5 15.6 8.8"/><path d="M19.5 14.5A8 8 0 0 1 4.5 14.5"/><polyline points="4.2 18.6 4.5 14.5 8.4 15.2"/></svg>',
     cycleOff: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9.5A8 8 0 0 1 19.5 9.5"/><polyline points="19.8 5.4 19.5 9.5 15.6 8.8"/><path d="M19.5 14.5A8 8 0 0 1 4.5 14.5"/><polyline points="4.2 18.6 4.5 14.5 8.4 15.2"/><line x1="3" y1="3" x2="21" y2="21"/></svg>',
     fog: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M3 19h18M6 22h12"/></svg>',
+    fogPoly: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="4 6 15 3 21 11 16 20 5 17"/><circle cx="4" cy="6" r="1.4" fill="currentColor"/><circle cx="15" cy="3" r="1.4" fill="currentColor"/><circle cx="21" cy="11" r="1.4" fill="currentColor"/><circle cx="16" cy="20" r="1.4" fill="currentColor"/><circle cx="5" cy="17" r="1.4" fill="currentColor"/></svg>',
+    fogSnap: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/><circle cx="15" cy="9" r="2.6" fill="currentColor"/></svg>',
     undo: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
     redo: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>',
     eye: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.8"/></svg>',
     eyeOff: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.9 17.9A10 10 0 0 1 12 18c-6.5 0-10-6-10-6a18.5 18.5 0 0 1 5.1-5.1M9.9 4.2A9.8 9.8 0 0 1 12 4c6.5 0 10 6 10 6a18.4 18.4 0 0 1-2.2 3.2M14.1 14.1a3 3 0 0 1-4.2-4.2M3 3l18 18"/></svg>',
     pencil: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    design: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>',
+    obstacle: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-9 7 4 6-6"/><circle cx="3" cy="17" r="1.5" fill="currentColor"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/><circle cx="21" cy="6" r="1.5" fill="currentColor"/></svg>',
+    light: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.4 1 2.3h6c0-.9.3-1.7 1-2.3A7 7 0 0 0 12 2Z"/></svg>',
+    highlight: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2M12 19v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M3 12h2M19 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/><circle cx="12" cy="12" r="4"/></svg>',
     chevronUp: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m18 15-6-6-6 6"/></svg>',
     tag: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>',
     tagOff: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><line x1="7" y1="7" x2="7.01" y2="7"/><line x1="2" y1="2" x2="22" y2="22"/></svg>',
@@ -120,7 +126,11 @@
       try {
         var dataUrl = await C.compressImageFile(file, kind);
         var target = document.getElementById(targetUrlId);
-        if (target) target.value = dataUrl;
+        if (target) {
+          target.value = dataUrl;
+          target.dispatchEvent(new Event('input', { bubbles: true }));
+          target.dispatchEvent(new Event('change', { bubbles: true }));
+        }
         if (onNotify) onNotify('Loaded ' + file.name, false);
       } catch (err) {
         if (onNotify) onNotify((err && err.message) || 'Could not load image.', true);
@@ -698,6 +708,9 @@
       return defUps;
     })();
     var drawMenuOpen = false;
+    var designMenuOpen = false;
+    var visibilityMenuOpen = false;
+    var dmVisibilityMode = 'all_map'; // 'all_map' | 'player' | 'enemies' | 'all_tokens'
     var toolbarCollapsed = false;
     var toolbarAnimTimer = null;
     var rosterCollapsed = false;
@@ -741,6 +754,14 @@
     var premadeMaps = [];
     var toastTimer = null;
     var dmFogOpacityPct = 40;
+    var fogGridSnap = true;
+    try {
+      if (localStorage.getItem('vtt_fog_grid_snap') === '0') fogGridSnap = false;
+    } catch (e) {}
+    var obstacleHighlight = false;
+    try {
+      if (localStorage.getItem('vtt_obstacle_highlight') === '1') obstacleHighlight = true;
+    } catch (e) {}
     var showTokenNames = true;
     try {
       if (localStorage.getItem('vtt_show_token_names') === '0') showTokenNames = false;
@@ -756,6 +777,7 @@
     var orderKeepInitiative = false;
     var isFullscreen = false;
     var playerTurnBalloonTimer = null;
+    var obstacleWarnTimer = null;
     var watchedDisplayIds = new Set();
     var rosterCtxMenuEl = null;
     var initPrompt = null;
@@ -906,14 +928,59 @@
       '              </div>' +
       (isDm
         ? '              <span class="tool-sep"></span>' +
-          '              <div class="fog-tool-group">' +
-          '                <button id="tool-fog" type="button" class="btn sm ghost" title="Toggle Fog mode (Click to toggle, drag to draw)">' + SVG.fog + '<span>Fog</span></button>' +
-          '                <div class="fog-opacity-wrap" title="DM preview opacity for active fog (players always see 100%)">' +
-          '                  <input id="fog-opacity-slider" class="fog-opacity-slider" type="range" min="0" max="100" step="5" value="' + dmFogOpacityPct + '" aria-label="DM fog opacity">' +
-          '                  <span id="fog-opacity-val" class="fog-opacity-val font-mono">' + dmFogOpacityPct + '%</span>' +
+          '              <div id="design-menu-wrap" class="draw-menu-wrap">' +
+          '                <button id="tool-design-menu" type="button" class="btn sm ghost" aria-haspopup="menu" aria-expanded="false" title="Fog &amp; Obstacle design tools">' +
+          '                  <span id="tool-design-icon" style="display:inline-flex;align-items:center">' + SVG.design + '</span>' +
+          '                  <span>Design</span>' +
+          '                  <span class="draw-menu-caret">' + SVG.chevronUp + '</span>' +
+          '                </button>' +
+          '                <div id="design-menu-popover" class="draw-menu-popover design-menu-popover hidden" role="menu" aria-label="Design tools">' +
+          '                  <div class="design-popover-row">' +
+          '                    <button id="tool-light" type="button" class="btn sm ghost design-mode-btn" role="menuitem" title="Light mode (Click open map to place a Light point, drag existing lights to move, right-click to toggle or edit)">' + SVG.light + '<span>Light</span></button>' +
+          '                    <span class="muted-note" style="padding:0 4px">Click to place · Drag to move</span>' +
+          '                  </div>' +
+          '                  <div class="design-popover-sep"></div>' +
+          '                  <div class="design-popover-row">' +
+          '                    <button id="tool-obstacle" type="button" class="btn sm ghost design-mode-btn" role="menuitem" title="Obstacle mode (Click obstacle to toggle, click open map or Ctrl+Click to draw; click start vertex to close or double-click/Enter for open polyline)">' + SVG.obstacle + '<span>Obstacle</span></button>' +
+          '                    <button id="obstacle-highlight-toggle" type="button" class="btn sm ' + (obstacleHighlight ? 'active-chip' : 'ghost') + '" aria-pressed="' + (obstacleHighlight ? 'true' : 'false') + '" role="menuitem" title="' + (obstacleHighlight ? 'Highlight Obstacles &amp; Lights for DM: ON' : 'Highlight Obstacles &amp; Lights for DM: OFF') + '">' + SVG.highlight + '<span>Highlight for DM</span></button>' +
+          '                  </div>' +
+          '                  <div class="design-popover-sep"></div>' +
+          '                  <div class="design-popover-row">' +
+          '                    <button id="tool-fog" type="button" class="btn sm ghost design-mode-btn" role="menuitem" title="Fog mode (Click fog to toggle, click open map or Ctrl+Click to draw closed polygon)">' + SVG.fog + '<span>Fog</span></button>' +
+          '                    <div class="fog-opacity-wrap" title="DM preview opacity for active fog and non-visible areas behind obstacles (players always see 100%)">' +
+          '                      <input id="fog-opacity-slider" class="fog-opacity-slider" type="range" min="0" max="100" step="5" value="' + dmFogOpacityPct + '" aria-label="DM fog opacity">' +
+          '                      <span id="fog-opacity-val" class="fog-opacity-val font-mono">' + dmFogOpacityPct + '%</span>' +
+          '                    </div>' +
+          '                    <button id="fog-hide-all" type="button" class="btn sm ghost" role="menuitem" title="Activate all fog items">Hide All</button>' +
+          '                    <button id="fog-reveal-all" type="button" class="btn sm ghost" role="menuitem" title="Reveal all fog items">Reveal All</button>' +
+          '                  </div>' +
           '                </div>' +
-          '                <button id="fog-hide-all" type="button" class="btn sm ghost" title="Activate all fog items">Hide</button>' +
-          '                <button id="fog-reveal-all" type="button" class="btn sm ghost" title="Reveal all fog items">Reveal</button>' +
+          '              </div>' +
+          '              <div id="snap-grid-wrap" class="snap-grid-wrap" title="' + (fogGridSnap ? 'Snap to grid: ON (snaps Fog, Obstacles, Lights &amp; Items to the grid)' : 'Snap to grid: OFF (free off-grid Fog, Obstacles, Lights &amp; Items)') + '">' +
+          '                <label id="snap-grid-label" for="fog-snap-toggle" class="snap-grid-label"># Snap to grid</label>' +
+          '                <button id="fog-snap-toggle" type="button" class="btn sm ghost snap-onoff-btn" aria-pressed="' + (fogGridSnap ? 'true' : 'false') + '" data-state="' + (fogGridSnap ? 'on' : 'off') + '" title="' + (fogGridSnap ? 'Snap to grid: ON' : 'Snap to grid: OFF') + '">' + (fogGridSnap ? 'ON' : 'OFF') + '</button>' +
+          '              </div>' +
+          '              <span class="tool-sep"></span>' +
+          '              <div id="visibility-menu-wrap" class="draw-menu-wrap">' +
+          '                <button id="tool-visibility-menu" type="button" class="btn sm ghost" aria-haspopup="menu" aria-expanded="false" title="DM visibility preview mode: View All Map">' +
+          '                  <span style="display:inline-flex;align-items:center">' + SVG.eye + '</span>' +
+          '                  <span id="tool-visibility-label">Visibility</span>' +
+          '                  <span class="draw-menu-caret">' + SVG.chevronUp + '</span>' +
+          '                </button>' +
+          '                <div id="visibility-menu-popover" class="draw-menu-popover visibility-menu-popover hidden" role="menu" aria-label="DM Visibility Mode">' +
+          '                  <button type="button" class="btn sm ghost draw-menu-item vis-mode-item js-vis-mode is-active" data-vis="all_map" role="menuitemradio" aria-checked="true">' +
+          '                    <span class="vis-mode-check">' + SVG.check + '</span><span>View All Map</span>' +
+          '                  </button>' +
+          '                  <button type="button" class="btn sm ghost draw-menu-item vis-mode-item js-vis-mode" data-vis="player" role="menuitemradio" aria-checked="false">' +
+          '                    <span class="vis-mode-check">' + SVG.check + '</span><span>View as Player</span>' +
+          '                  </button>' +
+          '                  <button type="button" class="btn sm ghost draw-menu-item vis-mode-item js-vis-mode" data-vis="enemies" role="menuitemradio" aria-checked="false">' +
+          '                    <span class="vis-mode-check">' + SVG.check + '</span><span>View as Enemies</span>' +
+          '                  </button>' +
+          '                  <button type="button" class="btn sm ghost draw-menu-item vis-mode-item js-vis-mode" data-vis="all_tokens" role="menuitemradio" aria-checked="false">' +
+          '                    <span class="vis-mode-check">' + SVG.check + '</span><span>View as All Tokens</span>' +
+          '                  </button>' +
+          '                </div>' +
           '              </div>'
         : '              <span class="tool-sep"></span>' +
           '              <div class="player-ambience-group">' +
@@ -943,25 +1010,26 @@
       '      </div>' +
       '      <div id="room-toast" class="toast hidden"></div>' +
       '      <div id="player-turn-balloon" class="player-turn-balloon" aria-live="polite"></div>' +
+      '      <div id="obstacle-block-warning" class="obstacle-block-warning" role="alert" aria-live="assertive"></div>' +
       '    </main>' +
       '    <aside id="sidebar" class="sidebar">' +
-      '      <div class="dice-tray">' +
-      '        <div class="row-between dice-tray-head">' +
-      '          <div class="row" style="gap:4px;min-width:0;flex-shrink:0">' +
-      '            <button id="btn-close-sidebar" type="button" class="btn ghost icon sm" style="width:22px;height:22px;padding:0" title="Hide Dice &amp; Chat" aria-label="Hide Dice &amp; Chat">' + SVG.x + '</button>' +
-      '            <span style="font-size:13px;font-weight:700;color:var(--color-accent);white-space:nowrap">Dice Tray</span>' +
+      '      <div class="dice-tray-head handouts-drawer-head">' +
+      '        <button id="btn-close-sidebar" type="button" class="btn ghost icon sm" style="width:22px;height:22px;padding:0;flex-shrink:0" title="Hide Dice &amp; Chat" aria-label="Hide Dice &amp; Chat">' + SVG.x + '</button>' +
+      '        <div class="dice-tray-head-title-row handouts-head-title-row">' +
+      '          <span class="font-display handouts-head-title dice-tray-head-title">Dice &amp; Chat</span>' +
+      '        </div>' +
+      '        <div class="row" style="gap:5px;flex-shrink:0">' +
+      '          <div class="seg-toggle is-compact" role="group" aria-label="Dice animation mode">' +
+      '            <button id="anim-3d" type="button" class="' + (diceAnimMode === '3d' ? 'active' : '') + '" title="3D dice animation">3D</button>' +
+      '            <button id="anim-off" type="button" class="' + (diceAnimMode === 'off' ? 'active' : '') + '" title="Disable dice animation">Off</button>' +
       '          </div>' +
-      '          <div class="row" style="gap:5px;flex-shrink:0">' +
-      '            <div class="seg-toggle is-compact" role="group" aria-label="Dice animation mode">' +
-      '              <button id="anim-3d" type="button" class="' + (diceAnimMode === '3d' ? 'active' : '') + '" title="3D dice animation">3D</button>' +
-      '              <button id="anim-off" type="button" class="' + (diceAnimMode === 'off' ? 'active' : '') + '" title="Disable dice animation">Off</button>' +
-      '            </div>' +
-      '            <div class="seg-toggle is-compact" role="group" aria-label="Roll and chat visibility">' +
-      '              <button id="vis-public" type="button" class="active" title="Visible to everyone (rolls &amp; chat)">All</button>' +
-      '              <button id="vis-secret" type="button" title="' + (isDm ? 'DM only (private rolls &amp; notes)' : 'Whisper DM (rolls &amp; chat)') + '">DM</button>' +
-      '            </div>' +
+      '          <div class="seg-toggle is-compact" role="group" aria-label="Roll and chat visibility">' +
+      '            <button id="vis-public" type="button" class="active" title="Visible to everyone (rolls &amp; chat)">All</button>' +
+      '            <button id="vis-secret" type="button" title="' + (isDm ? 'DM only (private rolls &amp; notes)' : 'Whisper DM (rolls &amp; chat)') + '">DM</button>' +
       '          </div>' +
       '        </div>' +
+      '      </div>' +
+      '      <div class="dice-tray">' +
       '        <div id="dice-grid" class="dice-grid"></div>' +
       '        <div class="row">' +
       '          <input id="dice-label" class="input sm flex-1" type="text" maxlength="48" placeholder="Roll label (e.g. Stealth)">' +
@@ -1060,6 +1128,17 @@
       toastTimer = setTimeout(function () { t.classList.add('hidden'); }, 3500);
     }
 
+    function showObstacleBlockedWarning() {
+      var el = document.getElementById('obstacle-block-warning');
+      if (!el) return;
+      clearTimeout(obstacleWarnTimer);
+      el.textContent = 'Token can not land on an obstacle';
+      el.classList.add('is-visible');
+      obstacleWarnTimer = setTimeout(function () {
+        el.classList.remove('is-visible');
+      }, 10000);
+    }
+
     function showPlayerTurnBalloon(tok, roundNum) {
       if (!tok) return;
       var balloon = document.getElementById('player-turn-balloon');
@@ -1145,7 +1224,7 @@
 
     function exportTxtFile(customFilename) {
       var ambExport = ambienceCtrl ? ambienceCtrl.getSnapshot().state : state.ambience;
-      var txt = M.serializeMapConfigText(state.room, state.tokens, state.items || [], state.fogItems || [], ambExport);
+      var txt = M.serializeMapConfigText(state.room, state.tokens, state.items || [], state.fogItems || [], ambExport, state.obstacles || [], state.lights || []);
       var blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
       var url = URL.createObjectURL(blob);
       var filename = typeof customFilename === 'string' && customFilename.trim()
@@ -1158,7 +1237,6 @@
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast('Exported ' + filename);
     }
 
     function confirmSaveBeforeAction(messageText, skipLabel, onProceed) {
@@ -1330,6 +1408,11 @@
       tokens: state.tokens,
       items: state.items || [],
       fogItems: state.fogItems || [],
+      obstacles: state.obstacles || [],
+      lights: state.lights || [],
+      fogGridSnap: fogGridSnap,
+      obstacleHighlight: obstacleHighlight,
+      dmVisibilityMode: dmVisibilityMode,
       dmFogOpacity: dmFogOpacityPct / 100,
       showTokenNames: showTokenNames,
       players: state.players,
@@ -1381,21 +1464,51 @@
             showToast('Fog "' + target.name + '" ' + (nextActive ? 'hidden from players.' : 'revealed.'));
           }
         : null,
-      onCreateFogRect: isDm
-        ? function (rect, clientX, clientY) {
-            openFogCreateModal(rect, clientX, clientY);
+      onCreateFogPolygon: isDm
+        ? function (polygon, clientX, clientY) {
+            openFogCreateModal(polygon, clientX, clientY);
           }
         : null,
-      onAppendFogRect: isDm
-        ? function (fogId, rect) {
+      onAppendFogPolygon: isDm
+        ? function (fogId, polygon) {
             var target = (state.fogItems || []).find(function (f) { return f.id === fogId; });
             if (!target) return;
-            var nextRects = (target.rects || []).concat([rect]);
-            sendMsg({ type: 'fog:update', fogId: fogId, patch: { rects: nextRects } });
+            var curPolys = M.normalizeFogPolygons
+              ? M.normalizeFogPolygons(target.polygons, target.rects, state.room.gridCols, state.room.gridRows)
+              : (target.polygons || []);
+            var nextPolys = curPolys.concat([polygon]);
+            sendMsg({ type: 'fog:update', fogId: fogId, patch: { polygons: nextPolys } });
             board.update({ selectedFogId: null });
-            showToast('Added ' + M.formatFogRect(rect, state.room.gridRows) + ' to "' + target.name + '".');
+            showToast('Added ' + polygon.length + '-point polygon to "' + target.name + '".');
           }
         : null,
+      onToggleObstacle: isDm
+        ? function (obstacleId) {
+            var target = (state.obstacles || []).find(function (o) { return o.id === obstacleId; });
+            if (!target) return;
+            var nextActive = target.active === false;
+            sendMsg({ type: 'obstacle:toggle', obstacleId: obstacleId, active: nextActive });
+            showToast('Obstacle "' + target.name + '" ' + (nextActive ? 'activated.' : 'deactivated.'));
+          }
+        : null,
+      onCreateObstacle: isDm
+        ? function (draft, clientX, clientY) {
+            openObstacleCreateModal(draft, clientX, clientY);
+          }
+        : null,
+      onCreateLightPoint: isDm
+        ? function (gx, gy, clientX, clientY) {
+            openLightCreateModal(gx, gy, clientX, clientY);
+          }
+        : null,
+      onMoveLight: isDm
+        ? function (lightId, gx, gy) {
+            sendMsg({ type: 'light:update', lightId: lightId, patch: { x: gx, y: gy } });
+          }
+        : null,
+      onBlockedByObstacle: function () {
+        showObstacleBlockedWarning();
+      },
       onPingMap: function (col, row, opts) {
         var focusPlayers = Boolean(isDm && opts && opts.focusPlayers);
         sendMsg({ type: 'map:ping', col: col, row: row, focusPlayers: focusPlayers });
@@ -2951,7 +3064,6 @@
         revision: nextRev,
       });
       updateHandoutMetaLine();
-      showToast('Saved as ' + savedName);
     }
 
     var savedVisualRange = null;
@@ -7064,6 +7176,8 @@
           '</div>';
         if (sel) {
           var selOffMap = (sel.gridX + (sel.sizeCells || 1) <= 0 || sel.gridX >= state.room.gridCols || sel.gridY + (sel.sizeCells || 1) <= 0 || sel.gridY >= state.room.gridRows);
+          var etDvUnit = (M.normalizeUnitType ? M.normalizeUnitType(state.room && state.room.unitType) : String((state.room && state.room.unitType) || '').trim());
+          var etDvLbl = etDvUnit ? (' (' + etDvUnit + ')') : ' (units)';
           bodyHtml +=
             '<form id="dm-edit-tok" class="surface-box stack-sm" style="border-color:var(--color-accent)">' +
             '  <div class="row-between"><strong style="font-size:13px;color:var(--color-accent)">Selected: ' + C.escapeHtml(sel.name) + (selOffMap ? ' <span class="offmap-badge">OFF-MAP</span>' : '') + '</strong>' +
@@ -7074,18 +7188,23 @@
             '  </div>' +
             '  <div><label class="field-label muted">Assigned Player</label><select id="et-owner" class="select sm">' + ownerOpts(sel.ownerPlayerId) + '</select></div>' +
             '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label>' + uploadLinkHtml('et-url-upload', 'Upload') + '</div><input id="et-url" class="input sm mono" required value="' + C.escapeHtml(sel.imageUrl) + '"></div>' +
-            '  <div class="grid-3">' +
+            '  <div class="grid-2">' +
             '    <div><label class="field-label muted">Cell</label><input id="et-coord" class="input sm mono upper" value="' + M.gridToChessCoord(sel.gridX, sel.gridY, state.room.gridRows, sel.sizeCells || 1) + '"></div>' +
             '    <div><label class="field-label muted">Size</label><select id="et-size" class="select sm mono">' +
                  [1, 2, 3, 4].map(function (n) { return '<option value="' + n + '"' + (sel.sizeCells === n ? ' selected' : '') + '>' + n + '×' + n + '</option>'; }).join('') +
             '    </select></div>' +
+            '  </div>' +
+            '  <div class="grid-2">' +
             '    <div><label class="field-label muted">Init Mod</label><input id="et-init" class="input sm mono" type="number" min="1" max="99" step="1" value="' + (M.normalizeInitiativeMod ? M.normalizeInitiativeMod(sel.initiativeMod) : 1) + '" title="Initiative Modifier (positive integer)"></div>' +
+            '    <div><label class="field-label muted">Dark Vision' + C.escapeHtml(etDvLbl) + '</label><input id="et-darkvision" class="input sm mono" type="number" min="0" max="10000" step="any" value="' + (M.normalizeDarkVision ? M.normalizeDarkVision(sel.darkVision) : 0) + '" title="Dark Vision range in map units (0 = none)"></div>' +
             '  </div>' +
             '  <div id="et-cond-wrap"><label class="field-label muted">Conditions</label>' + condPickerHtml(sel.conditions) + '</div>' +
             '  <div class="row-between"><input id="et-color" type="color" value="' + C.escapeHtml(sel.ringColor) + '" style="width:42px;height:28px;border:none;background:none;cursor:pointer">' +
             '  <button type="submit" class="btn primary sm">Apply Changes</button></div>' +
             '</form>';
         }
+        var ntDvUnit = (M.normalizeUnitType ? M.normalizeUnitType(state.room && state.room.unitType) : String((state.room && state.room.unitType) || '').trim());
+        var ntDvLbl = ntDvUnit ? (' (' + ntDvUnit + ')') : ' (units)';
         bodyHtml +=
           '<form id="dm-new-tok" class="stack-sm">' +
           '  <div class="row-between"><strong style="font-size:13px;color:var(--color-accent)">Add Token to Board</strong>' + (C.TOKEN_PRESETS.length ? '<span class="muted-note">Click preset or drag to map</span>' : '') + '</div>' +
@@ -7102,10 +7221,13 @@
           '  </div>' +
           '  <div><label class="field-label muted">Assign Owner</label><select id="nt-owner" class="select sm">' + ownerOpts('') + '</select></div>' +
           '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label>' + uploadLinkHtml('nt-url-upload', 'Upload') + '</div><input id="nt-url" class="input sm mono" required placeholder="https://example.com/token.png or Upload"></div>' +
-          '  <div class="grid-3">' +
+          '  <div class="grid-2">' +
           '    <div><label class="field-label muted">Location</label><input id="nt-coord" class="input sm mono upper" required value="A1"></div>' +
           '    <div><label class="field-label muted">Size</label><select id="nt-size" class="select sm mono"><option value="1">1×1</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option></select></div>' +
+          '  </div>' +
+          '  <div class="grid-2">' +
           '    <div><label class="field-label muted">Init Mod</label><input id="nt-init" class="input sm mono" type="number" min="1" max="99" step="1" value="1" title="Initiative Modifier (positive integer)"></div>' +
+          '    <div><label class="field-label muted">Dark Vision' + C.escapeHtml(ntDvLbl) + '</label><input id="nt-darkvision" class="input sm mono" type="number" min="0" max="10000" step="any" value="0" title="Dark Vision range in map units (0 = none)"></div>' +
           '  </div>' +
           '  <div id="nt-cond-wrap"><label class="field-label muted">Conditions (optional)</label>' + condPickerHtml([]) + '</div>' +
           '  <div class="row-between">' +
@@ -7125,16 +7247,19 @@
                 var iwItem = it.widthCells || 1;
                 var ihItem = it.heightCells || 1;
                 var iOpac = M.normalizeOpacity ? M.normalizeOpacity(it.opacity) : 1;
+                var itActive = it.active !== false;
                 var itOffMap = (it.gridX + iwItem <= 0 || it.gridX >= state.room.gridCols || it.gridY + ihItem <= 0 || it.gridY >= state.room.gridRows);
                 return (
                   '<div class="map-item" style="gap:8px">' +
                   '  <div style="min-width:0;flex:1">' +
                   '    <div class="row" style="gap:6px"><span class="font-mono" style="font-size:10px;font-weight:700;color:' + badgeColor + '">[' + badge + ']</span>' +
-                  '    <span style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + C.escapeHtml(it.name) + '</span>' +
+                  '    <span style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' + (!itActive ? ';opacity:0.6' : '') + '">' + C.escapeHtml(it.name) + '</span>' +
+                  (!itActive ? '<span class="offmap-badge">INACTIVE</span>' : '') +
                   (itOffMap ? '<span class="offmap-badge">OFF-MAP</span>' : '') + '</div>' +
                   '    <div class="muted-note font-mono">' + M.gridToChessCoord(it.gridX, it.gridY, state.room.gridRows, ihItem) + ' · ' + iwItem + '×' + ihItem + (it.rotation ? ' · ' + it.rotation + '°' : '') + (iOpac < 1 ? ' · ' + Math.round(iOpac * 100) + '%' : '') + '</div>' +
                   '  </div>' +
                   '  <div class="row" style="gap:4px;flex-shrink:0">' +
+                  '    <button type="button" class="btn sm ' + (itActive ? 'surface' : 'ghost') + ' js-item-toggle" data-id="' + C.escapeHtml(it.id) + '" title="' + (itActive ? 'Deactivate item (hide)' : 'Activate item (show)') + '">' + (itActive ? SVG.eye : SVG.eyeOff) + '</button>' +
                   '    <button type="button" class="btn sm surface js-item-edit" data-id="' + C.escapeHtml(it.id) + '">Edit</button>' +
                   '    <button type="button" class="btn sm danger js-item-del" data-id="' + C.escapeHtml(it.id) + '" title="Remove item">' + SVG.trash + '</button>' +
                   '  </div>' +
@@ -7158,7 +7283,10 @@
           '    <div><label class="field-label muted">Width (1–12)</label><input id="ni-w" class="input sm mono" type="number" min="1" max="12" value="2"></div>' +
           '    <div><label class="field-label muted">Height (1–12)</label><input id="ni-h" class="input sm mono" type="number" min="1" max="12" value="2"></div>' +
           '  </div>' +
-          '  <div><label class="field-label muted" for="ni-opacity">Opacity (<span id="ni-opacity-val" class="font-mono">1.00</span>)</label><input id="ni-opacity" type="range" min="0" max="1" step="0.05" value="1" style="width:100%;margin-top:4px" title="0 = invisible, 1 = fully visible"></div>' +
+          '  <div class="grid-2">' +
+          '    <div><label class="field-label muted" for="ni-opacity">Opacity (<span id="ni-opacity-val" class="font-mono">1.00</span>)</label><input id="ni-opacity" type="range" min="0" max="1" step="0.05" value="1" style="width:100%;margin-top:6px" title="0 = invisible, 1 = fully visible"></div>' +
+          '    <div><label class="field-label muted" for="ni-active">Status</label><select id="ni-active" class="select sm"><option value="1" selected>Active (On)</option><option value="0">Inactive (Off)</option></select></div>' +
+          '  </div>' +
           '  <div><label class="field-label muted">Notes (optional)</label><input id="ni-notes" class="input sm" placeholder="e.g. Blocks view from above"></div>' +
           '  <button type="submit" class="btn primary sm">Place Map Item</button>' +
           '</form>';
@@ -7194,8 +7322,75 @@
           '    <div><label class="field-label muted">Fog Extend (0–4 squares)</label><input id="bd-fog-extend" class="input mono" type="number" min="0" max="4" step="any" value="' + (M.normalizeFogExtend ? M.normalizeFogExtend(state.room.fogExtend) : 0) + '" title="Extend every fog edge on all sides (clamped to map borders). 0 = exact grid cells."></div>' +
           '  </div>' +
           (function () {
+            var lInt = M.normalizeLightIntensity ? M.normalizeLightIntensity(state.room.lightIntensity) : 1;
+            var lHue = M.normalizeLightHue ? M.normalizeLightHue(state.room.lightHue) : '#ffffff';
+            var obsBlock = M.normalizeObstaclesBlockLight ? M.normalizeObstaclesBlockLight(state.room.obstaclesBlockLight) : true;
+            var obsInvis = M.normalizeObstaclesInvisible ? M.normalizeObstaclesInvisible(state.room.obstaclesInvisible) : false;
+            return (
+              '  <div class="board-scale-section">' +
+              '    <div class="board-scale-title">Lighting</div>' +
+              '    <div class="grid-2">' +
+              '      <div>' +
+              '        <div class="row-between"><label class="field-label muted" for="bd-light-hue">Light Hue</label><span class="row" style="gap:6px"><span id="bd-light-hue-val" class="muted-note font-mono">' + C.escapeHtml(lHue) + '</span><button id="bd-light-hue-reset" type="button" class="link-accent">White</button></span></div>' +
+              '        <input id="bd-light-hue" type="color" value="' + C.escapeHtml(lHue) + '" style="width:100%;height:34px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input);cursor:pointer">' +
+              '      </div>' +
+              '      <div>' +
+              '        <div class="row-between"><label class="field-label muted" for="bd-light-intensity">Light Intensity</label><span id="bd-light-intensity-val" class="muted-note font-mono">' + lInt.toFixed(2) + '</span></div>' +
+              '        <div style="height:34px;display:flex;align-items:center"><input id="bd-light-intensity" type="range" min="0" max="1" step="0.05" value="' + lInt + '" style="width:100%;margin:0;cursor:pointer" title="0 = totally black, 1 = full ambient light"></div>' +
+              '      </div>' +
+              '    </div>' +
+              '    <button id="bd-obstacles-block-light-btn" type="button" class="btn grid-snap-toggle' + (obsBlock ? '' : ' is-unbound') + '" aria-pressed="' + (obsBlock ? 'true' : 'false') + '" title="Saved in .map as OBSTACLES_BLOCK_LIGHT=1 (on) or OBSTACLES_BLOCK_LIGHT=0 (off). When ON, active obstacles block token line of sight and visibility.">' +
+              '      <span>Obstacles Block Visibility &amp; Light</span>' +
+              '      <span class="grid-snap-state">' + (obsBlock ? 'ON' : 'OFF') + '</span>' +
+              '    </button>' +
+              '    <button id="bd-obstacles-invisible-btn" type="button" class="btn grid-snap-toggle' + (obsInvis ? '' : ' is-unbound') + '" aria-pressed="' + (obsInvis ? 'true' : 'false') + '" title="Saved in .map as OBSTACLES_INVISIBLE=1 (on) or OBSTACLES_INVISIBLE=0 (off). When ON, obstacle shapes are hidden for everyone.">' +
+              '      <span>Obstacles are Invisible</span>' +
+              '      <span class="grid-snap-state">' + (obsInvis ? 'ON' : 'OFF') + '</span>' +
+              '    </button>' +
+              '  </div>'
+            );
+          })() +
+          (function () {
+            function formatSignedBrightness(val) {
+              var n = Number(val);
+              if (!isFinite(n)) n = 0;
+              n = Math.max(-1, Math.min(1, n));
+              if (Math.abs(n) < 0.005) return '0.00';
+              return (n > 0 ? '+' : '') + n.toFixed(2);
+            }
+            function animDialSvg(id, kind, degVal, titleText) {
+              var angle = ((Number(degVal) || 0) % 360 + 360) % 360;
+              var ticks = '';
+              for (var ti = 0; ti < 12; ti++) {
+                var ang = ti * 30;
+                var isCard = (ti % 3 === 0);
+                var rIn = isCard ? 20 : 22.5;
+                ticks += '<line x1="28" y1="' + (28 - 25.5) + '" x2="28" y2="' + (28 - rIn) + '" class="anim-dial-tick' + (isCard ? ' is-cardinal' : '') + '" transform="rotate(' + ang + ' 28 28)"/>';
+              }
+              var pointer = kind === 'dir'
+                ? '<g class="anim-dial-hand" transform="rotate(' + angle + ' 28 28)">' +
+                    '<line x1="28" y1="28" x2="28" y2="10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>' +
+                    '<polygon points="28,4.5 23.2,12.5 32.8,12.5" fill="currentColor"/>' +
+                  '</g>'
+                : '<g class="anim-dial-hand" transform="rotate(' + angle + ' 28 28)">' +
+                    '<rect x="20" y="20" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6" opacity="0.65"/>' +
+                    '<line x1="28" y1="20" x2="28" y2="9.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>' +
+                    '<polygon points="28,4.5 24,10.5 32,10.5" fill="currentColor"/>' +
+                  '</g>';
+              return (
+                '<div id="' + id + '" class="anim-dial" role="slider" tabindex="0" aria-label="' + C.escapeHtml(titleText) + '" aria-valuemin="0" aria-valuemax="360" aria-valuenow="' + Math.round(angle) + '" title="' + C.escapeHtml(titleText) + ' (drag to snap every 5°)">' +
+                '  <svg viewBox="0 0 56 56" width="52" height="52" aria-hidden="true">' +
+                '    <circle cx="28" cy="28" r="25.5" class="anim-dial-ring"/>' +
+                     ticks +
+                     pointer +
+                '    <circle cx="28" cy="28" r="2.6" class="anim-dial-pivot"/>' +
+                '  </svg>' +
+                '</div>'
+              );
+            }
             function animPanelHtml(prefix, titleText, descText, rawCfg) {
-              var cfg = M.normalizeLayerAnimation ? M.normalizeLayerAnimation(rawCfg) : { enabled: false, imageUrl: '', rotation: 0, direction: 0, speed: 0, opacity: 1, scale: 1 };
+              var cfg = M.normalizeLayerAnimation ? M.normalizeLayerAnimation(rawCfg) : { enabled: false, imageUrl: '', rotation: 0, direction: 0, speed: 0, opacity: 1, scale: 1, brightness: 0 };
+              var brVal = (cfg.brightness !== undefined && isFinite(Number(cfg.brightness))) ? Math.max(-1, Math.min(1, Number(cfg.brightness))) : 0;
               return (
                 '  <div class="layer-anim-card">' +
                 '    <div class="row-between">' +
@@ -7209,13 +7404,28 @@
                 '      <div class="row-between"><label class="field-label muted" for="' + prefix + '-url">Image URL</label><span class="row">' + uploadLinkHtml(prefix + '-upload', 'Upload') + '<button id="' + prefix + '-clear" type="button" class="link-accent">Clear</button></span></div>' +
                 '      <input id="' + prefix + '-url" class="input sm mono" placeholder="https://example.com/rain.png or Upload" value="' + C.escapeHtml(cfg.imageUrl) + '">' +
                 '    </div>' +
+                '    <div class="grid-2 anim-dial-grid">' +
+                '      <div class="anim-angle-field">' +
+                '        <label class="field-label muted" for="' + prefix + '-rot">Rotation (° CW)</label>' +
+                '        <div class="anim-angle-row">' +
+                           animDialSvg(prefix + '-rot-dial', 'rot', cfg.rotation, 'Rotation gauge (5° steps)') +
+                '          <input id="' + prefix + '-rot" class="input sm mono" type="number" min="0" max="360" step="any" value="' + cfg.rotation + '" title="Clockwise angle in degrees (0 points up)">' +
+                '        </div>' +
+                '      </div>' +
+                '      <div class="anim-angle-field">' +
+                '        <label class="field-label muted" for="' + prefix + '-dir">Direction (° CW)</label>' +
+                '        <div class="anim-angle-row">' +
+                           animDialSvg(prefix + '-dir-dial', 'dir', cfg.direction, 'Direction gauge (5° steps)') +
+                '          <input id="' + prefix + '-dir" class="input sm mono" type="number" min="0" max="360" step="any" value="' + cfg.direction + '" title="Clockwise movement direction in degrees (0 points up)">' +
+                '        </div>' +
+                '      </div>' +
+                '    </div>' +
                 '    <div class="grid-2">' +
-                '      <div><label class="field-label muted" for="' + prefix + '-rot">Rotation (° CW)</label><input id="' + prefix + '-rot" class="input sm mono" type="number" min="0" max="360" step="any" value="' + cfg.rotation + '" title="Clockwise angle in degrees (0 points up)"></div>' +
-                '      <div><label class="field-label muted" for="' + prefix + '-dir">Direction (° CW)</label><input id="' + prefix + '-dir" class="input sm mono" type="number" min="0" max="360" step="any" value="' + cfg.direction + '" title="Clockwise movement direction in degrees (0 points up)"></div>' +
                 '      <div><label class="field-label muted" for="' + prefix + '-speed">Speed (px/s)</label><input id="' + prefix + '-speed" class="input sm mono" type="number" min="0" max="2000" step="any" value="' + cfg.speed + '" title="Movement speed in screen pixels per second"></div>' +
                 '      <div><label class="field-label muted" for="' + prefix + '-scale">Scale</label><input id="' + prefix + '-scale" class="input sm mono" type="number" min="0.05" max="10" step="any" value="' + (cfg.scale !== undefined ? cfg.scale : 1) + '" title="Image scale factor (1 = original size)"></div>' +
                 '    </div>' +
                 '    <div><label class="field-label muted" for="' + prefix + '-opacity">Opacity (<span id="' + prefix + '-opacity-val" class="font-mono">' + cfg.opacity.toFixed(2) + '</span>)</label><input id="' + prefix + '-opacity" type="range" min="0" max="1" step="0.05" value="' + cfg.opacity + '" style="width:100%;margin-top:4px" title="0 = invisible, 1 = fully visible"></div>' +
+                '    <div><label class="field-label muted" for="' + prefix + '-brightness">Brightness (<span id="' + prefix + '-brightness-val" class="font-mono">' + formatSignedBrightness(brVal) + '</span>)</label><input id="' + prefix + '-brightness" class="anim-brightness-slider" type="range" min="-1" max="1" step="0.05" value="' + brVal + '" title="-1 = darken to black, 0 = original, +1 = lighten to white"></div>' +
                 '  </div>'
               );
             }
@@ -7255,7 +7465,7 @@
           '</div>';
       } else {
         var ambDraft = ambienceCtrl ? ambienceCtrl.getSnapshot().state : state.ambience;
-        var currentTxt = M.serializeMapConfigText(state.room, state.tokens, state.items || [], state.fogItems || [], ambDraft);
+        var currentTxt = M.serializeMapConfigText(state.room, state.tokens, state.items || [], state.fogItems || [], ambDraft, state.obstacles || [], state.lights || []);
         bodyHtml =
           '<div class="stack-sm"><strong style="font-size:13px;color:var(--color-accent)">Export Current Setup</strong>' +
           '  <div class="row"><button id="tf-dl" type="button" class="btn primary sm">' + SVG.download + '<span>Download .map</span></button>' +
@@ -7339,6 +7549,7 @@
                 gridY: pos.gridY,
                 conditions: readCondPicker(etCondWrap),
                 initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(document.getElementById('et-init').value) : 1,
+                darkVision: M.normalizeDarkVision ? M.normalizeDarkVision(document.getElementById('et-darkvision').value) : 0,
               },
             });
           });
@@ -7352,7 +7563,7 @@
             document.getElementById('nt-color').value = p.defaultColor;
           });
           btn.addEventListener('dragstart', function (e) {
-            var payload = { name: p.label, imageUrl: p.url, sizeCells: 1, ownerPlayerId: null, ringColor: p.defaultColor, conditions: [], initiativeMod: 1, notes: '' };
+            var payload = { name: p.label, imageUrl: p.url, sizeCells: 1, ownerPlayerId: null, ringColor: p.defaultColor, conditions: [], initiativeMod: 1, darkVision: 0, notes: '' };
             board.setActiveDragToken(payload);
             try { e.dataTransfer.setData('application/x-vtt-token', JSON.stringify(payload)); } catch (err) {}
           });
@@ -7376,6 +7587,7 @@
               ringColor: document.getElementById('nt-color').value,
               conditions: readCondPicker(ntCondWrap),
               initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(document.getElementById('nt-init').value) : 1,
+              darkVision: M.normalizeDarkVision ? M.normalizeDarkVision(document.getElementById('nt-darkvision').value) : 0,
               notes: '',
             };
             board.setActiveDragToken(payload);
@@ -7398,11 +7610,21 @@
               ringColor: document.getElementById('nt-color').value,
               conditions: readCondPicker(ntCondWrap),
               initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(document.getElementById('nt-init').value) : 1,
+              darkVision: M.normalizeDarkVision ? M.normalizeDarkVision(document.getElementById('nt-darkvision').value) : 0,
               notes: '',
             },
           });
         });
       } else if (dmPanelTab === 'items') {
+        drawer.querySelectorAll('.js-item-toggle').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var id = btn.getAttribute('data-id');
+            var found = (state.items || []).find(function (it) { return it.id === id; });
+            if (!found) return;
+            var nextAct = found.active === false;
+            sendMsg({ type: 'item:update', itemId: id, patch: { active: nextAct } });
+          });
+        });
         drawer.querySelectorAll('.js-item-edit').forEach(function (btn) {
           btn.addEventListener('click', function () {
             var id = btn.getAttribute('data-id');
@@ -7437,7 +7659,7 @@
           e.preventDefault();
           var iw = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ni-w').value) || 1)));
           var ih = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ni-h').value) || 1)));
-          var ipos = M.chessCoordToGrid(document.getElementById('ni-coord').value, state.room.gridCols, state.room.gridRows, { widthCells: iw, heightCells: ih, allowOffMap: isDm, allowFloat: false });
+          var ipos = M.chessCoordToGrid(document.getElementById('ni-coord').value, state.room.gridCols, state.room.gridRows, { widthCells: iw, heightCells: ih, allowOffMap: isDm, allowFloat: isDm });
           sendMsg({
             type: 'item:create',
             item: {
@@ -7450,15 +7672,12 @@
               heightCells: ih,
               rotation: M.normalizeRotation ? M.normalizeRotation(document.getElementById('ni-rot').value) : 0,
               opacity: M.normalizeOpacity ? M.normalizeOpacity(document.getElementById('ni-opacity').value) : 1,
+              active: document.getElementById('ni-active').value !== '0',
               notes: document.getElementById('ni-notes').value.trim(),
             },
           });
         });
       } else if (dmPanelTab === 'board') {
-        bindImageUploadInput('bd-url-upload', 'bd-url', 'bg', showToast);
-        document.getElementById('bd-clear-bg').addEventListener('click', function () {
-          document.getElementById('bd-url').value = '';
-        });
         function updateBoardScaleReadout() {
           var ro = document.getElementById('bd-scale-readout');
           var dpiEl = document.getElementById('bd-dpi');
@@ -7475,6 +7694,112 @@
             ro.textContent = '1 ' + unitLabel + ' = \u2014 px';
           }
         }
+
+        function readAnimForm(prefix, fallbackCfg) {
+          var toggleEl = document.getElementById(prefix + '-toggle');
+          var urlEl = document.getElementById(prefix + '-url');
+          var rotEl = document.getElementById(prefix + '-rot');
+          var dirEl = document.getElementById(prefix + '-dir');
+          var spdEl = document.getElementById(prefix + '-speed');
+          var sclEl = document.getElementById(prefix + '-scale');
+          var opEl = document.getElementById(prefix + '-opacity');
+          var brEl = document.getElementById(prefix + '-brightness');
+          var raw = {
+            enabled: toggleEl ? (toggleEl.getAttribute('aria-pressed') === 'true') : Boolean(fallbackCfg && fallbackCfg.enabled),
+            imageUrl: urlEl ? urlEl.value.trim() : ((fallbackCfg && fallbackCfg.imageUrl) || ''),
+            rotation: rotEl ? rotEl.value : ((fallbackCfg && fallbackCfg.rotation) || 0),
+            direction: dirEl ? dirEl.value : ((fallbackCfg && fallbackCfg.direction) || 0),
+            speed: spdEl ? spdEl.value : ((fallbackCfg && fallbackCfg.speed) || 0),
+            scale: sclEl ? sclEl.value : ((fallbackCfg && fallbackCfg.scale !== undefined) ? fallbackCfg.scale : 1),
+            opacity: opEl ? opEl.value : ((fallbackCfg && fallbackCfg.opacity !== undefined) ? fallbackCfg.opacity : 1),
+            brightness: brEl ? brEl.value : ((fallbackCfg && fallbackCfg.brightness !== undefined) ? fallbackCfg.brightness : 0),
+          };
+          return M.normalizeLayerAnimation ? M.normalizeLayerAnimation(raw) : raw;
+        }
+
+        function updateLiveBoardPreview() {
+          if (!isDm) return;
+          var nameEl = document.getElementById('bd-name');
+          var urlEl = document.getElementById('bd-url');
+          var bgColEl = document.getElementById('bd-bg-color');
+          var colsEl = document.getElementById('bd-cols');
+          var rowsEl = document.getElementById('bd-rows');
+          var dpiEl = document.getElementById('bd-dpi');
+          var upsEl = document.getElementById('bd-units-per-sq');
+          var utEl = document.getElementById('bd-unit-type');
+          var gridColEl = document.getElementById('bd-color');
+          var opacEl = document.getElementById('bd-opacity');
+          var fogExtEl = document.getElementById('bd-fog-extend');
+          var gameEl = document.getElementById('bd-game');
+          var lightIntEl = document.getElementById('bd-light-intensity');
+          var lightHueEl = document.getElementById('bd-light-hue');
+
+          var rawCols = colsEl ? Number(colsEl.value) : state.room.gridCols;
+          var rawRows = rowsEl ? Number(rowsEl.value) : state.room.gridRows;
+          var rawDpi = dpiEl ? Number(dpiEl.value) : state.room.cellSize;
+          var rawUps = upsEl ? Number(upsEl.value) : state.room.unitsPerSquare;
+          var rawOpac = opacEl ? Number(opacEl.value) : state.room.gridOpacity;
+          var rawFogExt = fogExtEl ? Number(fogExtEl.value) : state.room.fogExtend;
+          var rawLightInt = lightIntEl ? Number(lightIntEl.value) : state.room.lightIntensity;
+
+          if (nameEl) state.room.name = nameEl.value.trim();
+          if (urlEl) state.room.bgImageUrl = urlEl.value.trim();
+          if (bgColEl) state.room.bgColor = bgColEl.value;
+          if (isFinite(rawCols) && rawCols >= 4) {
+            state.room.gridCols = Math.min(52, Math.max(4, Math.round(rawCols)));
+          }
+          if (isFinite(rawRows) && rawRows >= 4) {
+            state.room.gridRows = Math.min(40, Math.max(4, Math.round(rawRows)));
+          }
+          if (isFinite(rawDpi) && rawDpi >= 20) {
+            state.room.cellSize = Math.min(160, Math.max(28, Math.round(rawDpi)));
+          }
+          if (isFinite(rawUps) && rawUps > 0) {
+            state.room.unitsPerSquare = M.normalizeUnitsPerSquare ? M.normalizeUnitsPerSquare(rawUps) : rawUps;
+          }
+          if (utEl) {
+            state.room.unitType = M.normalizeUnitType ? M.normalizeUnitType(utEl.value) : utEl.value.trim();
+          }
+          if (gridColEl) state.room.gridColor = gridColEl.value;
+          if (isFinite(rawOpac)) {
+            state.room.gridOpacity = Math.max(0, Math.min(1, Math.round(rawOpac * 100) / 100));
+          }
+          if (isFinite(rawFogExt)) {
+            state.room.fogExtend = M.normalizeFogExtend ? M.normalizeFogExtend(rawFogExt) : Math.max(0, Math.min(4, rawFogExt));
+          }
+          if (lightIntEl && isFinite(rawLightInt)) {
+            state.room.lightIntensity = M.normalizeLightIntensity ? M.normalizeLightIntensity(rawLightInt) : Math.max(0, Math.min(1, rawLightInt));
+            var liValEl = document.getElementById('bd-light-intensity-val');
+            if (liValEl) liValEl.textContent = state.room.lightIntensity.toFixed(2);
+          }
+          if (lightHueEl) {
+            state.room.lightHue = M.normalizeLightHue ? M.normalizeLightHue(lightHueEl.value) : lightHueEl.value;
+            var lhValEl = document.getElementById('bd-light-hue-val');
+            if (lhValEl) lhValEl.textContent = state.room.lightHue;
+          }
+          if (gameEl) {
+            state.room.game = M.normalizeGame ? M.normalizeGame(gameEl.value) : gameEl.value;
+          }
+          state.room.overlayAnimation = readAnimForm('bd-ov', state.room.overlayAnimation);
+          state.room.underlayAnimation = readAnimForm('bd-un', state.room.underlayAnimation);
+
+          board.update({ room: state.room });
+          updateBoardScaleReadout();
+
+          var hdrRoom = document.getElementById('hdr-room-name');
+          if (hdrRoom && state.room.name) hdrRoom.textContent = state.room.name;
+        }
+
+        bindImageUploadInput('bd-url-upload', 'bd-url', 'bg', showToast);
+        var clearBgBtn = document.getElementById('bd-clear-bg');
+        if (clearBgBtn) {
+          clearBgBtn.addEventListener('click', function () {
+            var urlInp = document.getElementById('bd-url');
+            if (urlInp) urlInp.value = '';
+            updateLiveBoardPreview();
+          });
+        }
+
         ['bd-dpi', 'bd-units-per-sq', 'bd-unit-type'].forEach(function (id) {
           var el = document.getElementById(id);
           if (el) el.addEventListener('input', updateBoardScaleReadout);
@@ -7490,27 +7815,117 @@
           });
         }
 
-        function readAnimForm(prefix, fallbackCfg) {
-          var toggleEl = document.getElementById(prefix + '-toggle');
-          var urlEl = document.getElementById(prefix + '-url');
-          var rotEl = document.getElementById(prefix + '-rot');
-          var dirEl = document.getElementById(prefix + '-dir');
-          var spdEl = document.getElementById(prefix + '-speed');
-          var sclEl = document.getElementById(prefix + '-scale');
-          var opEl = document.getElementById(prefix + '-opacity');
-          var raw = {
-            enabled: toggleEl ? (toggleEl.getAttribute('aria-pressed') === 'true') : Boolean(fallbackCfg && fallbackCfg.enabled),
-            imageUrl: urlEl ? urlEl.value.trim() : ((fallbackCfg && fallbackCfg.imageUrl) || ''),
-            rotation: rotEl ? rotEl.value : ((fallbackCfg && fallbackCfg.rotation) || 0),
-            direction: dirEl ? dirEl.value : ((fallbackCfg && fallbackCfg.direction) || 0),
-            speed: spdEl ? spdEl.value : ((fallbackCfg && fallbackCfg.speed) || 0),
-            scale: sclEl ? sclEl.value : ((fallbackCfg && fallbackCfg.scale !== undefined) ? fallbackCfg.scale : 1),
-            opacity: opEl ? opEl.value : ((fallbackCfg && fallbackCfg.opacity !== undefined) ? fallbackCfg.opacity : 1),
-          };
-          return M.normalizeLayerAnimation ? M.normalizeLayerAnimation(raw) : raw;
+        var bdLightHueReset = document.getElementById('bd-light-hue-reset');
+        if (bdLightHueReset) {
+          bdLightHueReset.addEventListener('click', function () {
+            var lhInp = document.getElementById('bd-light-hue');
+            if (lhInp) lhInp.value = '#ffffff';
+            updateLiveBoardPreview();
+          });
         }
+        var bdObsBlockLightBtn = document.getElementById('bd-obstacles-block-light-btn');
+        if (bdObsBlockLightBtn) {
+          bdObsBlockLightBtn.addEventListener('click', function () {
+            var nextBlock = !(M.normalizeObstaclesBlockLight ? M.normalizeObstaclesBlockLight(state.room.obstaclesBlockLight) : (state.room.obstaclesBlockLight !== false));
+            state.room.obstaclesBlockLight = nextBlock;
+            bdObsBlockLightBtn.classList.toggle('is-unbound', !nextBlock);
+            bdObsBlockLightBtn.setAttribute('aria-pressed', nextBlock ? 'true' : 'false');
+            var stSpan = bdObsBlockLightBtn.querySelector('.grid-snap-state');
+            if (stSpan) stSpan.textContent = nextBlock ? 'ON' : 'OFF';
+            board.update({ room: state.room });
+          });
+        }
+        var bdObsInvisBtn = document.getElementById('bd-obstacles-invisible-btn');
+        if (bdObsInvisBtn) {
+          bdObsInvisBtn.addEventListener('click', function () {
+            var nextInvis = !(M.normalizeObstaclesInvisible ? M.normalizeObstaclesInvisible(state.room.obstaclesInvisible) : Boolean(state.room.obstaclesInvisible));
+            state.room.obstaclesInvisible = nextInvis;
+            bdObsInvisBtn.classList.toggle('is-unbound', !nextInvis);
+            bdObsInvisBtn.setAttribute('aria-pressed', nextInvis ? 'true' : 'false');
+            var stSpan = bdObsInvisBtn.querySelector('.grid-snap-state');
+            if (stSpan) stSpan.textContent = nextInvis ? 'ON' : 'OFF';
+            board.update({ room: state.room });
+          });
+        }
+
+        function wireAngleDial(dialId, inputId) {
+          var dial = document.getElementById(dialId);
+          var inp = document.getElementById(inputId);
+          if (!dial || !inp) return;
+          var hand = dial.querySelector('.anim-dial-hand');
+          function normDeg(v) {
+            var n = Number(v);
+            if (!isFinite(n)) return 0;
+            n = ((n % 360) + 360) % 360;
+            if (Math.abs(n - 360) < 0.001) return 0;
+            return n;
+          }
+          function setDialVisual(deg) {
+            var a = normDeg(deg);
+            if (hand) hand.setAttribute('transform', 'rotate(' + a + ' 28 28)');
+            dial.setAttribute('aria-valuenow', String(Math.round(a)));
+          }
+          function snapFromPointer(ev) {
+            var r = dial.getBoundingClientRect();
+            if (!r || r.width <= 0 || r.height <= 0) return;
+            var cx = r.left + r.width / 2;
+            var cy = r.top + r.height / 2;
+            var rawDeg = Math.atan2(ev.clientX - cx, -(ev.clientY - cy)) * 180 / Math.PI;
+            var snapped = (Math.round(normDeg(rawDeg) / 5) * 5) % 360;
+            inp.value = String(snapped);
+            setDialVisual(snapped);
+            updateLiveBoardPreview();
+          }
+          var dragging = false;
+          dial.addEventListener('pointerdown', function (ev) {
+            if (ev.button !== undefined && ev.button !== 0) return;
+            ev.preventDefault();
+            dragging = true;
+            dial.classList.add('is-dragging');
+            try { dial.setPointerCapture(ev.pointerId); } catch (e) {}
+            snapFromPointer(ev);
+          });
+          dial.addEventListener('pointermove', function (ev) {
+            if (!dragging) return;
+            ev.preventDefault();
+            snapFromPointer(ev);
+          });
+          function endDrag(ev) {
+            if (!dragging) return;
+            dragging = false;
+            dial.classList.remove('is-dragging');
+            if (ev && ev.pointerId !== undefined) {
+              try { dial.releasePointerCapture(ev.pointerId); } catch (e) {}
+            }
+          }
+          dial.addEventListener('pointerup', endDrag);
+          dial.addEventListener('pointercancel', endDrag);
+          dial.addEventListener('keydown', function (ev) {
+            var step = 0;
+            if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') step = 5;
+            else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') step = -5;
+            if (!step) return;
+            ev.preventDefault();
+            var cur = Math.round(normDeg(inp.value) / 5) * 5;
+            var next = ((cur + step) % 360 + 360) % 360;
+            inp.value = String(next);
+            setDialVisual(next);
+            updateLiveBoardPreview();
+          });
+          inp.addEventListener('input', function () {
+            setDialVisual(inp.value);
+            updateLiveBoardPreview();
+          });
+          inp.addEventListener('change', function () {
+            setDialVisual(inp.value);
+            updateLiveBoardPreview();
+          });
+        }
+
         function wireAnimPanel(prefix, roomKey) {
           bindImageUploadInput(prefix + '-upload', prefix + '-url', 'item', showToast);
+          wireAngleDial(prefix + '-rot-dial', prefix + '-rot');
+          wireAngleDial(prefix + '-dir-dial', prefix + '-dir');
           var clrBtn = document.getElementById(prefix + '-clear');
           if (clrBtn) {
             clrBtn.addEventListener('click', function () {
@@ -7522,6 +7937,7 @@
                 tBtn.classList.remove('is-on');
                 tBtn.textContent = 'OFF';
               }
+              updateLiveBoardPreview();
             });
           }
           var opInp = document.getElementById(prefix + '-opacity');
@@ -7530,6 +7946,16 @@
             opInp.addEventListener('input', function () {
               var n = Number(opInp.value);
               opVal.textContent = (isFinite(n) ? n : 1).toFixed(2);
+            });
+          }
+          var brInp = document.getElementById(prefix + '-brightness');
+          var brValEl = document.getElementById(prefix + '-brightness-val');
+          if (brInp && brValEl) {
+            brInp.addEventListener('input', function () {
+              var n = Number(brInp.value);
+              if (!isFinite(n)) n = 0;
+              n = Math.max(-1, Math.min(1, n));
+              brValEl.textContent = Math.abs(n) < 0.005 ? '0.00' : ((n > 0 ? '+' : '') + n.toFixed(2));
             });
           }
           var tBtn = document.getElementById(prefix + '-toggle');
@@ -7541,38 +7967,47 @@
               tBtn.setAttribute('aria-pressed', nextEnabled ? 'true' : 'false');
               tBtn.classList.toggle('is-on', nextEnabled);
               tBtn.textContent = nextEnabled ? 'ON' : 'OFF';
-              var patch = {};
-              patch[roomKey] = curCfg;
-              sendMsg({ type: 'board:update', patch: patch });
+              updateLiveBoardPreview();
             });
           }
         }
         wireAnimPanel('bd-ov', 'overlayAnimation');
         wireAnimPanel('bd-un', 'underlayAnimation');
 
-        document.getElementById('dm-board-form').addEventListener('submit', function (e) {
-          e.preventDefault();
-          sendMsg({
-            type: 'board:update',
-            patch: {
-              name: document.getElementById('bd-name').value.trim(),
-              bgImageUrl: document.getElementById('bd-url').value.trim(),
-              bgColor: document.getElementById('bd-bg-color').value,
-              gridCols: Number(document.getElementById('bd-cols').value),
-              gridRows: Number(document.getElementById('bd-rows').value),
-              cellSize: Number(document.getElementById('bd-dpi').value),
-              unitsPerSquare: M.normalizeUnitsPerSquare ? M.normalizeUnitsPerSquare(document.getElementById('bd-units-per-sq').value) : 5,
-              unitType: M.normalizeUnitType ? M.normalizeUnitType(document.getElementById('bd-unit-type').value) : '',
-              gridSnap: state.room.gridSnap !== false,
-              gridColor: document.getElementById('bd-color').value,
-              gridOpacity: Number(document.getElementById('bd-opacity').value),
-              fogExtend: M.normalizeFogExtend ? M.normalizeFogExtend(document.getElementById('bd-fog-extend').value) : 0,
-              game: M.normalizeGame ? M.normalizeGame(document.getElementById('bd-game').value) : 'D&D',
-              overlayAnimation: readAnimForm('bd-ov', state.room.overlayAnimation),
-              underlayAnimation: readAnimForm('bd-un', state.room.underlayAnimation),
-            },
+        var boardForm = document.getElementById('dm-board-form');
+        if (boardForm) {
+          boardForm.addEventListener('input', updateLiveBoardPreview);
+          boardForm.addEventListener('change', updateLiveBoardPreview);
+          boardForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            updateLiveBoardPreview();
+            sendMsg({
+              type: 'board:update',
+              patch: {
+                name: state.room.name,
+                bgImageUrl: state.room.bgImageUrl,
+                bgColor: state.room.bgColor,
+                gridCols: state.room.gridCols,
+                gridRows: state.room.gridRows,
+                cellSize: state.room.cellSize,
+                unitsPerSquare: state.room.unitsPerSquare,
+                unitType: state.room.unitType,
+                gridSnap: state.room.gridSnap !== false,
+                gridColor: state.room.gridColor,
+                gridOpacity: state.room.gridOpacity,
+                fogExtend: state.room.fogExtend,
+                lightIntensity: M.normalizeLightIntensity ? M.normalizeLightIntensity(state.room.lightIntensity) : 1,
+                lightHue: M.normalizeLightHue ? M.normalizeLightHue(state.room.lightHue) : '#ffffff',
+                obstaclesBlockLight: M.normalizeObstaclesBlockLight ? M.normalizeObstaclesBlockLight(state.room.obstaclesBlockLight) : true,
+                obstaclesInvisible: M.normalizeObstaclesInvisible ? M.normalizeObstaclesInvisible(state.room.obstaclesInvisible) : false,
+                game: state.room.game,
+                overlayAnimation: state.room.overlayAnimation,
+                underlayAnimation: state.room.underlayAnimation,
+              },
+            });
+            showToast('Board updated for all players.');
           });
-        });
+        }
         drawer.querySelectorAll('.js-board-jumpfile').forEach(function (b) {
           b.addEventListener('click', function () {
             var file = b.getAttribute('data-file');
@@ -7836,18 +8271,26 @@
       };
     }
 
-    function openFogCreateModal(rect, clientX, clientY) {
+    function getFogItemPolys(fi) {
+      if (!fi) return [];
+      if (M.normalizeFogPolygons) {
+        return M.normalizeFogPolygons(fi.polygons, fi.rects, state.room.gridCols, state.room.gridRows);
+      }
+      return Array.isArray(fi.polygons) ? fi.polygons : [];
+    }
+
+    function openFogCreateModal(polygon, clientX, clientY) {
       var ctxRoot = document.getElementById('ctx-root');
       var menuW = Math.min(320, window.innerWidth - 16);
       var posState = clampPopupToViewport(clientX, clientY, menuW, 250);
-      var rectStr = M.formatFogRect(rect, state.room.gridRows);
+      var ptCount = Array.isArray(polygon) ? polygon.length : 0;
       var defName = 'Fog Area ' + ((state.fogItems || []).length + 1);
       ctxRoot.innerHTML =
         '<div id="fog-new-bg" class="ctx-backdrop">' +
         '  <div id="fog-new-menu" class="ctx-menu" style="left:' + posState.left + 'px;top:' + posState.top + 'px;width:' + menuW + 'px">' +
         '    <div id="fog-new-drag-head" class="ctx-head ctx-head-draggable" title="Drag to move">' +
         '      <div><div style="font-size:12px;font-weight:700;color:var(--color-accent)">New Fog of War Area</div>' +
-        '      <div class="muted-note font-mono">Bounds ' + C.escapeHtml(rectStr) + '</div></div>' +
+        '      <div class="muted-note font-mono">Closed polygon · ' + ptCount + ' vertices</div></div>' +
         '      <button id="fog-new-close" type="button" class="btn ghost icon" style="padding:4px">' + SVG.x + '</button>' +
         '    </div>' +
         '    <div class="ctx-body">' +
@@ -7889,10 +8332,199 @@
         var act = document.getElementById('fog-new-active').checked;
         sendMsg({
           type: 'fog:create',
-          fogItem: { name: nm, active: act, rects: [rect] },
+          fogItem: { name: nm, active: act, polygons: [polygon] },
         });
-        showToast('Created fog "' + nm + '" (' + rectStr + ').');
+        showToast('Created fog "' + nm + '" (' + ptCount + ' vertices).');
         closeFogModal();
+      });
+    }
+
+    function openObstacleCreateModal(draft, clientX, clientY) {
+      var ctxRoot = document.getElementById('ctx-root');
+      var pts = Array.isArray(draft && draft.points) ? draft.points : [];
+      if (pts.length < 2) return;
+      var canClose = pts.length >= 3;
+      var initClosed = Boolean(draft && draft.closed && canClose);
+      var menuW = Math.min(340, window.innerWidth - 16);
+      var posState = clampPopupToViewport(clientX, clientY, menuW, 380);
+      var defName = 'Obstacle ' + ((state.obstacles || []).length + 1);
+      var unitStr = (M && M.normalizeUnitType)
+        ? M.normalizeUnitType(state.room && state.room.unitType)
+        : String((state.room && state.room.unitType) || '').trim();
+      var unitLabel = unitStr ? (' (' + unitStr + ')') : ' (units)';
+      ctxRoot.innerHTML =
+        '<div id="obs-new-bg" class="ctx-backdrop">' +
+        '  <div id="obs-new-menu" class="ctx-menu" style="left:' + posState.left + 'px;top:' + posState.top + 'px;width:' + menuW + 'px">' +
+        '    <div id="obs-new-drag-head" class="ctx-head ctx-head-draggable" title="Drag to move">' +
+        '      <div><div style="font-size:12px;font-weight:700;color:var(--color-accent)">New Map Obstacle</div>' +
+        '      <div class="muted-note font-mono">' + (initClosed ? 'Closed polygon' : 'Open polyline') + ' · ' + pts.length + ' vertices</div></div>' +
+        '      <button id="obs-new-close" type="button" class="btn ghost icon" style="padding:4px">' + SVG.x + '</button>' +
+        '    </div>' +
+        '    <div class="ctx-body">' +
+        '      <form id="obs-new-form" class="stack-sm">' +
+        '        <div><label class="field-label muted" for="obs-new-name">Obstacle Name</label><input id="obs-new-name" class="input sm" maxlength="48" required value="' + C.escapeHtml(defName) + '"></div>' +
+        '        <div class="grid-2">' +
+        '          <div><label class="field-label muted" for="obs-new-shape">Shape</label><select id="obs-new-shape" class="select sm">' +
+        '            <option value="open"' + (!initClosed ? ' selected' : '') + '>Open (Polyline)</option>' +
+        '            <option value="closed"' + (initClosed ? ' selected' : '') + (!canClose ? ' disabled' : '') + '>Closed (Solid Fill)</option>' +
+        '          </select></div>' +
+        '          <div><label class="field-label muted" for="obs-new-thickness">Thickness' + C.escapeHtml(unitLabel) + '</label><input id="obs-new-thickness" class="input sm mono" type="number" min="0.01" max="500" step="any" required value="0.05"></div>' +
+        '        </div>' +
+        '        <div class="row-between">' +
+        '          <label class="row muted-note" style="cursor:pointer"><input id="obs-new-active" type="checkbox" checked> Active (on by default)</label>' +
+        '          <div class="row" style="gap:6px"><label class="field-label muted" for="obs-new-color" style="margin:0">Color</label><input id="obs-new-color" type="color" value="#000000" style="width:40px;height:28px;border:none;background:none;cursor:pointer"></div>' +
+        '        </div>' +
+        '        <div><label class="field-label muted" for="obs-new-note">Note (optional)</label><input id="obs-new-note" class="input sm" maxlength="160" placeholder="Short description (e.g. Stone wall, locked gate)"></div>' +
+        '        <div class="row-between">' +
+        '          <button type="button" id="obs-new-cancel" class="btn sm surface">Cancel</button>' +
+        '          <button type="submit" class="btn sm primary">Create Obstacle</button>' +
+        '        </div>' +
+        '      </form>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+      var cleanupObsDrag = function () {};
+      function closeObsModal() {
+        if (activeCtxPopup === obsPopupHandle) activeCtxPopup = null;
+        cleanupObsDrag();
+        ctxRoot.innerHTML = '';
+      }
+      var obsPopupHandle = {
+        close: closeObsModal,
+        cleanup: function () { cleanupObsDrag(); },
+      };
+      setActiveCtxPopup(obsPopupHandle);
+      cleanupObsDrag = wireDraggablePopup(
+        document.getElementById('obs-new-menu'),
+        document.getElementById('obs-new-drag-head'),
+        posState
+      );
+      document.getElementById('obs-new-bg').addEventListener('click', function (e) { if (e.target.id === 'obs-new-bg') closeObsModal(); });
+      document.getElementById('obs-new-close').addEventListener('click', closeObsModal);
+      document.getElementById('obs-new-cancel').addEventListener('click', closeObsModal);
+      var obsNameInp = document.getElementById('obs-new-name');
+      if (obsNameInp) { obsNameInp.focus(); obsNameInp.select(); }
+      document.getElementById('obs-new-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var nm = obsNameInp.value.trim() || defName;
+        var act = document.getElementById('obs-new-active').checked;
+        var isClosed = document.getElementById('obs-new-shape').value === 'closed' && canClose;
+        var thickRaw = Number(document.getElementById('obs-new-thickness').value);
+        var thick = M.normalizeObstacleThickness ? M.normalizeObstacleThickness(thickRaw) : (isFinite(thickRaw) && thickRaw > 0 ? thickRaw : 0.05);
+        var col = document.getElementById('obs-new-color').value || '#000000';
+        var note = document.getElementById('obs-new-note').value.trim();
+        sendMsg({
+          type: 'obstacle:create',
+          obstacle: {
+            name: nm,
+            active: act,
+            closed: isClosed,
+            thickness: thick,
+            color: col,
+            points: pts,
+            note: note,
+          },
+        });
+        showToast('Created obstacle "' + nm + '" (' + (isClosed ? 'closed' : 'open') + ', ' + pts.length + ' pts).');
+        closeObsModal();
+      });
+    }
+
+    function openLightCreateModal(gx, gy, clientX, clientY) {
+      var ctxRoot = document.getElementById('ctx-root');
+      var menuW = Math.min(340, window.innerWidth - 16);
+      var posState = clampPopupToViewport(clientX, clientY, menuW, 410);
+      var defName = 'Light ' + ((state.lights || []).length + 1);
+      var ups = (M && M.normalizeUnitsPerSquare) ? M.normalizeUnitsPerSquare(state.room && state.room.unitsPerSquare) : 5;
+      var unitStr = (M && M.normalizeUnitType) ? M.normalizeUnitType(state.room && state.room.unitType) : String((state.room && state.room.unitType) || '').trim();
+      var unitLabel = unitStr ? (' (' + unitStr + ')') : ' (units)';
+      var defRange = Math.round(ups * 6 * 100) / 100;
+      var locVal = M.formatLightLocation ? M.formatLightLocation(gx, gy, state.room.gridRows) : (gx + ',' + (state.room.gridRows - gy));
+      ctxRoot.innerHTML =
+        '<div id="light-new-bg" class="ctx-backdrop">' +
+        '  <div id="light-new-menu" class="ctx-menu" style="left:' + posState.left + 'px;top:' + posState.top + 'px;width:' + menuW + 'px">' +
+        '    <div id="light-new-drag-head" class="ctx-head ctx-head-draggable" title="Drag to move">' +
+        '      <div><div style="font-size:12px;font-weight:700;color:var(--color-accent)">New Light Source</div>' +
+        '      <div class="muted-note font-mono">Location ' + C.escapeHtml(locVal) + '</div></div>' +
+        '      <button id="light-new-close" type="button" class="btn ghost icon" style="padding:4px">' + SVG.x + '</button>' +
+        '    </div>' +
+        '    <div class="ctx-body">' +
+        '      <form id="light-new-form" class="stack-sm">' +
+        '        <div><label class="field-label muted" for="lt-new-name">Light Name</label><input id="lt-new-name" class="input sm" maxlength="48" required value="' + C.escapeHtml(defName) + '"></div>' +
+        '        <div class="grid-2">' +
+        '          <div><label class="field-label muted" for="lt-new-loc">Location (x,y or cell)</label><input id="lt-new-loc" class="input sm mono" required value="' + C.escapeHtml(locVal) + '"></div>' +
+        '          <div><label class="field-label muted" for="lt-new-range">Range' + C.escapeHtml(unitLabel) + '</label><input id="lt-new-range" class="input sm mono" type="number" min="0.1" max="10000" step="any" required value="' + defRange + '"></div>' +
+        '        </div>' +
+        '        <div class="grid-2">' +
+        '          <div><label class="field-label muted" for="lt-new-color">Light Hue</label><input id="lt-new-color" type="color" value="#ffffff" style="width:100%;height:32px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input);cursor:pointer"></div>' +
+        '          <div><label class="field-label muted" for="lt-new-flicker">Flicker</label><select id="lt-new-flicker" class="select sm">' +
+        '            <option value="standard" selected>Standard</option>' +
+        '            <option value="fire">Fire</option>' +
+        '            <option value="fluorescent">Fluorescent</option>' +
+        '            <option value="malfunction">Malfunction</option>' +
+        '          </select></div>' +
+        '        </div>' +
+        '        <label class="row muted-note" style="cursor:pointer"><input id="lt-new-active" type="checkbox" checked> Active (on by default)</label>' +
+        '        <div><label class="field-label muted" for="lt-new-note">Note (optional)</label><input id="lt-new-note" class="input sm" maxlength="160" placeholder="Short description (e.g. Wall sconce, campfire)"></div>' +
+        '        <div class="row-between">' +
+        '          <button type="button" id="light-new-cancel" class="btn sm surface">Cancel</button>' +
+        '          <button type="submit" class="btn sm primary">Create Light</button>' +
+        '        </div>' +
+        '      </form>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+      var cleanupLtDrag = function () {};
+      function closeLtModal() {
+        if (activeCtxPopup === ltPopupHandle) activeCtxPopup = null;
+        cleanupLtDrag();
+        ctxRoot.innerHTML = '';
+      }
+      var ltPopupHandle = {
+        close: closeLtModal,
+        cleanup: function () { cleanupLtDrag(); },
+      };
+      setActiveCtxPopup(ltPopupHandle);
+      cleanupLtDrag = wireDraggablePopup(
+        document.getElementById('light-new-menu'),
+        document.getElementById('light-new-drag-head'),
+        posState
+      );
+      document.getElementById('light-new-bg').addEventListener('click', function (e) { if (e.target.id === 'light-new-bg') closeLtModal(); });
+      document.getElementById('light-new-close').addEventListener('click', closeLtModal);
+      document.getElementById('light-new-cancel').addEventListener('click', closeLtModal);
+      var ltNameInp = document.getElementById('lt-new-name');
+      if (ltNameInp) { ltNameInp.focus(); ltNameInp.select(); }
+      document.getElementById('light-new-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var nm = ltNameInp.value.trim() || defName;
+        var locStr = document.getElementById('lt-new-loc').value.trim();
+        var parsedLoc = M.parseLightLocation ? M.parseLightLocation(locStr, state.room.gridCols, state.room.gridRows) : { x: gx, y: gy };
+        if (!parsedLoc) {
+          showToast('Enter location as x,y (e.g. 12.5,8) or cell (e.g. E5).', true);
+          return;
+        }
+        var rawRange = Number(document.getElementById('lt-new-range').value);
+        var rng = M.normalizeLightRange ? M.normalizeLightRange(rawRange, defRange) : (isFinite(rawRange) && rawRange > 0 ? rawRange : defRange);
+        var col = document.getElementById('lt-new-color').value || '#ffffff';
+        var flk = document.getElementById('lt-new-flicker').value || 'standard';
+        var act = document.getElementById('lt-new-active').checked;
+        var note = document.getElementById('lt-new-note').value.trim();
+        sendMsg({
+          type: 'light:create',
+          light: {
+            name: nm,
+            active: act,
+            x: parsedLoc.x,
+            y: parsedLoc.y,
+            range: rng,
+            color: col,
+            flicker: flk,
+            note: note,
+          },
+        });
+        showToast('Created light "' + nm + '" (' + rng + (unitStr ? ' ' + unitStr : '') + ').');
+        closeLtModal();
       });
     }
 
@@ -7909,6 +8541,12 @@
       var hitFogs = Array.isArray(ctx.fogItems) ? ctx.fogItems : [];
       var editingFogId = (hitFogs[0] && hitFogs[0].id) || '';
       var fogMode = Boolean(ctx.fogMode);
+      var hitObs = Array.isArray(ctx.obstacles) ? ctx.obstacles : [];
+      var editingObstacleId = (hitObs[0] && hitObs[0].id) || '';
+      var obstacleMode = Boolean(ctx.obstacleMode);
+      var hitLights = Array.isArray(ctx.lights) ? ctx.lights : [];
+      var editingLightId = (hitLights[0] && hitLights[0].id) || '';
+      var lightMode = Boolean(ctx.lightMode);
       var coord = M.gridToChessCoord(ctx.gridX, ctx.gridY, state.room.gridRows, 1);
       var menuPos = null;
       var cleanupCtxDrag = function () {};
@@ -7937,6 +8575,22 @@
           || null;
       }
 
+      function getEditingObstacle() {
+        if (!editingObstacleId) return null;
+        return (state.obstacles || []).find(function (o) { return o.id === editingObstacleId; })
+          || hitObs.find(function (o) { return o.id === editingObstacleId; })
+          || hitObs[0]
+          || null;
+      }
+
+      function getEditingLight() {
+        if (!editingLightId) return null;
+        return (state.lights || []).find(function (l) { return l.id === editingLightId; })
+          || hitLights.find(function (l) { return l.id === editingLightId; })
+          || hitLights[0]
+          || null;
+      }
+
       function getOwnerLabel(tok) {
         if (!tok || !tok.ownerPlayerId) return 'DM Controlled';
         var p = (state.players || []).find(function (pl) { return pl.id === tok.ownerPlayerId; });
@@ -7947,13 +8601,13 @@
         if (activeCtxPopup === dmCtxPopupHandle) activeCtxPopup = null;
         cleanupCtxDrag();
         ctxRoot.innerHTML = '';
-        board.update({ selectedItemId: null, selectedFogId: null });
+        board.update({ selectedItemId: null, selectedFogId: null, selectedObstacleId: null, selectedLightId: null });
       }
       var dmCtxPopupHandle = {
         close: close,
         cleanup: function () {
           cleanupCtxDrag();
-          board.update({ selectedItemId: null, selectedFogId: null });
+          board.update({ selectedItemId: null, selectedFogId: null, selectedObstacleId: null, selectedLightId: null });
         },
       };
       setActiveCtxPopup(dmCtxPopupHandle);
@@ -7970,36 +8624,54 @@
         var editIt = view === 'itemEdit' ? getEditingItem() : null;
         var targetFog = getEditingFog();
         var editFog = view === 'fogEdit' ? targetFog : null;
-        var totalTargets = hitTokens.length + hitItems.length + hitFogs.length;
+        var targetObs = getEditingObstacle();
+        var editObs = view === 'obstacleEdit' ? targetObs : null;
+        var targetLight = getEditingLight();
+        var editLight = view === 'lightEdit' ? targetLight : null;
+        var totalTargets = hitTokens.length + hitItems.length + hitFogs.length + hitObs.length + hitLights.length;
         var hasTarget = Boolean(primaryToken || primaryItem || totalTargets);
         var menuTargetLabel = fogMode && targetFog
           ? (hitFogs.length > 1 ? targetFog.name + ' (+' + (hitFogs.length - 1) + ')' : targetFog.name)
-          : (primaryToken
-            ? (totalTargets > 1 ? primaryToken.name + ' (+' + (totalTargets - 1) + ')' : primaryToken.name)
-            : (primaryItem
-              ? (totalTargets > 1 ? primaryItem.name + ' (+' + (totalTargets - 1) + ')' : primaryItem.name)
-              : (hitFogs.length
-                ? (totalTargets > 1 ? hitFogs[0].name + ' (+' + (totalTargets - 1) + ')' : hitFogs[0].name)
-                : 'Square ' + coord)));
+          : (obstacleMode && targetObs
+            ? (hitObs.length > 1 ? targetObs.name + ' (+' + (hitObs.length - 1) + ')' : targetObs.name)
+            : (lightMode && targetLight
+              ? (hitLights.length > 1 ? targetLight.name + ' (+' + (hitLights.length - 1) + ')' : targetLight.name)
+              : (primaryToken
+                ? (totalTargets > 1 ? primaryToken.name + ' (+' + (totalTargets - 1) + ')' : primaryToken.name)
+                : (primaryItem
+                  ? (totalTargets > 1 ? primaryItem.name + ' (+' + (totalTargets - 1) + ')' : primaryItem.name)
+                  : (hitLights.length
+                    ? (totalTargets > 1 ? hitLights[0].name + ' (+' + (totalTargets - 1) + ')' : hitLights[0].name)
+                    : (hitFogs.length
+                      ? (totalTargets > 1 ? hitFogs[0].name + ' (+' + (totalTargets - 1) + ')' : hitFogs[0].name)
+                      : (hitObs.length
+                        ? (totalTargets > 1 ? hitObs[0].name + ' (+' + (totalTargets - 1) + ')' : hitObs[0].name)
+                        : 'Square ' + coord)))))));
         var title = view === 'menu'
           ? menuTargetLabel
           : view === 'tokenEdit' ? ('Edit Token' + (editTok ? ': ' + editTok.name : ''))
           : view === 'itemEdit' ? ('Item Edit' + (editIt ? ': ' + editIt.name : ''))
           : view === 'fogEdit' ? ('Edit Fog' + (editFog ? ': ' + editFog.name : ''))
-          : view === 'fogPickAdd' ? 'Add Rectangle to Fog Item'
+          : view === 'obstacleEdit' ? ('Edit Obstacle' + (editObs ? ': ' + editObs.name : ''))
+          : view === 'lightEdit' ? ('Edit Light' + (editLight ? ': ' + editLight.name : ''))
+          : view === 'fogPickAdd' ? 'Add Polygon to Fog Item'
           : view === 'itemImport' ? 'Add Map Item at ' + coord
           : view === 'import' ? 'Import Token at ' + coord
           : view === 'conditions' ? ('Conditions' + (ctx.token ? ': ' + ctx.token.name : ''))
           : 'Assign Token Control';
 
         if (view === 'tokenEdit' && editTok) {
-          board.update({ selectedTokenId: editTok.id, selectedItemId: null, selectedFogId: null });
+          board.update({ selectedTokenId: editTok.id, selectedItemId: null, selectedFogId: null, selectedObstacleId: null, selectedLightId: null });
         } else if (view === 'itemEdit' && editIt) {
-          board.update({ selectedItemId: editIt.id, selectedFogId: null });
+          board.update({ selectedItemId: editIt.id, selectedFogId: null, selectedObstacleId: null, selectedLightId: null });
         } else if (view === 'fogEdit' && editFog) {
-          board.update({ selectedItemId: null, selectedFogId: editFog.id });
+          board.update({ selectedItemId: null, selectedFogId: editFog.id, selectedObstacleId: null, selectedLightId: null });
+        } else if (view === 'obstacleEdit' && editObs) {
+          board.update({ selectedItemId: null, selectedFogId: null, selectedObstacleId: editObs.id, selectedLightId: null });
+        } else if (view === 'lightEdit' && editLight) {
+          board.update({ selectedItemId: null, selectedFogId: null, selectedObstacleId: null, selectedLightId: editLight.id });
         } else {
-          board.update({ selectedItemId: null, selectedFogId: null });
+          board.update({ selectedItemId: null, selectedFogId: null, selectedObstacleId: null, selectedLightId: null });
         }
 
         var body = '';
@@ -8015,6 +8687,18 @@
             );
           }).join('');
 
+          var obstacleToggleButtons = hitObs.map(function (ob) {
+            var liveOb = (state.obstacles || []).find(function (x) { return x.id === ob.id; }) || ob;
+            var isAct = liveOb.active !== false;
+            var statusLbl = isAct ? 'Deactivate (currently Active)' : 'Activate (currently Off)';
+            return (
+              '<button type="button" class="ctx-action js-obs-quick-toggle" data-obs-id="' + C.escapeHtml(liveOb.id) + '">' +
+              (isAct ? SVG.eyeOff : SVG.eye) +
+              '<div><div style="font-size:12px;font-weight:700">Toggle Obstacle: ' + C.escapeHtml(liveOb.name) + '</div>' +
+              '<div class="muted-note">' + statusLbl + '</div></div></button>'
+            );
+          }).join('');
+
           var tokenEditButtons = hitTokens.map(function (ht) {
             var liveTok = (state.tokens || []).find(function (x) { return x.id === ht.id; }) || ht;
             var typeLbl = liveTok.tokenType === 'enemy' ? 'ENEMY' : 'PLAYER';
@@ -8025,21 +8709,76 @@
             );
           }).join('');
 
+          var itemToggleButtons = hitItems.map(function (hi) {
+            var liveIt = (state.items || []).find(function (x) { return x.id === hi.id; }) || hi;
+            var isItAct = liveIt.active !== false;
+            var statusLbl = isItAct ? 'Set Inactive (currently Active)' : 'Set Active (currently Inactive)';
+            return (
+              '<button type="button" class="ctx-action js-item-quick-toggle" data-item-id="' + C.escapeHtml(liveIt.id) + '">' +
+              (isItAct ? SVG.eyeOff : SVG.eye) +
+              '<div><div style="font-size:12px;font-weight:700">' + (isItAct ? 'Deactivate' : 'Activate') + ' ' + C.escapeHtml(liveIt.name) + '</div>' +
+              '<div class="muted-note">' + statusLbl + '</div></div></button>'
+            );
+          }).join('');
+
           var itemEditButtons = hitItems.map(function (hi) {
             var liveIt = (state.items || []).find(function (x) { return x.id === hi.id; }) || hi;
+            var isItAct = liveIt.active !== false;
             return (
               '<button type="button" class="ctx-action js-item-edit" data-item-id="' + C.escapeHtml(liveIt.id) + '">' + SVG.sliders +
               '<div><div style="font-size:12px;font-weight:700">Edit ' + C.escapeHtml(liveIt.name) + '</div>' +
-              '<div class="muted-note">' + (liveIt.layer === 'sky' ? 'SKY' : 'FLOOR') + ' · ' + (liveIt.widthCells || 1) + '×' + (liveIt.heightCells || 1) + (liveIt.rotation ? ' · ' + liveIt.rotation + '°' : '') + '</div></div></button>'
+              '<div class="muted-note">' + (liveIt.layer === 'sky' ? 'SKY' : 'FLOOR') + ' · ' + (isItAct ? 'Active' : 'Inactive') + ' · ' + (liveIt.widthCells || 1) + '×' + (liveIt.heightCells || 1) + (liveIt.rotation ? ' · ' + liveIt.rotation + '°' : '') + '</div></div></button>'
             );
           }).join('');
 
           var fogEditButtons = hitFogs.map(function (fi) {
             var liveFi = (state.fogItems || []).find(function (x) { return x.id === fi.id; }) || fi;
+            var polys = getFogItemPolys(liveFi);
+            var totalVerts = polys.reduce(function (sum, p) { return sum + (Array.isArray(p) ? p.length : 0); }, 0);
             return (
               '<button type="button" class="ctx-action js-fog-edit" data-fog-id="' + C.escapeHtml(liveFi.id) + '">' + SVG.sliders +
               '<div><div style="font-size:12px;font-weight:700">Edit ' + C.escapeHtml(liveFi.name) + '</div>' +
-              '<div class="muted-note">FOG · ' + (liveFi.active ? 'Hidden' : 'Open') + ' · ' + (liveFi.rects || []).length + ' rect(s) · ' + C.escapeHtml(M.formatFogRects(liveFi.rects, state.room.gridRows)) + '</div></div></button>'
+              '<div class="muted-note">FOG · ' + (liveFi.active ? 'Hidden' : 'Open') + ' · ' + polys.length + ' polygon' + (polys.length === 1 ? '' : 's') + ' (' + totalVerts + ' pts)</div></div></button>'
+            );
+          }).join('');
+
+          var obstacleEditButtons = hitObs.map(function (ob) {
+            var liveOb = (state.obstacles || []).find(function (x) { return x.id === ob.id; }) || ob;
+            var ptLen = Array.isArray(liveOb.points) ? liveOb.points.length : 0;
+            var isAct = liveOb.active !== false;
+            var thickVal = liveOb.thickness != null ? liveOb.thickness : 0.05;
+            var colHex = liveOb.color || '#000000';
+            return (
+              '<button type="button" class="ctx-action js-obs-edit" data-obs-id="' + C.escapeHtml(liveOb.id) + '">' +
+              '<span style="display:inline-block;width:12px;height:12px;border-radius:3px;flex-shrink:0;border:1px solid rgba(255,255,255,0.4);background:' + C.escapeHtml(colHex) + '"></span>' +
+              '<div><div style="font-size:12px;font-weight:700">Edit ' + C.escapeHtml(liveOb.name) + '</div>' +
+              '<div class="muted-note">OBSTACLE · ' + (isAct ? 'Active' : 'Off') + ' · ' + (liveOb.closed ? 'Closed' : 'Open') + ' · w=' + thickVal + ' · ' + ptLen + ' pts</div></div></button>'
+            );
+          }).join('');
+
+          var lightToggleButtons = hitLights.map(function (lt) {
+            var liveLt = (state.lights || []).find(function (x) { return x.id === lt.id; }) || lt;
+            var isLtAct = liveLt.active !== false;
+            var ltStatusLbl = isLtAct ? 'Turn Off (currently Active)' : 'Turn On (currently Off)';
+            return (
+              '<button type="button" class="ctx-action js-light-quick-toggle" data-light-id="' + C.escapeHtml(liveLt.id) + '">' +
+              SVG.light +
+              '<div><div style="font-size:12px;font-weight:700">' + (isLtAct ? 'Turn Off' : 'Turn On') + ' Light: ' + C.escapeHtml(liveLt.name) + '</div>' +
+              '<div class="muted-note">' + ltStatusLbl + '</div></div></button>'
+            );
+          }).join('');
+
+          var lightEditButtons = hitLights.map(function (lt) {
+            var liveLt = (state.lights || []).find(function (x) { return x.id === lt.id; }) || lt;
+            var isLtAct = liveLt.active !== false;
+            var ltHue = M.normalizeLightHue ? M.normalizeLightHue(liveLt.color) : (liveLt.color || '#ffffff');
+            var ltFlickerLbl = M.formatLightFlickerLabel ? M.formatLightFlickerLabel(liveLt.flicker) : (liveLt.flicker || 'Standard');
+            var ltUnit = (M && M.normalizeUnitType) ? M.normalizeUnitType(state.room && state.room.unitType) : '';
+            return (
+              '<button type="button" class="ctx-action js-light-edit" data-light-id="' + C.escapeHtml(liveLt.id) + '">' +
+              '<span style="display:inline-block;width:12px;height:12px;border-radius:50%;flex-shrink:0;border:1px solid rgba(255,255,255,0.45);background:' + C.escapeHtml(ltHue) + '"></span>' +
+              '<div><div style="font-size:12px;font-weight:700">Edit Light: ' + C.escapeHtml(liveLt.name) + '</div>' +
+              '<div class="muted-note">LIGHT · ' + (isLtAct ? 'On' : 'Off') + ' · r=' + (liveLt.range || 30) + (ltUnit ? ' ' + C.escapeHtml(ltUnit) : '') + ' · ' + C.escapeHtml(ltFlickerLbl) + '</div></div></button>'
             );
           }).join('');
 
@@ -8050,29 +8789,53 @@
             var addToExistingBtn = '';
             if (!primaryFog && allFogs.length === 1) {
               addToExistingBtn =
-                '<button type="button" class="ctx-action js-fog-pick-add" data-fog-id="' + C.escapeHtml(allFogs[0].id) + '">' + SVG.rect +
-                '<div><div style="font-size:12px;font-weight:700">Add Rectangle to ' + C.escapeHtml(allFogs[0].name) + '</div>' +
-                '<div class="muted-note">Draw another area on the map</div></div></button>';
+                '<button type="button" class="ctx-action js-fog-pick-add" data-fog-id="' + C.escapeHtml(allFogs[0].id) + '">' + SVG.fogPoly +
+                '<div><div style="font-size:12px;font-weight:700">Add Polygon to ' + C.escapeHtml(allFogs[0].name) + '</div>' +
+                '<div class="muted-note">Draw another closed polygon on the map</div></div></button>';
             } else if ((!primaryFog && allFogs.length > 1) || (primaryFog && otherFogs.length > 0)) {
               addToExistingBtn =
-                '<button type="button" class="ctx-action js-cv" data-v="fogPickAdd">' + SVG.rect +
-                '<div><div style="font-size:12px;font-weight:700">' + (primaryFog ? 'Add Rectangle to Another Fog Item' : 'Add Rectangle to Existing Fog Item') + '</div>' +
-                '<div class="muted-note">Choose a fog item and draw on the map</div></div></button>';
+                '<button type="button" class="ctx-action js-cv" data-v="fogPickAdd">' + SVG.fogPoly +
+                '<div><div style="font-size:12px;font-weight:700">' + (primaryFog ? 'Add Polygon to Another Fog Item' : 'Add Polygon to Existing Fog Item') + '</div>' +
+                '<div class="muted-note">Choose a fog item and trace on the map</div></div></button>';
             }
             body = primaryFog
               ? fogEditButtons +
                 tokenEditButtons +
                 itemEditButtons +
-                '<button type="button" id="ctx-fog-add-rect" class="ctx-action">' + SVG.rect + '<div><div style="font-size:12px;font-weight:700">Add Rectangle to ' + C.escapeHtml(primaryFog.name) + '</div><div class="muted-note">Draw another area on the map</div></div></button>' +
+                '<button type="button" id="ctx-fog-add-poly" class="ctx-action">' + SVG.fogPoly + '<div><div style="font-size:12px;font-weight:700">Add Polygon to ' + C.escapeHtml(primaryFog.name) + '</div><div class="muted-note">Click vertices on map to add area</div></div></button>' +
+                '<button type="button" id="ctx-fog-start-poly" class="ctx-action">' + SVG.fog + '<div><div style="font-size:12px;font-weight:700">New Fog Polygon Here</div><div class="muted-note">Start placing polygon starting at ' + coord + '</div></div></button>' +
                 addToExistingBtn +
                 '<button type="button" id="ctx-fog-del" class="ctx-action danger">' + SVG.trash + '<span style="font-size:12px;font-weight:700">Delete ' + C.escapeHtml(primaryFog.name) + '</span></button>'
               : tokenEditButtons +
                 itemEditButtons +
-                '<button type="button" id="ctx-fog-new-cell" class="ctx-action">' + SVG.fog + '<div><div style="font-size:12px;font-weight:700">New Fog Item at ' + coord + '</div><div class="muted-note">Or drag in Fog Mode to cover a room</div></div></button>' +
+                '<button type="button" id="ctx-fog-start-poly" class="ctx-action">' + SVG.fogPoly + '<div><div style="font-size:12px;font-weight:700">Start Fog Polygon at ' + coord + '</div><div class="muted-note">Click points; double-click, Enter, or click start</div></div></button>' +
                 addToExistingBtn;
+          } else if (obstacleMode) {
+            var primaryObs = targetObs;
+            body = primaryObs
+              ? obstacleToggleButtons +
+                obstacleEditButtons +
+                tokenEditButtons +
+                itemEditButtons +
+                '<button type="button" id="ctx-obs-start-poly" class="ctx-action">' + SVG.obstacle + '<div><div style="font-size:12px;font-weight:700">New Obstacle Here</div><div class="muted-note">Start placing obstacle starting at ' + coord + '</div></div></button>' +
+                '<button type="button" id="ctx-obs-del" class="ctx-action danger">' + SVG.trash + '<span style="font-size:12px;font-weight:700">Delete ' + C.escapeHtml(primaryObs.name) + '</span></button>'
+              : tokenEditButtons +
+                itemEditButtons +
+                '<button type="button" id="ctx-obs-start-poly" class="ctx-action">' + SVG.obstacle + '<div><div style="font-size:12px;font-weight:700">Start Obstacle at ' + coord + '</div><div class="muted-note">Click start point to close; double-click/Enter leaves open</div></div></button>';
+          } else if (lightMode) {
+            var primaryLight = targetLight;
+            body = primaryLight
+              ? lightToggleButtons +
+                lightEditButtons +
+                '<button type="button" id="ctx-light-del" class="ctx-action danger">' + SVG.trash + '<span style="font-size:12px;font-weight:700">Delete ' + C.escapeHtml(primaryLight.name) + '</span></button>'
+              : '<button type="button" id="ctx-light-new-here" class="ctx-action">' + SVG.light + '<div><div style="font-size:12px;font-weight:700">New Light at ' + coord + '</div><div class="muted-note">Place a dynamic light source here</div></div></button>';
           } else {
             body =
+              lightToggleButtons +
+              lightEditButtons +
               fogToggleButtons +
+              obstacleToggleButtons +
+              itemToggleButtons +
               (ctx.token
                 ? '<button type="button" class="ctx-action js-cv" data-v="conditions">' + SVG.shield + '<div><div style="font-size:12px;font-weight:700">Conditions (' + C.normalizeConditions(ctx.token.conditions).length + ')</div><div class="muted-note">Toggle status icons on ' + C.escapeHtml(ctx.token.name) + '</div></div></button>' +
                   '<button type="button" id="ctx-clone-tok" class="ctx-action">' + SVG.copy + '<div><div style="font-size:12px;font-weight:700">Clone ' + C.escapeHtml(ctx.token.name) + '</div><div class="muted-note">Place copy on closest clear square</div></div></button>'
@@ -8085,6 +8848,7 @@
               tokenEditButtons +
               itemEditButtons +
               fogEditButtons +
+              obstacleEditButtons +
               (!hasTarget
                 ? '<button type="button" class="ctx-action js-cv" data-v="import">' + SVG.plus + '<div><div style="font-size:12px;font-weight:700">Import Token at ' + coord + '</div><div class="muted-note">Scaled to map DPI (' + state.room.cellSize + ' px/sq)</div></div></button>' +
                   '<button type="button" class="ctx-action js-cv" data-v="itemImport">' + SVG.plus + '<div><div style="font-size:12px;font-weight:700">Add Map Item at ' + coord + '</div><div class="muted-note">Floor (behind) or Sky (over tokens)</div></div></button>'
@@ -8093,6 +8857,8 @@
               (ctx.token ? '<button type="button" id="ctx-del" class="ctx-action danger">' + SVG.trash + '<span style="font-size:12px;font-weight:700">Remove ' + C.escapeHtml(ctx.token.name) + '</span></button>' : '');
           }
         } else if (view === 'tokenEdit' && editTok) {
+          var teDvUnit = (M.normalizeUnitType ? M.normalizeUnitType(state.room && state.room.unitType) : String((state.room && state.room.unitType) || '').trim());
+          var teDvLbl = teDvUnit ? (' (' + teDvUnit + ')') : ' (units)';
           var teOwnerOpts =
             '<option value="">DM Controlled</option>' +
             state.players.map(function (p) {
@@ -8106,12 +8872,15 @@
             '  </div>' +
             '  <div><label class="field-label muted">Assigned Player</label><select id="cte-owner" class="select sm">' + teOwnerOpts + '</select></div>' +
             '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label>' + uploadLinkHtml('cte-url-upload', 'Upload') + '</div><input id="cte-url" class="input sm mono" required value="' + C.escapeHtml(editTok.imageUrl) + '"></div>' +
-            '  <div class="grid-3">' +
+            '  <div class="grid-2">' +
             '    <div><label class="field-label muted">Cell</label><input id="cte-coord" class="input sm mono upper" required value="' + M.gridToChessCoord(editTok.gridX, editTok.gridY, state.room.gridRows, editTok.sizeCells || 1) + '"></div>' +
             '    <div><label class="field-label muted">Size</label><select id="cte-size" class="select sm mono">' +
                  [1, 2, 3, 4].map(function (n) { return '<option value="' + n + '"' + (editTok.sizeCells === n ? ' selected' : '') + '>' + n + '×' + n + '</option>'; }).join('') +
             '    </select></div>' +
+            '  </div>' +
+            '  <div class="grid-2">' +
             '    <div><label class="field-label muted">Init Mod</label><input id="cte-init" class="input sm mono" type="number" min="1" max="99" step="1" value="' + (M.normalizeInitiativeMod ? M.normalizeInitiativeMod(editTok.initiativeMod) : 1) + '" title="Initiative Modifier (positive integer)"></div>' +
+            '    <div><label class="field-label muted">Dark Vision' + C.escapeHtml(teDvLbl) + '</label><input id="cte-darkvision" class="input sm mono" type="number" min="0" max="10000" step="any" value="' + (M.normalizeDarkVision ? M.normalizeDarkVision(editTok.darkVision) : 0) + '" title="Dark Vision range in map units (0 = none)"></div>' +
             '  </div>' +
             '  <div class="row-between">' +
             '    <div class="row" style="gap:8px">' +
@@ -8125,20 +8894,20 @@
           var pickList = state.fogItems || [];
           body = pickList.length
             ? '<div class="stack-sm">' +
-                '<div class="muted-note">Select a FOGITEM, then drag on the map to add another rectangle to it.</div>' +
+                '<div class="muted-note">Select a FOGITEM, then trace points on the map to add another closed polygon to it.</div>' +
                 pickList.map(function (fi) {
-                  var rList = fi.rects || [];
+                  var pList = getFogItemPolys(fi);
                   return (
                     '<button type="button" class="ctx-action js-fog-pick-add" data-fog-id="' + C.escapeHtml(fi.id) + '">' +
-                    SVG.rect +
+                    SVG.fogPoly +
                     '<div><div style="font-size:12px;font-weight:700">' + C.escapeHtml(fi.name) + '</div>' +
-                    '<div class="muted-note">' + (fi.active ? 'Hidden' : 'Open') + ' · ' + rList.length + ' rect(s) · ' + C.escapeHtml(M.formatFogRects(rList, state.room.gridRows)) + '</div></div></button>'
+                    '<div class="muted-note">' + (fi.active ? 'Hidden' : 'Open') + ' · ' + pList.length + ' polygon' + (pList.length === 1 ? '' : 's') + '</div></div></button>'
                   );
                 }).join('') +
               '</div>'
             : '<div class="muted-note">No fog items exist on this map yet.</div>';
         } else if (view === 'fogEdit' && editFog) {
-          var fRects = editFog.rects || [];
+          var fPolys = getFogItemPolys(editFog);
           body =
             '<form id="ctx-fog-edit-form" class="stack-sm">' +
             '  <div class="grid-2">' +
@@ -8146,18 +8915,19 @@
             '    <div><label class="field-label muted">Status</label><select id="fe-active" class="select sm"><option value="1"' + (editFog.active ? ' selected' : '') + '>Active (Hidden)</option><option value="0"' + (!editFog.active ? ' selected' : '') + '>Inactive (Revealed)</option></select></div>' +
             '  </div>' +
             '  <div>' +
-            '    <div class="row-between"><label class="field-label muted">Rectangles (' + fRects.length + ')</label><button type="button" id="fe-draw-more" class="link-accent" style="font-size:11px">+ Draw on map</button></div>' +
+            '    <div class="row-between"><label class="field-label muted">Polygons (' + fPolys.length + ')</label><button type="button" id="fe-draw-more" class="link-accent" style="font-size:11px">+ Draw on map</button></div>' +
             '    <div class="fog-rect-list">' +
-                  fRects.map(function (r, idx) {
-                    return '<div class="fog-rect-row"><span class="font-mono">' + C.escapeHtml(M.formatFogRect(r, state.room.gridRows)) + '</span>' +
-                      (fRects.length > 1 ? '<button type="button" class="btn ghost icon js-fe-rm-rect" data-idx="' + idx + '" title="Remove rectangle" style="padding:2px">' + SVG.trash + '</button>' : '<span class="muted-note">min 1</span>') +
+                  fPolys.map(function (p, idx) {
+                    var polyTxt = M.formatFogPolygon ? M.formatFogPolygon(p, state.room.gridRows) : (p.length + ' pts');
+                    return '<div class="fog-rect-row" title="' + C.escapeHtml(polyTxt) + '"><span class="font-mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Poly #' + (idx + 1) + ' (' + p.length + ' pts)</span>' +
+                      (fPolys.length > 1 ? '<button type="button" class="btn ghost icon js-fe-rm-poly" data-idx="' + idx + '" title="Remove polygon" style="padding:2px;flex-shrink:0">' + SVG.trash + '</button>' : '<span class="muted-note" style="flex-shrink:0">min 1</span>') +
                       '</div>';
                   }).join('') +
             '    </div>' +
             '  </div>' +
             '  <div>' +
-            '    <label class="field-label muted">Add Rectangles by Coords (e.g. A1:D4, E2:G5)</label>' +
-            '    <div class="row"><input id="fe-add-coords" class="input sm mono upper flex-1" placeholder="e.g. B2:E5">' +
+            '    <label class="field-label muted">Add Polygon or Bounds (e.g. POLY(1,2; 6,2; 4,7) or B2:E5)</label>' +
+            '    <div class="row"><input id="fe-add-coords" class="input sm mono flex-1" placeholder="e.g. POLY(1,2; 6,2; 4,7) or B2:E5">' +
             '    <button type="button" id="fe-add-coords-btn" class="btn sm surface">Add</button></div>' +
             '  </div>' +
             '  <div class="row-between">' +
@@ -8165,8 +8935,67 @@
             '    <button type="submit" class="btn primary sm">Save Changes</button>' +
             '  </div>' +
             '</form>';
+        } else if (view === 'obstacleEdit' && editObs) {
+          var obsUnitStr = (M && M.normalizeUnitType) ? M.normalizeUnitType(state.room && state.room.unitType) : String((state.room && state.room.unitType) || '').trim();
+          var obsUnitLbl = obsUnitStr ? (' (' + obsUnitStr + ')') : ' (units)';
+          var obsThick = editObs.thickness != null ? editObs.thickness : 0.05;
+          var obsPolyStr = M.formatObstaclePoints ? M.formatObstaclePoints(editObs.points, state.room.gridRows) : '';
+          var obsPtsCount = Array.isArray(editObs.points) ? editObs.points.length : 0;
+          body =
+            '<form id="ctx-obs-edit-form" class="stack-sm">' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted" for="oe-name">Obstacle Name</label><input id="oe-name" class="input sm" maxlength="48" required value="' + C.escapeHtml(editObs.name) + '"></div>' +
+            '    <div><label class="field-label muted" for="oe-active">Status</label><select id="oe-active" class="select sm"><option value="1"' + (editObs.active !== false ? ' selected' : '') + '>Active (Blocking)</option><option value="0"' + (editObs.active === false ? ' selected' : '') + '>Inactive (Disabled)</option></select></div>' +
+            '  </div>' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted" for="oe-shape">Shape</label><select id="oe-shape" class="select sm"><option value="open"' + (!editObs.closed ? ' selected' : '') + '>Open (Polyline)</option><option value="closed"' + (editObs.closed ? ' selected' : '') + (obsPtsCount < 3 ? ' disabled' : '') + '>Closed (Solid Fill)</option></select></div>' +
+            '    <div><label class="field-label muted" for="oe-thickness">Thickness' + C.escapeHtml(obsUnitLbl) + '</label><input id="oe-thickness" class="input sm mono" type="number" min="0.01" max="500" step="any" required value="' + C.escapeHtml(String(obsThick)) + '"></div>' +
+            '  </div>' +
+            '  <div class="row-between">' +
+            '    <div class="row" style="gap:6px"><label class="field-label muted" for="oe-color" style="margin:0">Color</label><input id="oe-color" type="color" value="' + C.escapeHtml(editObs.color || '#000000') + '" style="width:40px;height:28px;border:none;background:none;cursor:pointer"></div>' +
+            '    <span class="muted-note font-mono">' + obsPtsCount + ' vertices</span>' +
+            '  </div>' +
+            '  <div><label class="field-label muted" for="oe-note">Note (optional)</label><input id="oe-note" class="input sm" maxlength="160" value="' + C.escapeHtml(editObs.note || '') + '" placeholder="Short description"></div>' +
+            '  <div><label class="field-label muted" for="oe-poly">Coordinates (x,y pairs)</label><textarea id="oe-poly" class="textarea sm mono" rows="2" spellcheck="false">' + C.escapeHtml(obsPolyStr) + '</textarea></div>' +
+            '  <div class="row-between">' +
+            '    <button type="button" id="oe-del" class="btn danger sm">' + SVG.trash + '<span>Delete Obstacle</span></button>' +
+            '    <button type="submit" class="btn primary sm">Save Changes</button>' +
+            '  </div>' +
+            '</form>';
+        } else if (view === 'lightEdit' && editLight) {
+          var ltUnitStr = (M && M.normalizeUnitType) ? M.normalizeUnitType(state.room && state.room.unitType) : String((state.room && state.room.unitType) || '').trim();
+          var ltUnitLbl = ltUnitStr ? (' (' + ltUnitStr + ')') : ' (units)';
+          var ltLocStr = M.formatLightLocation ? M.formatLightLocation(editLight.x, editLight.y, state.room.gridRows) : (editLight.x + ',' + (state.room.gridRows - editLight.y));
+          var ltCurColor = M.normalizeLightHue ? M.normalizeLightHue(editLight.color) : (editLight.color || '#ffffff');
+          var ltCurFlicker = M.normalizeLightFlicker ? M.normalizeLightFlicker(editLight.flicker) : (editLight.flicker || 'standard');
+          body =
+            '<form id="ctx-light-edit-form" class="stack-sm">' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted" for="le-name">Light Name</label><input id="le-name" class="input sm" maxlength="48" required value="' + C.escapeHtml(editLight.name) + '"></div>' +
+            '    <div><label class="field-label muted" for="le-active">Status</label><select id="le-active" class="select sm"><option value="1"' + (editLight.active !== false ? ' selected' : '') + '>Active (On)</option><option value="0"' + (editLight.active === false ? ' selected' : '') + '>Inactive (Off)</option></select></div>' +
+            '  </div>' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted" for="le-loc">Location (x,y or cell)</label><input id="le-loc" class="input sm mono" required value="' + C.escapeHtml(ltLocStr) + '"></div>' +
+            '    <div><label class="field-label muted" for="le-range">Range' + C.escapeHtml(ltUnitLbl) + '</label><input id="le-range" class="input sm mono" type="number" min="0.1" max="10000" step="any" required value="' + C.escapeHtml(String(editLight.range || 30)) + '"></div>' +
+            '  </div>' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted" for="le-color">Light Hue</label><input id="le-color" type="color" value="' + C.escapeHtml(ltCurColor) + '" style="width:100%;height:32px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input);cursor:pointer"></div>' +
+            '    <div><label class="field-label muted" for="le-flicker">Flicker</label><select id="le-flicker" class="select sm">' +
+            '      <option value="standard"' + (ltCurFlicker === 'standard' ? ' selected' : '') + '>Standard</option>' +
+            '      <option value="fire"' + (ltCurFlicker === 'fire' ? ' selected' : '') + '>Fire</option>' +
+            '      <option value="fluorescent"' + (ltCurFlicker === 'fluorescent' ? ' selected' : '') + '>Fluorescent</option>' +
+            '      <option value="malfunction"' + (ltCurFlicker === 'malfunction' ? ' selected' : '') + '>Malfunction</option>' +
+            '    </select></div>' +
+            '  </div>' +
+            '  <div><label class="field-label muted" for="le-note">Note (optional)</label><input id="le-note" class="input sm" maxlength="160" value="' + C.escapeHtml(editLight.note || '') + '" placeholder="Short description"></div>' +
+            '  <div class="row-between">' +
+            '    <button type="button" id="le-del" class="btn danger sm">' + SVG.trash + '<span>Delete Light</span></button>' +
+            '    <button type="submit" class="btn primary sm">Save Changes</button>' +
+            '  </div>' +
+            '</form>';
         } else if (view === 'itemEdit' && editIt) {
           var editItOpac = M.normalizeOpacity ? M.normalizeOpacity(editIt.opacity) : 1;
+          var editItActive = editIt.active !== false;
           body =
             '<form id="ctx-item-edit-form" class="stack-sm">' +
             '  <div class="grid-2">' +
@@ -8182,7 +9011,10 @@
             '    <div><label class="field-label muted">Width (1–12)</label><input id="ie-w" class="input sm mono" type="number" min="1" max="12" value="' + (editIt.widthCells || 1) + '"></div>' +
             '    <div><label class="field-label muted">Height (1–12)</label><input id="ie-h" class="input sm mono" type="number" min="1" max="12" value="' + (editIt.heightCells || 1) + '"></div>' +
             '  </div>' +
-            '  <div><label class="field-label muted" for="ie-opacity">Opacity (<span id="ie-opacity-val" class="font-mono">' + editItOpac.toFixed(2) + '</span>)</label><input id="ie-opacity" type="range" min="0" max="1" step="0.05" value="' + editItOpac + '" style="width:100%;margin-top:4px" title="0 = invisible, 1 = fully visible"></div>' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted" for="ie-opacity">Opacity (<span id="ie-opacity-val" class="font-mono">' + editItOpac.toFixed(2) + '</span>)</label><input id="ie-opacity" type="range" min="0" max="1" step="0.05" value="' + editItOpac + '" style="width:100%;margin-top:6px" title="0 = invisible, 1 = fully visible"></div>' +
+            '    <div><label class="field-label muted" for="ie-active">Status</label><select id="ie-active" class="select sm"><option value="1"' + (editItActive ? ' selected' : '') + '>Active (On)</option><option value="0"' + (!editItActive ? ' selected' : '') + '>Inactive (Off)</option></select></div>' +
+            '  </div>' +
             '  <div class="row-between">' +
             '    <span class="muted-note">Move item</span>' +
             '    <div class="row" style="gap:4px">' +
@@ -8211,7 +9043,10 @@
             '    <div><label class="field-label muted">Height (1–12)</label><input id="cii-h" class="input sm mono" type="number" min="1" max="12" value="2"></div>' +
             '    <div><label class="field-label muted">Rotation (°)</label><input id="cii-rot" class="input sm mono" type="number" min="0" max="360" step="any" value="0"></div>' +
             '  </div>' +
-            '  <div><label class="field-label muted" for="cii-opacity">Opacity (<span id="cii-opacity-val" class="font-mono">1.00</span>)</label><input id="cii-opacity" type="range" min="0" max="1" step="0.05" value="1" style="width:100%;margin-top:4px" title="0 = invisible, 1 = fully visible"></div>' +
+            '  <div class="grid-2">' +
+            '    <div><label class="field-label muted" for="cii-opacity">Opacity (<span id="cii-opacity-val" class="font-mono">1.00</span>)</label><input id="cii-opacity" type="range" min="0" max="1" step="0.05" value="1" style="width:100%;margin-top:6px" title="0 = invisible, 1 = fully visible"></div>' +
+            '    <div><label class="field-label muted" for="cii-active">Status</label><select id="cii-active" class="select sm"><option value="1" selected>Active (On)</option><option value="0">Inactive (Off)</option></select></div>' +
+            '  </div>' +
             '  <div><label class="field-label muted">Notes (optional)</label><input id="cii-notes" class="input sm" placeholder="e.g. Hides tokens underneath"></div>' +
             '  <div class="row-between"><span class="muted-note font-mono">Cell ' + coord + '</span><button type="submit" class="btn primary sm">Place at ' + coord + '</button></div>' +
             '</form>';
@@ -8230,9 +9065,10 @@
             '  <div><label class="field-label muted">Assign Control</label><select id="ci-owner" class="select sm"><option value="">DM Controlled</option>' +
                  state.players.map(function (p) { return '<option value="' + C.escapeHtml(p.id) + '">' + C.escapeHtml(p.name) + '</option>'; }).join('') + '</select></div>' +
             '  <div><div class="row-between"><label class="field-label muted">Token Image URL</label>' + uploadLinkHtml('ci-url-upload', 'Upload') + '</div><input id="ci-url" class="input sm mono" required placeholder="https://example.com/token.png or Upload"></div>' +
-            '  <div class="grid-2">' +
-            '    <div><label class="field-label muted">Size (@ ' + state.room.cellSize + ' DPI)</label><select id="ci-size" class="select sm mono"><option value="1">1×1</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option></select></div>' +
+            '  <div class="grid-3">' +
+            '    <div><label class="field-label muted">Size</label><select id="ci-size" class="select sm mono"><option value="1">1×1</option><option value="2">2×2</option><option value="3">3×3</option><option value="4">4×4</option></select></div>' +
             '    <div><label class="field-label muted">Init Mod</label><input id="ci-init" class="input sm mono" type="number" min="1" max="99" step="1" value="1" title="Initiative Modifier (positive integer)"></div>' +
+            '    <div><label class="field-label muted">Dark Vision' + C.escapeHtml((M.normalizeUnitType ? M.normalizeUnitType(state.room && state.room.unitType) : '') ? ' (' + M.normalizeUnitType(state.room.unitType) + ')' : ' (u)') + '</label><input id="ci-darkvision" class="input sm mono" type="number" min="0" max="10000" step="any" value="0" title="Dark Vision range in map units (0 = none)"></div>' +
             '  </div>' +
             '  <div class="row-between"><input id="ci-color" type="color" value="#f59e0b" style="width:40px;height:28px;border:none;background:none">' +
             '  <button type="submit" class="btn primary sm">Place at ' + coord + '</button></div>' +
@@ -8316,6 +9152,13 @@
               draw();
             });
           });
+          ctxRoot.querySelectorAll('.js-obs-edit').forEach(function (b) {
+            b.addEventListener('click', function () {
+              editingObstacleId = b.getAttribute('data-obs-id') || '';
+              view = 'obstacleEdit';
+              draw();
+            });
+          });
           ctxRoot.querySelectorAll('.js-fog-quick-toggle').forEach(function (fb) {
             fb.addEventListener('click', function () {
               var fid = fb.getAttribute('data-fog-id');
@@ -8328,14 +9171,95 @@
               close();
             });
           });
-          var fogAddRectBtn = document.getElementById('ctx-fog-add-rect');
-          if (fogAddRectBtn && targetFog) {
-            fogAddRectBtn.addEventListener('click', function () {
+          ctxRoot.querySelectorAll('.js-obs-quick-toggle').forEach(function (obBtn) {
+            obBtn.addEventListener('click', function () {
+              var oid = obBtn.getAttribute('data-obs-id');
+              var target = (state.obstacles || []).find(function (o) { return o.id === oid; });
+              if (target) {
+                var nextAct = target.active === false;
+                sendMsg({ type: 'obstacle:toggle', obstacleId: oid, active: nextAct });
+                showToast('Obstacle "' + target.name + '" ' + (nextAct ? 'activated.' : 'deactivated.'));
+              }
+              close();
+            });
+          });
+          ctxRoot.querySelectorAll('.js-light-quick-toggle').forEach(function (ltBtn) {
+            ltBtn.addEventListener('click', function () {
+              var lid = ltBtn.getAttribute('data-light-id');
+              var target = (state.lights || []).find(function (l) { return l.id === lid; });
+              if (target) {
+                var nextAct = target.active === false;
+                sendMsg({ type: 'light:toggle', lightId: lid, active: nextAct });
+                showToast('Light "' + target.name + '" turned ' + (nextAct ? 'ON.' : 'OFF.'));
+              }
+              close();
+            });
+          });
+          ctxRoot.querySelectorAll('.js-item-quick-toggle').forEach(function (itBtn) {
+            itBtn.addEventListener('click', function () {
+              var iid = itBtn.getAttribute('data-item-id');
+              var target = (state.items || []).find(function (x) { return x.id === iid; });
+              if (target) {
+                var nextAct = target.active === false;
+                sendMsg({ type: 'item:update', itemId: iid, patch: { active: nextAct } });
+                showToast('Item "' + target.name + '" ' + (nextAct ? 'activated.' : 'deactivated.'));
+              }
+              close();
+            });
+          });
+          ctxRoot.querySelectorAll('.js-light-edit').forEach(function (ltEditBtn) {
+            ltEditBtn.addEventListener('click', function () {
+              editingLightId = ltEditBtn.getAttribute('data-light-id') || '';
+              view = 'lightEdit';
+              draw();
+            });
+          });
+          var ltDelBtn = document.getElementById('ctx-light-del');
+          if (ltDelBtn && targetLight) {
+            ltDelBtn.addEventListener('click', function () {
+              sendMsg({ type: 'light:delete', lightId: targetLight.id });
+              showToast('Deleted light "' + targetLight.name + '".');
+              close();
+            });
+          }
+          var ltNewHereBtn = document.getElementById('ctx-light-new-here');
+          if (ltNewHereBtn) {
+            ltNewHereBtn.addEventListener('click', function () {
+              var gx = ctx.worldGridX != null ? ctx.worldGridX : ctx.gridX;
+              var gy = ctx.worldGridY != null ? ctx.worldGridY : ctx.gridY;
+              var cx = ctx.clientX;
+              var cy = ctx.clientY;
+              close();
+              openLightCreateModal(gx, gy, cx, cy);
+            });
+          }
+          var obsDelBtn = document.getElementById('ctx-obs-del');
+          if (obsDelBtn && targetObs) {
+            obsDelBtn.addEventListener('click', function () {
+              sendMsg({ type: 'obstacle:delete', obstacleId: targetObs.id });
+              showToast('Deleted obstacle "' + targetObs.name + '".');
+              close();
+            });
+          }
+          var obsStartPolyBtn = document.getElementById('ctx-obs-start-poly');
+          if (obsStartPolyBtn) {
+            obsStartPolyBtn.addEventListener('click', function () {
+              var gx = ctx.worldGridX != null ? ctx.worldGridX : ctx.gridX;
+              var gy = ctx.worldGridY != null ? ctx.worldGridY : ctx.gridY;
+              close();
+              if (board.startDraftObstacle(gx, gy)) {
+                showToast('Obstacle started — click start vertex to close, or double-click/Enter to leave open.');
+              }
+            });
+          }
+          var fogAddPolyBtn = document.getElementById('ctx-fog-add-poly');
+          if (fogAddPolyBtn && targetFog) {
+            fogAddPolyBtn.addEventListener('click', function () {
               var fid = targetFog.id;
               var fname = targetFog.name;
               close();
-              if (board.startAppendFogRect(fid)) {
-                showToast('Drag a rectangle to add to "' + fname + '" — right-click or Esc to cancel.');
+              if (board.startAppendFogPolygon(fid)) {
+                showToast('Click vertices to add polygon to "' + fname + '" — dbl-click/Enter/start closes; Esc cancels.');
               }
             });
           }
@@ -8344,8 +9268,8 @@
               var fid = pb.getAttribute('data-fog-id');
               var target = (state.fogItems || []).find(function (f) { return f.id === fid; });
               close();
-              if (target && board.startAppendFogRect(fid)) {
-                showToast('Drag a rectangle to add to "' + target.name + '" — right-click or Esc to cancel.');
+              if (target && board.startAppendFogPolygon(fid)) {
+                showToast('Click vertices to add polygon to "' + target.name + '" — dbl-click/Enter/start closes; Esc cancels.');
               }
             });
           });
@@ -8357,13 +9281,15 @@
               close();
             });
           }
-          var fogNewCellBtn = document.getElementById('ctx-fog-new-cell');
-          if (fogNewCellBtn) {
-            fogNewCellBtn.addEventListener('click', function () {
-              var newRect = { x1: ctx.gridX, y1: ctx.gridY, x2: ctx.gridX, y2: ctx.gridY };
-              var cx = ctx.clientX, cy = ctx.clientY;
+          var fogStartPolyBtn = document.getElementById('ctx-fog-start-poly');
+          if (fogStartPolyBtn) {
+            fogStartPolyBtn.addEventListener('click', function () {
+              var gx = ctx.worldGridX != null ? ctx.worldGridX : ctx.gridX;
+              var gy = ctx.worldGridY != null ? ctx.worldGridY : ctx.gridY;
               close();
-              openFogCreateModal(newRect, cx, cy);
+              if (board.startDraftFogPolygon(gx, gy)) {
+                showToast('Polygon started — click more points, then double-click, Enter, or click start vertex to close.');
+              }
             });
           }
           var cloneTokBtn = document.getElementById('ctx-clone-tok');
@@ -8385,6 +9311,7 @@
                   ringColor: src.ringColor || '#d97706',
                   conditions: C.normalizeConditions ? C.normalizeConditions(src.conditions) : [],
                   initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(src.initiativeMod) : 1,
+                  darkVision: M.normalizeDarkVision ? M.normalizeDarkVision(src.darkVision) : 0,
                   notes: src.notes || '',
                 },
               });
@@ -8432,6 +9359,7 @@
                   heightCells: ih,
                   rotation: M.normalizeRotation ? M.normalizeRotation(src.rotation || 0) : 0,
                   opacity: M.normalizeOpacity ? M.normalizeOpacity(src.opacity) : 1,
+                  active: src.active !== false,
                   notes: src.notes || '',
                 },
               });
@@ -8447,8 +9375,8 @@
               var fid = pb.getAttribute('data-fog-id');
               var target = (state.fogItems || []).find(function (f) { return f.id === fid; });
               close();
-              if (target && board.startAppendFogRect(fid)) {
-                showToast('Drag a rectangle to add to "' + target.name + '" — right-click or Esc to cancel.');
+              if (target && board.startAppendFogPolygon(fid)) {
+                showToast('Click vertices to add polygon to "' + target.name + '" — dbl-click/Enter/start closes; Esc cancels.');
               }
             });
           });
@@ -8457,34 +9385,35 @@
             var fid = editFog.id;
             var fname = editFog.name;
             close();
-            if (board.startAppendFogRect(fid)) {
-              showToast('Drag a rectangle to add to "' + fname + '" — right-click or Esc to cancel.');
+            if (board.startAppendFogPolygon(fid)) {
+              showToast('Click vertices to add polygon to "' + fname + '" — dbl-click/Enter/start closes; Esc cancels.');
             }
           });
-          ctxRoot.querySelectorAll('.js-fe-rm-rect').forEach(function (rb) {
+          ctxRoot.querySelectorAll('.js-fe-rm-poly').forEach(function (rb) {
             rb.addEventListener('click', function () {
               var idx = Number(rb.getAttribute('data-idx'));
               var cur = getEditingFog();
-              if (!cur || !Array.isArray(cur.rects) || cur.rects.length <= 1) return;
-              var next = cur.rects.slice();
+              var curPolys = getFogItemPolys(cur);
+              if (!cur || curPolys.length <= 1) return;
+              var next = curPolys.slice();
               next.splice(idx, 1);
-              sendMsg({ type: 'fog:update', fogId: cur.id, patch: { rects: next } });
-              ctx.fogItems = (ctx.fogItems || []).map(function (f) { return f.id === cur.id ? Object.assign({}, f, { rects: next }) : f; });
+              sendMsg({ type: 'fog:update', fogId: cur.id, patch: { polygons: next } });
+              ctx.fogItems = (ctx.fogItems || []).map(function (f) { return f.id === cur.id ? Object.assign({}, f, { polygons: next }) : f; });
               draw();
             });
           });
           document.getElementById('fe-add-coords-btn').addEventListener('click', function () {
             var inp = document.getElementById('fe-add-coords');
-            var parsed = M.parseFogRects(inp.value, state.room.gridCols, state.room.gridRows);
+            var parsed = M.parseFogPolygons(inp.value, state.room.gridCols, state.room.gridRows);
             if (!parsed.length) {
-              showToast('Enter valid grid bounds like A1:D4 or E2:G5.', true);
+              showToast('Enter POLY(x1,y1; x2,y2; x3,y3) or grid bounds like B2:E5.', true);
               return;
             }
             var cur = getEditingFog();
             if (!cur) return;
-            var next = (cur.rects || []).concat(parsed);
-            sendMsg({ type: 'fog:update', fogId: cur.id, patch: { rects: next } });
-            ctx.fogItems = (ctx.fogItems || []).map(function (f) { return f.id === cur.id ? Object.assign({}, f, { rects: next }) : f; });
+            var next = getFogItemPolys(cur).concat(parsed);
+            sendMsg({ type: 'fog:update', fogId: cur.id, patch: { polygons: next } });
+            ctx.fogItems = (ctx.fogItems || []).map(function (f) { return f.id === cur.id ? Object.assign({}, f, { polygons: next }) : f; });
             inp.value = '';
             draw();
           });
@@ -8499,17 +9428,99 @@
             var nextActive = document.getElementById('fe-active').value === '1';
             var extraRaw = document.getElementById('fe-add-coords').value.trim();
             var cur = getEditingFog() || editFog;
-            var nextRects = (cur.rects || []).slice();
+            var nextPolys = getFogItemPolys(cur).slice();
             if (extraRaw) {
-              var extraParsed = M.parseFogRects(extraRaw, state.room.gridCols, state.room.gridRows);
-              if (extraParsed.length) nextRects = nextRects.concat(extraParsed);
+              var extraParsed = M.parseFogPolygons(extraRaw, state.room.gridCols, state.room.gridRows);
+              if (extraParsed.length) nextPolys = nextPolys.concat(extraParsed);
             }
             sendMsg({
               type: 'fog:update',
               fogId: cur.id,
-              patch: { name: nextName, active: nextActive, rects: nextRects },
+              patch: { name: nextName, active: nextActive, polygons: nextPolys },
             });
             showToast('Saved fog "' + nextName + '".');
+            close();
+          });
+        } else if (view === 'obstacleEdit' && editObs) {
+          document.getElementById('oe-del').addEventListener('click', function () {
+            sendMsg({ type: 'obstacle:delete', obstacleId: editObs.id });
+            showToast('Deleted obstacle "' + editObs.name + '".');
+            close();
+          });
+          document.getElementById('ctx-obs-edit-form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var cur = getEditingObstacle() || editObs;
+            var nextName = document.getElementById('oe-name').value.trim() || cur.name;
+            var nextActive = document.getElementById('oe-active').value === '1';
+            var polyRaw = document.getElementById('oe-poly').value.trim();
+            var parsedPts = (M.parseObstaclePoints && polyRaw)
+              ? M.parseObstaclePoints(polyRaw, state.room.gridCols, state.room.gridRows)
+              : (Array.isArray(cur.points) ? cur.points : []);
+            if (!parsedPts || parsedPts.length < 2) {
+              showToast('Obstacle needs at least 2 coordinate pairs (e.g. 1,2; 5,2; 5,6).', true);
+              return;
+            }
+            var nextClosed = document.getElementById('oe-shape').value === 'closed';
+            if (nextClosed && parsedPts.length < 3) nextClosed = false;
+            var thickRaw = Number(document.getElementById('oe-thickness').value);
+            var nextThickness = M.normalizeObstacleThickness
+              ? M.normalizeObstacleThickness(thickRaw)
+              : (isFinite(thickRaw) && thickRaw > 0 ? thickRaw : 0.05);
+            var nextColor = document.getElementById('oe-color').value || cur.color || '#000000';
+            var nextNote = document.getElementById('oe-note').value.trim();
+            sendMsg({
+              type: 'obstacle:update',
+              obstacleId: cur.id,
+              patch: {
+                name: nextName,
+                active: nextActive,
+                closed: nextClosed,
+                thickness: nextThickness,
+                color: nextColor,
+                points: parsedPts,
+                note: nextNote,
+              },
+            });
+            showToast('Saved obstacle "' + nextName + '".');
+            close();
+          });
+        } else if (view === 'lightEdit' && editLight) {
+          document.getElementById('le-del').addEventListener('click', function () {
+            sendMsg({ type: 'light:delete', lightId: editLight.id });
+            showToast('Deleted light "' + editLight.name + '".');
+            close();
+          });
+          document.getElementById('ctx-light-edit-form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var cur = getEditingLight() || editLight;
+            var nextName = document.getElementById('le-name').value.trim() || cur.name;
+            var nextActive = document.getElementById('le-active').value === '1';
+            var locRaw = document.getElementById('le-loc').value.trim();
+            var parsedLoc = M.parseLightLocation ? M.parseLightLocation(locRaw, state.room.gridCols, state.room.gridRows) : { x: cur.x, y: cur.y };
+            if (!parsedLoc) {
+              showToast('Enter location as x,y (e.g. 12.5,8) or cell (e.g. E5).', true);
+              return;
+            }
+            var rawRange = Number(document.getElementById('le-range').value);
+            var nextRange = M.normalizeLightRange ? M.normalizeLightRange(rawRange, cur.range || 30) : (isFinite(rawRange) && rawRange > 0 ? rawRange : (cur.range || 30));
+            var nextColor = document.getElementById('le-color').value || cur.color || '#ffffff';
+            var nextFlicker = document.getElementById('le-flicker').value || 'standard';
+            var nextNote = document.getElementById('le-note').value.trim();
+            sendMsg({
+              type: 'light:update',
+              lightId: cur.id,
+              patch: {
+                name: nextName,
+                active: nextActive,
+                x: parsedLoc.x,
+                y: parsedLoc.y,
+                range: nextRange,
+                color: nextColor,
+                flicker: nextFlicker,
+                note: nextNote,
+              },
+            });
+            showToast('Saved light "' + nextName + '".');
             close();
           });
         } else if (view === 'tokenEdit' && editTok) {
@@ -8535,6 +9546,7 @@
                 gridX: pos.gridX,
                 gridY: pos.gridY,
                 initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(document.getElementById('cte-init').value) : 1,
+                darkVision: M.normalizeDarkVision ? M.normalizeDarkVision(document.getElementById('cte-darkvision').value) : 0,
               },
             });
             close();
@@ -8572,7 +9584,7 @@
             e.preventDefault();
             var iw = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ie-w').value) || 1)));
             var ih = Math.max(1, Math.min(12, Math.round(Number(document.getElementById('ie-h').value) || 1)));
-            var ipos = M.chessCoordToGrid(document.getElementById('ie-coord').value, state.room.gridCols, state.room.gridRows, { widthCells: iw, heightCells: ih, allowOffMap: isDm, allowFloat: false });
+            var ipos = M.chessCoordToGrid(document.getElementById('ie-coord').value, state.room.gridCols, state.room.gridRows, { widthCells: iw, heightCells: ih, allowOffMap: isDm, allowFloat: isDm });
             sendMsg({
               type: 'item:update',
               itemId: editIt.id,
@@ -8586,6 +9598,7 @@
                 heightCells: ih,
                 rotation: M.normalizeRotation ? M.normalizeRotation(document.getElementById('ie-rot').value) : 0,
                 opacity: M.normalizeOpacity ? M.normalizeOpacity(document.getElementById('ie-opacity').value) : 1,
+                active: document.getElementById('ie-active').value !== '0',
                 notes: document.getElementById('ie-notes').value.trim(),
               },
             });
@@ -8617,6 +9630,7 @@
                 heightCells: ih,
                 rotation: M.normalizeRotation ? M.normalizeRotation(document.getElementById('cii-rot').value) : 0,
                 opacity: M.normalizeOpacity ? M.normalizeOpacity(document.getElementById('cii-opacity').value) : 1,
+                active: document.getElementById('cii-active').value !== '0',
                 notes: document.getElementById('cii-notes').value.trim(),
               },
             });
@@ -8648,6 +9662,7 @@
                 ringColor: document.getElementById('ci-color').value,
                 conditions: [],
                 initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(document.getElementById('ci-init').value) : 1,
+                darkVision: M.normalizeDarkVision ? M.normalizeDarkVision(document.getElementById('ci-darkvision').value) : 0,
                 notes: '',
               },
             });
@@ -8810,10 +9825,12 @@
       var itemH = estItemH;
       var itemRotation = 0;
       var itemOpacity = 1;
+      var itemActive = true;
       var mapCols = estCols;
       var mapRows = estRows;
       var ownerId = '';
       var tokInitMod = 1;
+      var tokDarkVision = 0;
       var itemNotes = '';
       var tokColor = '#f59e0b';
       var postToChatOnShare = true;
@@ -8947,9 +9964,14 @@
             '  <div><label class="field-label muted">Height (1–12)</label><input id="di-item-h" class="input sm mono" type="number" min="1" max="12" value="' + itemH + '"></div>' +
             '  <div><label class="field-label muted">Rotation (°)</label><input id="di-item-rot" class="input sm mono" type="number" min="0" max="360" step="any" value="' + itemRotation + '"></div>' +
             '</div>' +
-            '<div><label class="field-label muted" for="di-item-opacity">Opacity (<span id="di-item-opacity-val" class="font-mono">' + itemOpacity.toFixed(2) + '</span>)</label><input id="di-item-opacity" type="range" min="0" max="1" step="0.05" value="' + itemOpacity + '" style="width:100%;margin-top:4px" title="0 = invisible, 1 = fully visible"></div>' +
+            '<div class="grid-2">' +
+            '  <div><label class="field-label muted" for="di-item-opacity">Opacity (<span id="di-item-opacity-val" class="font-mono">' + itemOpacity.toFixed(2) + '</span>)</label><input id="di-item-opacity" type="range" min="0" max="1" step="0.05" value="' + itemOpacity + '" style="width:100%;margin-top:6px" title="0 = invisible, 1 = fully visible"></div>' +
+            '  <div><label class="field-label muted" for="di-item-active">Status</label><select id="di-item-active" class="select sm"><option value="1"' + (itemActive ? ' selected' : '') + '>Active (On)</option><option value="0"' + (!itemActive ? ' selected' : '') + '>Inactive (Off)</option></select></div>' +
+            '</div>' +
             '<div><label class="field-label muted">Notes (optional)</label><input id="di-notes" class="input sm" value="' + C.escapeHtml(itemNotes) + '" placeholder="Optional description"></div>';
         } else {
+          var diDvUnit = (M.normalizeUnitType ? M.normalizeUnitType(state.room && state.room.unitType) : String((state.room && state.room.unitType) || '').trim());
+          var diDvLbl = diDvUnit ? (' (' + diDvUnit + ')') : ' (units)';
           sizeFields =
             '<div class="grid-3">' +
             '  <div><label class="field-label muted">Size</label><select id="di-tok-size" class="select sm mono">' +
@@ -8958,9 +9980,12 @@
             '  <div><label class="field-label muted">Init Mod</label><input id="di-tok-init" class="input sm mono" type="number" min="1" max="99" step="1" value="' + tokInitMod + '" title="Initiative Modifier (positive integer)"></div>' +
             '  <div><label class="field-label muted">Ring Color</label><input id="di-color" type="color" value="' + C.escapeHtml(tokColor) + '" style="width:100%;height:34px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input);cursor:pointer"></div>' +
             '</div>' +
-            '<div><label class="field-label muted">Assign Control</label><select id="di-owner" class="select sm"><option value="">DM Controlled</option>' +
+            '<div class="grid-2">' +
+            '  <div><label class="field-label muted">Dark Vision' + C.escapeHtml(diDvLbl) + '</label><input id="di-tok-darkvision" class="input sm mono" type="number" min="0" max="10000" step="any" value="' + tokDarkVision + '" title="Dark Vision range in map units (0 = none)"></div>' +
+            '  <div><label class="field-label muted">Assign Control</label><select id="di-owner" class="select sm"><option value="">DM Controlled</option>' +
                  state.players.map(function (p) { return '<option value="' + C.escapeHtml(p.id) + '"' + (ownerId === p.id ? ' selected' : '') + '>' + C.escapeHtml(p.name) + '</option>'; }).join('') +
-            '</select></div>';
+            '  </select></div>' +
+            '</div>';
         }
 
         var remaining = dropQueue.length;
@@ -9073,6 +10098,9 @@
             var diOpacValEl = document.getElementById('di-item-opacity-val');
             if (diOpacValEl) diOpacValEl.textContent = itemOpacity.toFixed(2);
           });
+          document.getElementById('di-item-active').addEventListener('change', function (ev) {
+            itemActive = ev.target.value !== '0';
+          });
           document.getElementById('di-notes').addEventListener('input', function (ev) { itemNotes = ev.target.value; });
         } else {
           document.getElementById('di-tok-size').addEventListener('change', function (ev) {
@@ -9081,6 +10109,9 @@
           });
           document.getElementById('di-tok-init').addEventListener('input', function (ev) {
             tokInitMod = M.normalizeInitiativeMod ? M.normalizeInitiativeMod(ev.target.value) : 1;
+          });
+          document.getElementById('di-tok-darkvision').addEventListener('input', function (ev) {
+            tokDarkVision = M.normalizeDarkVision ? M.normalizeDarkVision(ev.target.value) : 0;
           });
           document.getElementById('di-owner').addEventListener('change', function (ev) { ownerId = ev.target.value; });
           document.getElementById('di-color').addEventListener('input', function (ev) { tokColor = ev.target.value; });
@@ -9135,6 +10166,7 @@
                     heightCells: itemH,
                     rotation: M.normalizeRotation ? M.normalizeRotation(itemRotation) : 0,
                     opacity: M.normalizeOpacity ? M.normalizeOpacity(itemOpacity) : 1,
+                    active: itemActive,
                     notes: itemNotes.trim().slice(0, 200),
                   },
                 });
@@ -9156,6 +10188,7 @@
                     ringColor: tokColor,
                     conditions: [],
                     initiativeMod: M.normalizeInitiativeMod ? M.normalizeInitiativeMod(tokInitMod) : 1,
+                    darkVision: M.normalizeDarkVision ? M.normalizeDarkVision(tokDarkVision) : 0,
                     notes: '',
                   },
                 });
@@ -9589,6 +10622,8 @@
       clearTimeout(handoutTypingTimer);
       clearTimeout(initModalFadeTimer);
       clearTimeout(ambienceVolTimer);
+      clearTimeout(obstacleWarnTimer);
+      clearTimeout(playerTurnBalloonTimer);
       unsubConn();
       unsubMsgs();
       if (lightboxCtrl) lightboxCtrl.close(false);
@@ -9621,6 +10656,8 @@
     function setMeasureMenuOpen(next) {
       measureMenuOpen = Boolean(next);
       if (measureMenuOpen && drawMenuOpen) setDrawMenuOpen(false);
+      if (measureMenuOpen && designMenuOpen) setDesignMenuOpen(false);
+      if (measureMenuOpen && visibilityMenuOpen) setVisibilityMenuOpen(false);
       var wrap = document.getElementById('measure-menu-wrap');
       var pop = document.getElementById('measure-menu-popover');
       var trigger = document.getElementById('tool-measure-menu');
@@ -9631,12 +10668,62 @@
     function setDrawMenuOpen(next) {
       drawMenuOpen = Boolean(next);
       if (drawMenuOpen && measureMenuOpen) setMeasureMenuOpen(false);
+      if (drawMenuOpen && designMenuOpen) setDesignMenuOpen(false);
+      if (drawMenuOpen && visibilityMenuOpen) setVisibilityMenuOpen(false);
       var wrap = document.getElementById('draw-menu-wrap');
       var pop = document.getElementById('draw-menu-popover');
       var trigger = document.getElementById('tool-draw-menu');
       if (wrap) wrap.classList.toggle('open', drawMenuOpen);
       if (pop) pop.classList.toggle('hidden', !drawMenuOpen);
       if (trigger) trigger.setAttribute('aria-expanded', drawMenuOpen ? 'true' : 'false');
+    }
+    function setDesignMenuOpen(next) {
+      designMenuOpen = Boolean(next);
+      if (designMenuOpen && measureMenuOpen) setMeasureMenuOpen(false);
+      if (designMenuOpen && drawMenuOpen) setDrawMenuOpen(false);
+      if (designMenuOpen && visibilityMenuOpen) setVisibilityMenuOpen(false);
+      var wrap = document.getElementById('design-menu-wrap');
+      var pop = document.getElementById('design-menu-popover');
+      var trigger = document.getElementById('tool-design-menu');
+      if (wrap) wrap.classList.toggle('open', designMenuOpen);
+      if (pop) pop.classList.toggle('hidden', !designMenuOpen);
+      if (trigger) trigger.setAttribute('aria-expanded', designMenuOpen ? 'true' : 'false');
+    }
+    function setVisibilityMenuOpen(next) {
+      visibilityMenuOpen = Boolean(next);
+      if (visibilityMenuOpen && measureMenuOpen) setMeasureMenuOpen(false);
+      if (visibilityMenuOpen && drawMenuOpen) setDrawMenuOpen(false);
+      if (visibilityMenuOpen && designMenuOpen) setDesignMenuOpen(false);
+      var wrap = document.getElementById('visibility-menu-wrap');
+      var pop = document.getElementById('visibility-menu-popover');
+      var trigger = document.getElementById('tool-visibility-menu');
+      if (wrap) wrap.classList.toggle('open', visibilityMenuOpen);
+      if (pop) pop.classList.toggle('hidden', !visibilityMenuOpen);
+      if (trigger) trigger.setAttribute('aria-expanded', visibilityMenuOpen ? 'true' : 'false');
+    }
+    function syncVisibilityMenuUI() {
+      var VIS_LABELS = {
+        all_map: { chip: 'Visibility', full: 'View All Map' },
+        player: { chip: 'As Player', full: 'View as Player' },
+        enemies: { chip: 'As Enemies', full: 'View as Enemies' },
+        all_tokens: { chip: 'As All Tokens', full: 'View as All Tokens' },
+      };
+      var info = VIS_LABELS[dmVisibilityMode] || VIS_LABELS.all_map;
+      var trigger = document.getElementById('tool-visibility-menu');
+      var labelEl = document.getElementById('tool-visibility-label');
+      if (labelEl) labelEl.textContent = info.chip;
+      if (trigger) {
+        trigger.className = 'btn sm ' + (dmVisibilityMode !== 'all_map' ? 'active-chip' : 'ghost');
+        trigger.title = 'DM visibility preview mode: ' + info.full;
+      }
+      var pop = document.getElementById('visibility-menu-popover');
+      if (pop) {
+        pop.querySelectorAll('.js-vis-mode').forEach(function (btn) {
+          var active = btn.getAttribute('data-vis') === dmVisibilityMode;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-checked', active ? 'true' : 'false');
+        });
+      }
     }
     var onDocClickCloseMeasureMenu = function (e) {
       if (!measureMenuOpen) return;
@@ -9654,22 +10741,57 @@
     var onDocKeyCloseDrawMenu = function (e) {
       if (drawMenuOpen && e.key === 'Escape') setDrawMenuOpen(false);
     };
+    var onDocClickCloseDesignMenu = function (e) {
+      if (!designMenuOpen) return;
+      var wrap = document.getElementById('design-menu-wrap');
+      if (wrap && !wrap.contains(e.target)) setDesignMenuOpen(false);
+    };
+    var onDocKeyCloseDesignMenu = function (e) {
+      if (designMenuOpen && e.key === 'Escape') setDesignMenuOpen(false);
+    };
+    var onDocClickCloseVisibilityMenu = function (e) {
+      if (!visibilityMenuOpen) return;
+      var wrap = document.getElementById('visibility-menu-wrap');
+      if (wrap && !wrap.contains(e.target)) setVisibilityMenuOpen(false);
+    };
+    var onDocKeyCloseVisibilityMenu = function (e) {
+      if (visibilityMenuOpen && e.key === 'Escape') setVisibilityMenuOpen(false);
+    };
     document.addEventListener('click', onDocClickCloseMeasureMenu);
     document.addEventListener('keydown', onDocKeyCloseMeasureMenu);
     document.addEventListener('click', onDocClickCloseDrawMenu);
     document.addEventListener('keydown', onDocKeyCloseDrawMenu);
+    document.addEventListener('click', onDocClickCloseDesignMenu);
+    document.addEventListener('keydown', onDocKeyCloseDesignMenu);
+    document.addEventListener('click', onDocClickCloseVisibilityMenu);
+    document.addEventListener('keydown', onDocKeyCloseVisibilityMenu);
 
     function setActiveTool(mode) {
       currentToolMode = mode;
       if (mode !== 'fog') {
-        board.cancelAppendFogRect();
+        board.cancelAppendFogPolygon();
         board.update({ selectedFogId: null });
       }
+      if (mode !== 'obstacle') {
+        board.cancelDraftObstacle();
+        board.update({ selectedObstacleId: null });
+      }
       board.setToolMode(mode);
-      ['move', 'pan', 'ping', 'fog'].forEach(function (t) {
+      ['move', 'pan', 'ping'].forEach(function (t) {
         var el = document.getElementById('tool-' + t);
         if (el) el.className = 'btn sm ' + (mode === t ? 'active-chip' : 'ghost');
       });
+      var fogBtnEl = document.getElementById('tool-fog');
+      var obsBtnEl = document.getElementById('tool-obstacle');
+      var lightBtnEl = document.getElementById('tool-light');
+      if (fogBtnEl) fogBtnEl.className = 'btn sm design-mode-btn ' + (mode === 'fog' ? 'active-chip' : 'ghost');
+      if (obsBtnEl) obsBtnEl.className = 'btn sm design-mode-btn ' + (mode === 'obstacle' ? 'active-chip' : 'ghost');
+      if (lightBtnEl) lightBtnEl.className = 'btn sm design-mode-btn ' + (mode === 'light' ? 'active-chip' : 'ghost');
+      var isDesignTool = mode === 'fog' || mode === 'obstacle' || mode === 'light';
+      var designTrigger = document.getElementById('tool-design-menu');
+      var designIcon = document.getElementById('tool-design-icon');
+      if (designTrigger) designTrigger.className = 'btn sm ' + (isDesignTool ? 'active-chip' : 'ghost');
+      if (designIcon) designIcon.innerHTML = mode === 'fog' ? SVG.fog : (mode === 'obstacle' ? SVG.obstacle : (mode === 'light' ? SVG.light : SVG.design));
       var isMeasureTool = mode === 'measure-line' || mode === 'measure-circle' || mode === 'measure-cone' || mode === 'measure-beam';
       var mLineEl = document.getElementById('tool-measure-line');
       var mCircleEl = document.getElementById('tool-measure-circle');
@@ -9848,6 +10970,8 @@
       if (toolbarCollapsed) {
         setMeasureMenuOpen(false);
         setDrawMenuOpen(false);
+        setDesignMenuOpen(false);
+        setVisibilityMenuOpen(false);
       }
       if (toolsEl) {
         clearTimeout(toolbarAnimTimer);
@@ -9881,9 +11005,9 @@
         }
       });
     }
-    document.getElementById('tool-move').addEventListener('click', function () { setActiveTool('move'); setMeasureMenuOpen(false); setDrawMenuOpen(false); });
-    document.getElementById('tool-pan').addEventListener('click', function () { setActiveTool('pan'); setMeasureMenuOpen(false); setDrawMenuOpen(false); });
-    document.getElementById('tool-ping').addEventListener('click', function () { setActiveTool('ping'); setMeasureMenuOpen(false); setDrawMenuOpen(false); });
+    document.getElementById('tool-move').addEventListener('click', function () { setActiveTool('move'); setMeasureMenuOpen(false); setDrawMenuOpen(false); setDesignMenuOpen(false); setVisibilityMenuOpen(false); });
+    document.getElementById('tool-pan').addEventListener('click', function () { setActiveTool('pan'); setMeasureMenuOpen(false); setDrawMenuOpen(false); setDesignMenuOpen(false); setVisibilityMenuOpen(false); });
+    document.getElementById('tool-ping').addEventListener('click', function () { setActiveTool('ping'); setMeasureMenuOpen(false); setDrawMenuOpen(false); setDesignMenuOpen(false); setVisibilityMenuOpen(false); });
     document.getElementById('tool-measure-menu').addEventListener('click', function (e) {
       e.stopPropagation();
       setMeasureMenuOpen(!measureMenuOpen);
@@ -9912,12 +11036,84 @@
     document.getElementById('tool-circle').addEventListener('click', function () { setActiveTool('circle'); setDrawMenuOpen(false); });
     document.getElementById('tool-rect').addEventListener('click', function () { setActiveTool('rect'); setDrawMenuOpen(false); });
     if (isDm) {
+      var designMenuBtn = document.getElementById('tool-design-menu');
+      if (designMenuBtn) {
+        designMenuBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          setDesignMenuOpen(!designMenuOpen);
+        });
+      }
+      var visibilityMenuBtn = document.getElementById('tool-visibility-menu');
+      if (visibilityMenuBtn) {
+        visibilityMenuBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          setVisibilityMenuOpen(!visibilityMenuOpen);
+        });
+      }
+      var visibilityPop = document.getElementById('visibility-menu-popover');
+      if (visibilityPop) {
+        visibilityPop.querySelectorAll('.js-vis-mode').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var nextMode = btn.getAttribute('data-vis') || 'all_map';
+            dmVisibilityMode = nextMode;
+            syncVisibilityMenuUI();
+            setVisibilityMenuOpen(false);
+            board.update({ dmVisibilityMode: dmVisibilityMode });
+          });
+        });
+      }
+      syncVisibilityMenuUI();
       var fogToolBtn = document.getElementById('tool-fog');
       if (fogToolBtn) {
         fogToolBtn.addEventListener('click', function () {
           setActiveTool(currentToolMode === 'fog' ? 'move' : 'fog');
-          setMeasureMenuOpen(false);
-          setDrawMenuOpen(false);
+          setDesignMenuOpen(false);
+        });
+      }
+      var obsToolBtn = document.getElementById('tool-obstacle');
+      if (obsToolBtn) {
+        obsToolBtn.addEventListener('click', function () {
+          setActiveTool(currentToolMode === 'obstacle' ? 'move' : 'obstacle');
+          setDesignMenuOpen(false);
+        });
+      }
+      var lightToolBtn = document.getElementById('tool-light');
+      if (lightToolBtn) {
+        lightToolBtn.addEventListener('click', function () {
+          setActiveTool(currentToolMode === 'light' ? 'move' : 'light');
+          setDesignMenuOpen(false);
+        });
+      }
+      var obsHighlightBtn = document.getElementById('obstacle-highlight-toggle');
+      if (obsHighlightBtn) {
+        obsHighlightBtn.addEventListener('click', function () {
+          obstacleHighlight = !obstacleHighlight;
+          obsHighlightBtn.className = 'btn sm ' + (obstacleHighlight ? 'active-chip' : 'ghost');
+          obsHighlightBtn.setAttribute('aria-pressed', obstacleHighlight ? 'true' : 'false');
+          obsHighlightBtn.title = obstacleHighlight
+            ? 'Highlight Obstacles & Lights for DM: ON'
+            : 'Highlight Obstacles & Lights for DM: OFF';
+          board.update({ obstacleHighlight: obstacleHighlight });
+          try { localStorage.setItem('vtt_obstacle_highlight', obstacleHighlight ? '1' : '0'); } catch (e) {}
+          showToast(obstacleHighlight ? 'Obstacle & Light highlighting ON for DM.' : 'Obstacle & Light highlighting OFF.');
+        });
+      }
+      var fogSnapBtn = document.getElementById('fog-snap-toggle');
+      var snapGridWrap = document.getElementById('snap-grid-wrap');
+      if (fogSnapBtn) {
+        fogSnapBtn.addEventListener('click', function () {
+          fogGridSnap = !fogGridSnap;
+          fogSnapBtn.textContent = fogGridSnap ? 'ON' : 'OFF';
+          fogSnapBtn.className = 'btn sm ghost snap-onoff-btn';
+          fogSnapBtn.setAttribute('data-state', fogGridSnap ? 'on' : 'off');
+          fogSnapBtn.setAttribute('aria-pressed', fogGridSnap ? 'true' : 'false');
+          var snapTitle = fogGridSnap
+            ? 'Snap to grid: ON (snaps Fog, Obstacles, Lights & Items to the grid)'
+            : 'Snap to grid: OFF (free off-grid Fog, Obstacles, Lights & Items)';
+          fogSnapBtn.title = fogGridSnap ? 'Snap to grid: ON' : 'Snap to grid: OFF';
+          if (snapGridWrap) snapGridWrap.title = snapTitle;
+          board.update({ fogGridSnap: fogGridSnap });
+          try { localStorage.setItem('vtt_fog_grid_snap', fogGridSnap ? '1' : '0'); } catch (e) {}
         });
       }
       var fogOpSlider = document.getElementById('fog-opacity-slider');
@@ -10199,6 +11395,46 @@
         case 'fog:replaced':
           state.fogItems = Array.isArray(msg.fogItems) ? msg.fogItems : [];
           break;
+        case 'obstacle:created':
+          state.obstacles = state.obstacles || [];
+          if (!state.obstacles.some(function (o) { return o.id === msg.obstacle.id; })) {
+            state.obstacles = state.obstacles.concat([msg.obstacle]).sort(function (a, b) {
+              var nc = String(a.name || '').localeCompare(String(b.name || ''));
+              if (nc !== 0) return nc;
+              return String(a.id || '').localeCompare(String(b.id || ''));
+            });
+          }
+          break;
+        case 'obstacle:updated':
+          state.obstacles = (state.obstacles || []).map(function (o) { return o.id === msg.obstacle.id ? msg.obstacle : o; }).sort(function (a, b) {
+            var nc = String(a.name || '').localeCompare(String(b.name || ''));
+            if (nc !== 0) return nc;
+            return String(a.id || '').localeCompare(String(b.id || ''));
+          });
+          break;
+        case 'obstacle:deleted':
+          state.obstacles = (state.obstacles || []).filter(function (o) { return o.id !== msg.obstacleId; });
+          break;
+        case 'light:created':
+          state.lights = state.lights || [];
+          if (!state.lights.some(function (l) { return l.id === msg.light.id; })) {
+            state.lights = state.lights.concat([msg.light]).sort(function (a, b) {
+              var nc = String(a.name || '').localeCompare(String(b.name || ''));
+              if (nc !== 0) return nc;
+              return String(a.id || '').localeCompare(String(b.id || ''));
+            });
+          }
+          break;
+        case 'light:updated':
+          state.lights = (state.lights || []).map(function (l) { return l.id === msg.light.id ? msg.light : l; }).sort(function (a, b) {
+            var nc = String(a.name || '').localeCompare(String(b.name || ''));
+            if (nc !== 0) return nc;
+            return String(a.id || '').localeCompare(String(b.id || ''));
+          });
+          break;
+        case 'light:deleted':
+          state.lights = (state.lights || []).filter(function (l) { return l.id !== msg.lightId; });
+          break;
         case 'board:updated':
           var turnChanged = (state.room.activeTurnIndex !== msg.room.activeTurnIndex || state.room.roundNumber !== msg.room.roundNumber);
           if (turnChanged && !muted) {
@@ -10465,7 +11701,7 @@
       }
       if (selectedTokenId && !getSelectedToken()) selectedTokenId = null;
       var act = getActiveToken();
-      board.update({ room: state.room, tokens: state.tokens, items: state.items || [], fogItems: state.fogItems || [], dmFogOpacity: dmFogOpacityPct / 100, showTokenNames: showTokenNames, players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act ? act.id : null, selectedTokenId: selectedTokenId });
+      board.update({ room: state.room, tokens: state.tokens, items: state.items || [], fogItems: state.fogItems || [], obstacles: state.obstacles || [], lights: state.lights || [], obstacleHighlight: obstacleHighlight, dmVisibilityMode: dmVisibilityMode, dmFogOpacity: dmFogOpacityPct / 100, showTokenNames: showTokenNames, players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act ? act.id : null, selectedTokenId: selectedTokenId });
       syncHeader();
       syncFogToolbar();
       if (msg.type === 'players:updated' || msg.type === 'room:state') {
@@ -10477,7 +11713,16 @@
       }
       renderMessages();
       renderRoster();
-      if (dmPanelOpen) renderDmDrawer();
+      if (dmPanelOpen) {
+        var dmForm = document.getElementById('dm-board-form');
+        var isEditingBoardForm = Boolean(dmForm && dmPanelTab === 'board' && (
+          dmForm.contains(document.activeElement) ||
+          document.querySelector('.anim-dial.is-dragging')
+        ));
+        if (!isEditingBoardForm) {
+          renderDmDrawer();
+        }
+      }
       if (isDm && orderDrawerOpen && (
         msg.type === 'room:state' ||
         msg.type === 'players:updated' ||
@@ -10501,7 +11746,7 @@
 
     // Initial paint
     var act0 = getActiveToken();
-    board.update({ room: state.room, tokens: state.tokens, items: state.items || [], fogItems: state.fogItems || [], dmFogOpacity: dmFogOpacityPct / 100, showTokenNames: showTokenNames, players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act0 ? act0.id : null, selectedTokenId: null });
+    board.update({ room: state.room, tokens: state.tokens, items: state.items || [], fogItems: state.fogItems || [], obstacles: state.obstacles || [], lights: state.lights || [], obstacleHighlight: obstacleHighlight, dmVisibilityMode: dmVisibilityMode, dmFogOpacity: dmFogOpacityPct / 100, showTokenNames: showTokenNames, players: state.players, shapes: state.shapes || [], localColor: getLocalColor(), activeTokenId: act0 ? act0.id : null, selectedTokenId: null });
     syncHeader();
     syncFogToolbar();
     syncChatComposer();

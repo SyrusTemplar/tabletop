@@ -80,6 +80,13 @@
     return Math.min(99, n);
   }
 
+  function normalizeDarkVision(value) {
+    if (value === undefined || value === null || value === '') return 0;
+    var n = Number(value);
+    if (!isFinite(n) || n <= 0) return 0;
+    return Math.max(0, Math.min(10000, Math.round(n * 100) / 100));
+  }
+
   function normalizeFogExtend(value) {
     var n = Number(value);
     if (!isFinite(n) || n < 0) return 0;
@@ -112,6 +119,108 @@
     return true;
   }
 
+  function normalizeLightIntensity(value) {
+    if (value === undefined || value === null || value === '') return 1;
+    var n = Number(value);
+    if (!isFinite(n)) return 1;
+    return Math.max(0, Math.min(1, Math.round(n * 10000) / 10000));
+  }
+
+  function normalizeLightHue(value) {
+    var s = String(value == null ? '' : value).trim();
+    if (/^#[0-9a-fA-F]{3}$/.test(s)) {
+      s = '#' + s.charAt(1) + s.charAt(1) + s.charAt(2) + s.charAt(2) + s.charAt(3) + s.charAt(3);
+    }
+    if (/^#[0-9a-fA-F]{6}$/.test(s)) return s.toLowerCase();
+    return '#ffffff';
+  }
+
+  function normalizeObstaclesBlockLight(value) {
+    if (value === undefined || value === null || value === '') return true;
+    if (typeof value === 'boolean') return value;
+    var s = String(value).trim().toLowerCase();
+    if (s === '0' || s === 'false' || s === 'off' || s === 'no' || s === 'disabled') return false;
+    return true;
+  }
+
+  function normalizeObstaclesInvisible(value) {
+    if (value === undefined || value === null || value === '') return false;
+    if (typeof value === 'boolean') return value;
+    var s = String(value).trim().toLowerCase();
+    if (s === '1' || s === 'true' || s === 'on' || s === 'yes' || s === 'enabled') return true;
+    return false;
+  }
+
+  function normalizeItemActive(value) {
+    if (value === undefined || value === null || value === '') return true;
+    if (typeof value === 'boolean') return value;
+    var s = String(value).trim().toLowerCase();
+    if (s === '0' || s === 'false' || s === 'off' || s === 'no' || s === 'inactive' || s === 'disabled') return false;
+    return true;
+  }
+
+  var LIGHT_FLICKER_MODES = { standard: true, fire: true, fluorescent: true, malfunction: true };
+
+  function normalizeLightFlicker(value) {
+    var s = String(value == null ? '' : value).trim().toLowerCase();
+    if (LIGHT_FLICKER_MODES[s]) return s;
+    if (s === 'candle' || s === 'torch' || s === 'flame') return 'fire';
+    if (s === 'ballast' || s === 'starter' || s === 'neon' || s === 'tube') return 'fluorescent';
+    if (s === 'broken' || s === 'faulty' || s === 'short' || s === 'glitch') return 'malfunction';
+    return 'standard';
+  }
+
+  function normalizeLightRange(value, fallback) {
+    var def = (typeof fallback === 'number' && isFinite(fallback) && fallback > 0) ? fallback : 30;
+    if (value === undefined || value === null || String(value).trim() === '') return def;
+    var n = Number(value);
+    if (!isFinite(n) || n <= 0) return def;
+    return Math.max(0.1, Math.min(10000, Math.round(n * 1000) / 1000));
+  }
+
+  function formatLightFlickerLabel(mode) {
+    var m = normalizeLightFlicker(mode);
+    if (m === 'fire') return 'Fire';
+    if (m === 'fluorescent') return 'Fluorescent';
+    if (m === 'malfunction') return 'Malfunction';
+    return 'Standard';
+  }
+
+  function parseLightLocation(raw, maxCols, maxRows) {
+    var cols = Math.max(1, Number(maxCols) || 30);
+    var rows = Math.max(1, Number(maxRows) || 30);
+    var s = String(raw || '').trim();
+    if (!s) return null;
+    var numMatch = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(s);
+    if (numMatch) {
+      var bx = parseFloat(numMatch[1]);
+      var by = parseFloat(numMatch[2]);
+      if (!isFinite(bx) || !isFinite(by)) return null;
+      return {
+        x: Math.max(0, Math.min(cols, Math.round(bx * 1000) / 1000)),
+        y: Math.max(0, Math.min(rows, Math.round((rows - by) * 1000) / 1000)),
+      };
+    }
+    var pos = chessCoordToGrid(s, cols, rows, {
+      widthCells: 1,
+      heightCells: 1,
+      allowOffMap: false,
+      allowFloat: true,
+    });
+    if (!pos) return null;
+    return {
+      x: Math.max(0, Math.min(cols, Math.round((pos.gridX + 0.5) * 1000) / 1000)),
+      y: Math.max(0, Math.min(rows, Math.round((pos.gridY + 0.5) * 1000) / 1000)),
+    };
+  }
+
+  function formatLightLocation(x, y, totalRows) {
+    var rows = Math.max(1, Number(totalRows) || 30);
+    var bx = Math.round((Number(x) || 0) * 1000) / 1000;
+    var by = Math.round((rows - (Number(y) || 0)) * 1000) / 1000;
+    return bx + ',' + by;
+  }
+
   function normalizeAnimEnabled(value, hasUrl) {
     if (value === undefined || value === null || value === '') return Boolean(hasUrl);
     if (typeof value === 'boolean') return value;
@@ -130,6 +239,7 @@
         speed: 0,
         opacity: 1,
         scale: 1,
+        brightness: 0,
       };
     }
     var imageUrl = normalizeImageRef(raw.imageUrl || '');
@@ -141,6 +251,9 @@
     var opacity = isFinite(opRaw) ? Math.max(0, Math.min(1, Math.round(opRaw * 10000) / 10000)) : 1;
     var scaleRaw = raw.scale !== undefined && raw.scale !== '' ? Number(raw.scale) : 1;
     var scale = (isFinite(scaleRaw) && scaleRaw > 0) ? Math.max(0.05, Math.min(10, Math.round(scaleRaw * 10000) / 10000)) : 1;
+    var brRaw = raw.brightness !== undefined && raw.brightness !== '' ? Number(raw.brightness) : 0;
+    var brightness = isFinite(brRaw) ? Math.max(-1, Math.min(1, Math.round(brRaw * 10000) / 10000)) : 0;
+    if (Object.is && Object.is(brightness, -0)) brightness = 0;
     var enabled = normalizeAnimEnabled(raw.enabled, Boolean(imageUrl));
     return {
       enabled: enabled,
@@ -150,6 +263,7 @@
       speed: speed,
       opacity: opacity,
       scale: scale,
+      brightness: brightness,
     };
   }
 
@@ -167,6 +281,7 @@
       opacity: parts[4] !== undefined && parts[4] !== '' ? parts[4] : 1,
       enabled: parts[5] !== undefined && parts[5] !== '' ? parts[5] : true,
       scale: parts[6] !== undefined && parts[6] !== '' ? parts[6] : 1,
+      brightness: parts[7] !== undefined && parts[7] !== '' ? parts[7] : 0,
     });
   }
 
@@ -287,12 +402,18 @@
       gridColor: C.getDefaultGridColor ? C.getDefaultGridColor() : '#ffffff',
       gridOpacity: 0.28,
       fogExtend: 0,
+      lightIntensity: 1,
+      lightHue: '#ffffff',
+      obstaclesBlockLight: true,
+      obstaclesInvisible: false,
       game: 'D&D',
       bgColor: C.getDefaultBgColor ? C.getDefaultBgColor() : '#000000',
       battlemapUrl: C.MAP_PRESETS[0].url,
       tokens: [],
       items: [],
       fogItems: [],
+      obstacles: [],
+      lights: [],
       ambience: [],
       overlayAnimation: null,
       underlayAnimation: null,
@@ -305,6 +426,8 @@
     var pendingTokens = [];
     var pendingItems = [];
     var pendingFog = [];
+    var pendingObstacles = [];
+    var pendingLights = [];
     var pendingAmbience = [];
     var lines = stripBom(rawText).split(/\r?\n/);
 
@@ -378,6 +501,32 @@
         case 'FOG_EXTEND_CELLS':
           config.fogExtend = normalizeFogExtend(val);
           break;
+        case 'LIGHT_INTENSITY':
+        case 'LIGHTINTENSITY':
+        case 'AMBIENT_LIGHT':
+        case 'AMBIENT_LIGHT_INTENSITY':
+          config.lightIntensity = normalizeLightIntensity(val);
+          break;
+        case 'LIGHT_HUE':
+        case 'LIGHTHUE':
+        case 'LIGHT_COLOR':
+        case 'AMBIENT_LIGHT_HUE':
+        case 'AMBIENT_LIGHT_COLOR':
+          config.lightHue = normalizeLightHue(val);
+          break;
+        case 'OBSTACLES_BLOCK_LIGHT':
+        case 'OBSTACLE_BLOCK_LIGHT':
+        case 'OBS_BLOCK_LIGHT':
+        case 'OBSTACLESBLOCKLIGHT':
+          config.obstaclesBlockLight = normalizeObstaclesBlockLight(val);
+          break;
+        case 'OBSTACLES_INVISIBLE':
+        case 'OBSTACLE_INVISIBLE':
+        case 'OBS_INVISIBLE':
+        case 'OBSTACLESINVISIBLE':
+        case 'OBSTACLES_HIDDEN':
+          config.obstaclesInvisible = normalizeObstaclesInvisible(val);
+          break;
         case 'GAME':
           config.game = normalizeGame(val);
           break;
@@ -416,6 +565,14 @@
         case 'FOGITEM':
         case 'FOGITEMS':
           pendingFog.push({ raw: val });
+          break;
+        case 'OBSTACLE':
+        case 'OBSTACLES':
+          pendingObstacles.push({ raw: val });
+          break;
+        case 'LIGHT':
+        case 'LIGHTS':
+          pendingLights.push({ raw: val });
           break;
         case 'AMBIENCE1':
           pendingAmbience.push({ raw: val, explicitSlot: 0 });
@@ -464,11 +621,21 @@
       var ringColor = parts[4 + off] && /^#[0-9a-fA-F]{6}$/.test(parts[4 + off]) ? parts[4 + off] : '#d97706';
       var conditions = C.normalizeConditions ? C.normalizeConditions(parts[5 + off] || '') : [];
       var initiativeMod = 1;
+      var darkVision = 0;
       var notes = '';
       var remLen = parts.length - off;
-      if (remLen >= 8) {
+      if (remLen >= 9) {
         initiativeMod = normalizeInitiativeMod(parts[6 + off]);
-        notes = sanitizeSingleLine(parts[7 + off] || '', false).slice(0, 200);
+        darkVision = normalizeDarkVision(parts[7 + off]);
+        notes = sanitizeSingleLine(parts[8 + off] || '', false).slice(0, 200);
+      } else if (remLen === 8) {
+        initiativeMod = normalizeInitiativeMod(parts[6 + off]);
+        var tp7 = parts[7 + off] || '';
+        if (/^-?\d+(?:\.\d+)?$/.test(tp7)) {
+          darkVision = normalizeDarkVision(tp7);
+        } else {
+          notes = sanitizeSingleLine(tp7, false).slice(0, 200);
+        }
       } else if (remLen === 7) {
         var tp6 = parts[6 + off] || '';
         if (/^\d+$/.test(tp6)) {
@@ -489,6 +656,7 @@
         ringColor: ringColor,
         conditions: conditions,
         initiativeMod: initiativeMod,
+        darkVision: darkVision,
         notes: notes,
       });
     }
@@ -512,15 +680,29 @@
       var p4 = iparts[4] !== undefined ? iparts[4].trim() : '';
       var p5 = iparts[5] !== undefined ? iparts[5].trim() : '';
       var p6 = iparts[6] !== undefined ? iparts[6] : '';
+      var p6Trim = p6.trim();
       var p4IsNum = p4 !== '' && /^-?\d+(?:\.\d+)?$/.test(p4);
       var p5IsNum = p5 !== '' && /^-?\d+(?:\.\d+)?$/.test(p5);
+      var p6IsStatus = p6Trim === '' || /^(?:0|1|true|false|on|off|yes|no|active|inactive|enabled|disabled)$/i.test(p6Trim);
       var irot = 0;
       var iopac = 1;
+      var iactive = true;
       var inotes = '';
-      if (iparts.length >= 7) {
+      if (iparts.length >= 8) {
         irot = p4IsNum ? normalizeRotation(p4) : 0;
         iopac = p5IsNum ? normalizeOpacity(p5) : 1;
-        inotes = sanitizeSingleLine(p6, false).slice(0, 200);
+        iactive = normalizeItemActive(p6Trim);
+        inotes = sanitizeSingleLine(iparts.slice(7).join(' | '), false).slice(0, 200);
+      } else if (iparts.length === 7) {
+        irot = p4IsNum ? normalizeRotation(p4) : 0;
+        iopac = p5IsNum ? normalizeOpacity(p5) : 1;
+        if (p6IsStatus) {
+          iactive = normalizeItemActive(p6Trim);
+          inotes = '';
+        } else {
+          iactive = true;
+          inotes = sanitizeSingleLine(p6, false).slice(0, 200);
+        }
       } else if (p4IsNum) {
         irot = normalizeRotation(p4);
         if (p5IsNum) {
@@ -554,6 +736,7 @@
         gridY: ipos.gridY,
         rotation: irot,
         opacity: iopac,
+        active: iactive,
         notes: inotes,
       });
     }
@@ -563,12 +746,60 @@
       var fname = sanitizeSingleLine(fparts[0] || ('Fog ' + (f + 1)), false).slice(0, 48);
       var fStatusRaw = String(fparts[1] || '1').trim().toLowerCase();
       var fActive = !(fStatusRaw === '0' || fStatusRaw === 'false' || fStatusRaw === 'off' || fStatusRaw === 'revealed');
-      var fRects = parseFogRects(fparts.slice(2).join(', '), config.gridCols, config.gridRows);
-      if (!fRects.length) continue;
+      var fPolys = parseFogPolygons(fparts.slice(2).join(', '), config.gridCols, config.gridRows);
+      if (!fPolys.length) continue;
       config.fogItems.push({
         name: fname,
         active: fActive,
-        rects: fRects,
+        polygons: fPolys,
+      });
+    }
+
+    for (var ob = 0; ob < pendingObstacles.length; ob++) {
+      var oparts = pendingObstacles[ob].raw.split('|').map(function (p) { return p.trim(); });
+      var oname = sanitizeSingleLine(oparts[0] || ('Obstacle ' + (ob + 1)), false).slice(0, 48) || ('Obstacle ' + (ob + 1));
+      var oStatusRaw = String(oparts[1] !== undefined && oparts[1] !== '' ? oparts[1] : '1').trim().toLowerCase();
+      var oActive = !(oStatusRaw === '0' || oStatusRaw === 'false' || oStatusRaw === 'off' || oStatusRaw === 'inactive');
+      var oShapeRaw = String(oparts[2] || 'open').trim().toLowerCase();
+      var oClosed = oShapeRaw === 'closed' || oShapeRaw === 'poly' || oShapeRaw === 'polygon' || oShapeRaw === '1' || oShapeRaw === 'true';
+      var oThickness = normalizeObstacleThickness(oparts[3]);
+      var oColor = (oparts[4] && /^#[0-9a-fA-F]{6}$/.test(oparts[4])) ? oparts[4] : '#000000';
+      var oPts = parseObstaclePoints(oparts[5] || '', config.gridCols, config.gridRows);
+      if (!oPts || oPts.length < 2) continue;
+      if (oClosed && oPts.length < 3) oClosed = false;
+      var oNote = sanitizeSingleLine(oparts.slice(6).join(' | '), false).slice(0, 200);
+      config.obstacles.push({
+        name: oname,
+        active: oActive,
+        closed: oClosed,
+        thickness: oThickness,
+        color: oColor,
+        note: oNote,
+        points: oPts,
+      });
+    }
+
+    var defaultLightRange = normalizeUnitsPerSquare(config.unitsPerSquare) * 6;
+    for (var li = 0; li < pendingLights.length; li++) {
+      var lparts = pendingLights[li].raw.split('|').map(function (p) { return p.trim(); });
+      var lname = sanitizeSingleLine(lparts[0] || ('Light ' + (li + 1)), false).slice(0, 48) || ('Light ' + (li + 1));
+      var lStatusRaw = String(lparts[1] !== undefined && lparts[1] !== '' ? lparts[1] : '1').trim().toLowerCase();
+      var lActive = !(lStatusRaw === '0' || lStatusRaw === 'false' || lStatusRaw === 'off' || lStatusRaw === 'inactive');
+      var lPos = parseLightLocation(lparts[2] || '', config.gridCols, config.gridRows);
+      if (!lPos) continue;
+      var lRange = normalizeLightRange(lparts[3], defaultLightRange);
+      var lColor = normalizeLightHue(lparts[4]);
+      var lFlicker = normalizeLightFlicker(lparts[5]);
+      var lNote = sanitizeSingleLine(lparts.slice(6).join(' | '), false).slice(0, 200);
+      config.lights.push({
+        name: lname,
+        active: lActive,
+        x: lPos.x,
+        y: lPos.y,
+        range: lRange,
+        color: lColor,
+        flicker: lFlicker,
+        note: lNote,
       });
     }
 
@@ -631,6 +862,185 @@
     return /^[A-Z]+-?\d+(?:\.\d+)?$/.test(trimmed) || /^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(trimmed);
   }
 
+  function roundFogCoord(v) {
+    var r = Math.round(Number(v) * 1000) / 1000;
+    return (Object.is && Object.is(r, -0)) ? 0 : r;
+  }
+
+  function fogRectToPolygon(r) {
+    if (!r || typeof r !== 'object') return null;
+    var x1 = Number(r.x1), y1 = Number(r.y1), x2 = Number(r.x2), y2 = Number(r.y2);
+    if (!isFinite(x1) || !isFinite(y1) || !isFinite(x2) || !isFinite(y2)) return null;
+    var left = Math.min(x1, x2);
+    var top = Math.min(y1, y2);
+    var right = Math.max(x1, x2) + 1;
+    var bottom = Math.max(y1, y2) + 1;
+    return [
+      { x: roundFogCoord(left), y: roundFogCoord(top) },
+      { x: roundFogCoord(right), y: roundFogCoord(top) },
+      { x: roundFogCoord(right), y: roundFogCoord(bottom) },
+      { x: roundFogCoord(left), y: roundFogCoord(bottom) },
+    ];
+  }
+
+  function normalizeFogPolygon(rawPoly, maxCols, maxRows) {
+    if (!Array.isArray(rawPoly)) return null;
+    var cols = Math.max(1, Number(maxCols) || 30);
+    var rows = Math.max(1, Number(maxRows) || 30);
+    var pts = [];
+    for (var i = 0; i < rawPoly.length && pts.length < 256; i++) {
+      var pt = rawPoly[i];
+      if (!pt || typeof pt !== 'object') continue;
+      var rx = Number(pt.x);
+      var ry = Number(pt.y);
+      if (!isFinite(rx) || !isFinite(ry)) continue;
+      var nx = roundFogCoord(Math.max(0, Math.min(cols, rx)));
+      var ny = roundFogCoord(Math.max(0, Math.min(rows, ry)));
+      if (pts.length > 0) {
+        var prev = pts[pts.length - 1];
+        if (Math.hypot(nx - prev.x, ny - prev.y) < 0.001) continue;
+      }
+      pts.push({ x: nx, y: ny });
+    }
+    if (pts.length >= 2 && Math.hypot(pts[pts.length - 1].x - pts[0].x, pts[pts.length - 1].y - pts[0].y) < 0.001) {
+      pts.pop();
+    }
+    return pts.length >= 3 ? pts : null;
+  }
+
+  function normalizeFogPolygons(rawPolys, legacyRects, maxCols, maxRows) {
+    var cols = Math.max(1, Number(maxCols) || 30);
+    var rows = Math.max(1, Number(maxRows) || 30);
+    var out = [];
+    if (Array.isArray(rawPolys)) {
+      for (var i = 0; i < rawPolys.length && out.length < 64; i++) {
+        var poly = normalizeFogPolygon(rawPolys[i], cols, rows);
+        if (poly) out.push(poly);
+      }
+    }
+    if (!out.length && Array.isArray(legacyRects)) {
+      for (var j = 0; j < legacyRects.length && out.length < 64; j++) {
+        var rectPoly = fogRectToPolygon(legacyRects[j]);
+        var normRectPoly = rectPoly ? normalizeFogPolygon(rectPoly, cols, rows) : null;
+        if (normRectPoly) out.push(normRectPoly);
+      }
+    }
+    return out;
+  }
+
+  function parseFogPolygonBody(bodyStr, maxCols, maxRows) {
+    var cols = Math.max(1, Number(maxCols) || 30);
+    var rows = Math.max(1, Number(maxRows) || 30);
+    var parts = String(bodyStr || '').split(/[;]+/);
+    var rawPts = [];
+    for (var i = 0; i < parts.length; i++) {
+      var seg = parts[i].trim();
+      if (!seg) continue;
+      var m = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(seg);
+      if (!m) continue;
+      var bx = parseFloat(m[1]);
+      var by = parseFloat(m[2]);
+      if (!isFinite(bx) || !isFinite(by)) continue;
+      rawPts.push({
+        x: Math.max(0, Math.min(cols, bx)),
+        y: Math.max(0, Math.min(rows, rows - by)),
+      });
+    }
+    return normalizeFogPolygon(rawPts, cols, rows);
+  }
+
+  function formatFogPolygon(poly, totalRows) {
+    if (!Array.isArray(poly) || poly.length < 3) return '';
+    var rows = Math.max(1, Number(totalRows) || 30);
+    var segs = poly.map(function (pt) {
+      var bx = roundFogCoord(pt.x);
+      var by = roundFogCoord(rows - pt.y);
+      return bx + ',' + by;
+    });
+    return 'POLY(' + segs.join('; ') + ')';
+  }
+
+  function formatFogPolygons(polys, totalRows) {
+    if (!Array.isArray(polys)) return '';
+    return polys.map(function (p) { return formatFogPolygon(p, totalRows); }).filter(Boolean).join(', ');
+  }
+
+  function normalizeObstacleThickness(val) {
+    if (val === undefined || val === null || String(val).trim() === '') return 0.05;
+    var n = Number(val);
+    if (!isFinite(n)) return 0.05;
+    return Math.max(0.01, Math.min(500, Math.round(n * 10000) / 10000));
+  }
+
+  function normalizeObstaclePoints(rawPts, maxCols, maxRows, isClosed) {
+    if (!Array.isArray(rawPts)) return [];
+    var cols = Math.max(1, Number(maxCols) || 30);
+    var rows = Math.max(1, Number(maxRows) || 30);
+    var pts = [];
+    for (var i = 0; i < rawPts.length && pts.length < 256; i++) {
+      var pt = rawPts[i];
+      if (!pt || typeof pt !== 'object') continue;
+      var rx = Number(pt.x);
+      var ry = Number(pt.y);
+      if (!isFinite(rx) || !isFinite(ry)) continue;
+      var nx = roundFogCoord(Math.max(0, Math.min(cols, rx)));
+      var ny = roundFogCoord(Math.max(0, Math.min(rows, ry)));
+      if (pts.length > 0) {
+        var prev = pts[pts.length - 1];
+        if (Math.hypot(nx - prev.x, ny - prev.y) < 0.001) continue;
+      }
+      pts.push({ x: nx, y: ny });
+    }
+    if (isClosed && pts.length >= 2 && Math.hypot(pts[pts.length - 1].x - pts[0].x, pts[pts.length - 1].y - pts[0].y) < 0.001) {
+      pts.pop();
+    }
+    return pts;
+  }
+
+  function parseObstaclePoints(raw, maxCols, maxRows) {
+    var str = String(raw || '').trim();
+    if (!str) return [];
+    var cols = Math.max(1, Number(maxCols) || 30);
+    var rows = Math.max(1, Number(maxRows) || 30);
+    var body = str;
+    var polyMatch = /POLY(?:GON)?\s*\(([^)]*)\)/i.exec(str);
+    if (polyMatch) body = polyMatch[1];
+    var parts = String(body || '').split(/[;]+/);
+    var rawPts = [];
+    for (var i = 0; i < parts.length; i++) {
+      var seg = parts[i].trim();
+      if (!seg) continue;
+      var m = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(seg);
+      if (!m) continue;
+      var bx = parseFloat(m[1]);
+      var by = parseFloat(m[2]);
+      if (!isFinite(bx) || !isFinite(by)) continue;
+      rawPts.push({
+        x: Math.max(0, Math.min(cols, bx)),
+        y: Math.max(0, Math.min(rows, rows - by)),
+      });
+    }
+    var pts = normalizeObstaclePoints(rawPts, cols, rows, false);
+    if (pts.length >= 2) return pts;
+    var rects = parseFogRects(str, cols, rows);
+    if (rects.length) {
+      var rp = normalizeFogPolygon(fogRectToPolygon(rects[0]), cols, rows);
+      if (rp) return rp;
+    }
+    return [];
+  }
+
+  function formatObstaclePoints(pts, totalRows) {
+    if (!Array.isArray(pts) || pts.length < 2) return '';
+    var rows = Math.max(1, Number(totalRows) || 30);
+    var segs = pts.map(function (pt) {
+      var bx = roundFogCoord(pt.x);
+      var by = roundFogCoord(rows - pt.y);
+      return bx + ',' + by;
+    });
+    return 'POLY(' + segs.join('; ') + ')';
+  }
+
   function parseFogRect(raw, maxCols, maxRows) {
     var s = String(raw || '').trim();
     if (!s) return null;
@@ -662,6 +1072,34 @@
     return out;
   }
 
+  function parseFogPolygons(raw, maxCols, maxRows) {
+    var str = String(raw || '').trim();
+    if (!str) return [];
+    var cols = Math.max(1, Number(maxCols) || 30);
+    var rows = Math.max(1, Number(maxRows) || 30);
+    var out = [];
+    var polyRe = /POLY(?:GON)?\s*\(([^)]*)\)/gi;
+    var remainder = str.replace(polyRe, function (_full, body) {
+      var p = parseFogPolygonBody(body, cols, rows);
+      if (p) out.push(p);
+      return ' ';
+    }).trim();
+    if (remainder) {
+      // Also support bare semicolon-separated "x,y; x,y; x,y" point list (3+ numeric pairs)
+      if (/^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?(\s*;\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?){2,}\s*;?\s*$/.test(remainder)) {
+        var barePoly = parseFogPolygonBody(remainder, cols, rows);
+        if (barePoly) out.push(barePoly);
+      } else {
+        var rects = parseFogRects(remainder, cols, rows);
+        for (var i = 0; i < rects.length; i++) {
+          var rp = normalizeFogPolygon(fogRectToPolygon(rects[i]), cols, rows);
+          if (rp) out.push(rp);
+        }
+      }
+    }
+    return out;
+  }
+
   function formatFogRect(r, totalRows) {
     if (!r) return '';
     var a = gridToChessCoord(r.x1, r.y2, totalRows, 1);
@@ -674,7 +1112,7 @@
     return rects.map(function (r) { return formatFogRect(r, totalRows); }).filter(Boolean).join(', ');
   }
 
-  function serializeMapConfigText(room, tokens, items, fogItems, ambience) {
+  function serializeMapConfigText(room, tokens, items, fogItems, ambience, obstacles, lights) {
     var safeRoomName = sanitizeSingleLine(room.name || '', false).slice(0, 60);
     var header = [
       '# Ironbound Table - Map Initialization File',
@@ -690,13 +1128,18 @@
       'GRID_COLOR=' + (room.gridColor || (C.getDefaultGridColor ? C.getDefaultGridColor() : '#ffffff')),
       'GRID_OPACITY=' + room.gridOpacity,
       'FOGEXTEND=' + normalizeFogExtend(room.fogExtend),
+      '# Lighting (optional): LIGHT_INTENSITY (0-1, default 1), LIGHT_HUE (#RRGGBB, default #ffffff), OBSTACLES_BLOCK_LIGHT (1=on, 0=off, default 1), OBSTACLES_INVISIBLE (1=on, 0=off, default 0)',
+      'LIGHT_INTENSITY=' + normalizeLightIntensity(room.lightIntensity),
+      'LIGHT_HUE=' + normalizeLightHue(room.lightHue),
+      'OBSTACLES_BLOCK_LIGHT=' + (normalizeObstaclesBlockLight(room.obstaclesBlockLight) ? '1' : '0'),
+      'OBSTACLES_INVISIBLE=' + (normalizeObstaclesInvisible(room.obstaclesInvisible) ? '1' : '0'),
       'GAME=' + normalizeGame(room.game),
       'BG_COLOR=' + (room.bgColor || (C.getDefaultBgColor ? C.getDefaultBgColor() : '#000000')),
       'BATTLEMAP_URL=' + serializeImageRef(room.bgImageUrl || ''),
       '',
       '# Coordinates start at bottom-left corner (A1).',
-      '# PLAYERTOKEN = Name | PlayerName(optional) | ImageURL | Size | ChessLocation | RingColor | Conditions | InitiativeMod | Notes',
-      '# ENEMYTOKEN = Name | ImageURL | Size | ChessLocation | RingColor | Conditions | InitiativeMod | Notes',
+      '# PLAYERTOKEN = Name | PlayerName(optional) | ImageURL | Size | ChessLocation | RingColor | Conditions | InitiativeMod | DarkVision | Notes',
+      '# ENEMYTOKEN = Name | ImageURL | Size | ChessLocation | RingColor | Conditions | InitiativeMod | DarkVision | Notes',
     ];
     var tokenLines = (tokens || []).map(function (t) {
       var isMon = t.tokenType === 'enemy';
@@ -710,6 +1153,7 @@
       var condList = C.normalizeConditions ? C.normalizeConditions(t.conditions || []) : [];
       var condStr = condList.join(',');
       var initMod = normalizeInitiativeMod(t.initiativeMod);
+      var darkVision = normalizeDarkVision(t.darkVision);
       return (
         tag +
         safeName + ' | ' +
@@ -719,12 +1163,13 @@
         coord + ' | ' +
         safeColor + ' | ' +
         condStr + ' | ' +
-        initMod +
+        initMod + ' | ' +
+        darkVision +
         (safeNotes ? ' | ' + safeNotes : '')
       );
     });
     var itemHeader = (items && items.length)
-      ? ['', '# ITEMS: FLOORITEM (behind tokens) or SKYITEM (over tokens) = Name | ImageURL | Size(WxH) | ChessLocation | Rotation(0-360) | Opacity(0-1) | Notes']
+      ? ['', '# ITEMS: FLOORITEM (behind tokens) or SKYITEM (over tokens) = Name | ImageURL | Size(WxH) | ChessLocation | Rotation(0-360) | Opacity(0-1) | Active(1=on,0=off) | Notes']
       : [];
     var itemLines = (items || []).map(function (it) {
       var itag = it.layer === 'sky' ? 'SKYITEM=' : 'FLOORITEM=';
@@ -735,6 +1180,7 @@
       var szStr = it.widthCells === it.heightCells ? String(it.widthCells) : (it.widthCells + 'x' + it.heightCells);
       var rot = normalizeRotation(it.rotation || 0);
       var opac = normalizeOpacity(it.opacity);
+      var iact = normalizeItemActive(it.active) ? '1' : '0';
       return (
         itag +
         safeIName + ' | ' +
@@ -742,19 +1188,21 @@
         szStr + ' | ' +
         icoord + ' | ' +
         rot + ' | ' +
-        opac +
+        opac + ' | ' +
+        iact +
         (safeINotes ? ' | ' + safeINotes : '')
       );
     });
     var fogHeader = (fogItems && fogItems.length)
-      ? ['', '# FOG OF WAR: FOGITEM = Name | Status(0=revealed,1=active) | Rectangles(e.g. A1:D4, E2:G5)']
+      ? ['', '# FOG OF WAR: FOGITEM = Name | Status(0=revealed,1=active) | Polygons(e.g. POLY(x1,y1; x2,y2; x3,y3))']
       : [];
     var fogLines = (fogItems || []).map(function (fi) {
       var safeFName = sanitizeSingleLine(fi.name || 'Fog Area', true).slice(0, 48) || 'Fog Area';
       var fStatus = fi.active ? '1' : '0';
-      var rectStr = formatFogRects(fi.rects, room.gridRows);
-      if (!rectStr) return '';
-      return 'FOGITEM=' + safeFName + ' | ' + fStatus + ' | ' + rectStr;
+      var polys = normalizeFogPolygons(fi.polygons, fi.rects, room.gridCols, room.gridRows);
+      var polyStr = formatFogPolygons(polys, room.gridRows);
+      if (!polyStr) return '';
+      return 'FOGITEM=' + safeFName + ' | ' + fStatus + ' | ' + polyStr;
     }).filter(Boolean);
     var ambDecks = [];
     if (ambience && Array.isArray(ambience.decks)) {
@@ -792,15 +1240,48 @@
         anim.speed + ' | ' +
         anim.opacity + ' | ' +
         (anim.enabled ? '1' : '0') + ' | ' +
-        anim.scale
+        anim.scale + ' | ' +
+        anim.brightness
       );
     }
     pushAnimLine('UNDERLAYANIMATION', room.underlayAnimation);
     pushAnimLine('OVERLAYANIMATION', room.overlayAnimation);
     var animHeader = animLines.length
-      ? ['', '# LAYER ANIMATIONS: UNDERLAYANIMATION (bottom, through transparent map/items) / OVERLAYANIMATION (topmost) = ImageURL | Rotation(0-360 CW) | Direction(0-360 CW) | Speed(px/s) | Opacity(0-1) | Enabled(1/0) | Scale']
+      ? ['', '# LAYER ANIMATIONS: UNDERLAYANIMATION (bottom, through transparent map/items) / OVERLAYANIMATION (topmost) = ImageURL | Rotation(0-360 CW) | Direction(0-360 CW) | Speed(px/s) | Opacity(0-1) | Enabled(1/0) | Scale | Brightness(-1 to 1)']
       : [];
-    return header.concat(tokenLines, itemHeader, itemLines, fogHeader, fogLines, ambHeader, ambLines, animHeader, animLines, ['']).join('\n');
+    var obsList = Array.isArray(obstacles) ? obstacles : [];
+    var obsHeader = obsList.length
+      ? ['', '# OBSTACLES: OBSTACLE = Name | Active(1=on,0=off) | Shape(open/closed) | Thickness(units) | Color | POLY(x1,y1; x2,y2; ...) | Note']
+      : [];
+    var obsLines = obsList.map(function (ob) {
+      var safeOName = sanitizeSingleLine(ob.name || 'Obstacle', true).slice(0, 48) || 'Obstacle';
+      var oStatus = ob.active !== false ? '1' : '0';
+      var pts = normalizeObstaclePoints(ob.points, room.gridCols, room.gridRows, ob.closed);
+      if (pts.length < 2) return '';
+      var isClosed = Boolean(ob.closed && pts.length >= 3);
+      var shapeStr = isClosed ? 'closed' : 'open';
+      var thickStr = String(normalizeObstacleThickness(ob.thickness));
+      var colorStr = /^#[0-9a-fA-F]{6}$/.test(ob.color || '') ? ob.color : '#000000';
+      var polyStr = formatObstaclePoints(pts, room.gridRows);
+      var safeONote = sanitizeSingleLine(ob.note || '', true).slice(0, 200);
+      return 'OBSTACLE=' + safeOName + ' | ' + oStatus + ' | ' + shapeStr + ' | ' + thickStr + ' | ' + colorStr + ' | ' + polyStr + (safeONote ? ' | ' + safeONote : '');
+    }).filter(Boolean);
+    var lightList = Array.isArray(lights) ? lights : [];
+    var lightHeader = lightList.length
+      ? ['', '# LIGHTS: LIGHT = Name | Active(1=on,0=off) | Location(x,y or Chess) | Range(units) | LightHue(#RRGGBB) | Flicker(Standard/Fire/Fluorescent/Malfunction) | Note']
+      : [];
+    var lightDefRange = normalizeUnitsPerSquare(room.unitsPerSquare) * 6;
+    var lightLines = lightList.map(function (lt) {
+      var safeLName = sanitizeSingleLine(lt.name || 'Light', true).slice(0, 48) || 'Light';
+      var lStatus = lt.active !== false ? '1' : '0';
+      var locStr = formatLightLocation(lt.x, lt.y, room.gridRows);
+      var rangeStr = String(normalizeLightRange(lt.range, lightDefRange));
+      var lColorStr = normalizeLightHue(lt.color);
+      var flickerStr = formatLightFlickerLabel(lt.flicker);
+      var safeLNote = sanitizeSingleLine(lt.note || '', true).slice(0, 200);
+      return 'LIGHT=' + safeLName + ' | ' + lStatus + ' | ' + locStr + ' | ' + rangeStr + ' | ' + lColorStr + ' | ' + flickerStr + (safeLNote ? ' | ' + safeLNote : '');
+    }).filter(Boolean);
+    return header.concat(tokenLines, itemHeader, itemLines, fogHeader, fogLines, obsHeader, obsLines, lightHeader, lightLines, ambHeader, ambLines, animHeader, animLines, ['']).join('\n');
   }
 
   async function listStaticPremadeMaps() {
@@ -1096,17 +1577,37 @@
     chessCoordToGrid: chessCoordToGrid,
     normalizeRotation: normalizeRotation,
     normalizeOpacity: normalizeOpacity,
+    normalizeItemActive: normalizeItemActive,
     normalizeInitiativeMod: normalizeInitiativeMod,
+    normalizeDarkVision: normalizeDarkVision,
     normalizeFogExtend: normalizeFogExtend,
     normalizeGame: normalizeGame,
     normalizeUnitsPerSquare: normalizeUnitsPerSquare,
     normalizeUnitType: normalizeUnitType,
     normalizeGridSnap: normalizeGridSnap,
+    normalizeLightIntensity: normalizeLightIntensity,
+    normalizeLightHue: normalizeLightHue,
+    normalizeObstaclesBlockLight: normalizeObstaclesBlockLight,
+    normalizeObstaclesInvisible: normalizeObstaclesInvisible,
+    normalizeLightFlicker: normalizeLightFlicker,
+    normalizeLightRange: normalizeLightRange,
+    formatLightFlickerLabel: formatLightFlickerLabel,
+    parseLightLocation: parseLightLocation,
+    formatLightLocation: formatLightLocation,
     normalizeLayerAnimation: normalizeLayerAnimation,
+    fogRectToPolygon: fogRectToPolygon,
+    normalizeFogPolygons: normalizeFogPolygons,
     parseFogRect: parseFogRect,
     parseFogRects: parseFogRects,
+    parseFogPolygons: parseFogPolygons,
     formatFogRect: formatFogRect,
     formatFogRects: formatFogRects,
+    formatFogPolygon: formatFogPolygon,
+    formatFogPolygons: formatFogPolygons,
+    normalizeObstacleThickness: normalizeObstacleThickness,
+    normalizeObstaclePoints: normalizeObstaclePoints,
+    parseObstaclePoints: parseObstaclePoints,
+    formatObstaclePoints: formatObstaclePoints,
     parseMapConfigText: parseMapConfigText,
     serializeMapConfigText: serializeMapConfigText,
     bundleTxtWithLocalFiles: bundleTxtWithLocalFiles,
