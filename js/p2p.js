@@ -731,7 +731,7 @@
     function normalizeLightFlicker(val) {
       if (M && typeof M.normalizeLightFlicker === 'function') return M.normalizeLightFlicker(val);
       var s = String(val == null ? '' : val).trim().toLowerCase();
-      return (s === 'fire' || s === 'fluorescent' || s === 'malfunction') ? s : 'standard';
+      return (s === 'fire' || s === 'fluorescent' || s === 'malfunction' || s === 'lightning') ? s : 'standard';
     }
 
     function normalizeLightRange(val) {
@@ -1623,15 +1623,38 @@
             }
             var wasTokOutside = isEntityOutsideBoard(token, false);
             var snapTok = roomConfig.gridSnap !== false;
+            var nextTokX;
+            var nextTokY;
             if (isDm) {
-              token.gridX = clampCoord(msg.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, token.gridX, snapTok);
-              token.gridY = clampCoord(msg.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, token.gridY, snapTok);
+              nextTokX = clampCoord(msg.gridX, -OFF_MAP_LIMIT, roomConfig.gridCols + OFF_MAP_LIMIT, token.gridX, snapTok);
+              nextTokY = clampCoord(msg.gridY, -OFF_MAP_LIMIT, roomConfig.gridRows + OFF_MAP_LIMIT, token.gridY, snapTok);
             } else {
               var maxX = Math.max(0, roomConfig.gridCols - token.sizeCells);
               var maxY = Math.max(0, roomConfig.gridRows - token.sizeCells);
-              token.gridX = clampCoord(msg.gridX, 0, maxX, token.gridX, snapTok);
-              token.gridY = clampCoord(msg.gridY, 0, maxY, token.gridY, snapTok);
+              nextTokX = clampCoord(msg.gridX, 0, maxX, token.gridX, snapTok);
+              nextTokY = clampCoord(msg.gridY, 0, maxY, token.gridY, snapTok);
             }
+            if (snapTok && (nextTokX !== token.gridX || nextTokY !== token.gridY)) {
+              var tsz = Math.max(1, Number(token.sizeCells) || 1);
+              var spotOccupied = false;
+              tokensMap.forEach(function (other) {
+                if (spotOccupied || !other || other.id === token.id) return;
+                var osz = Math.max(1, Number(other.sizeCells) || 1);
+                if (nextTokX < other.gridX + osz && nextTokX + tsz > other.gridX && nextTokY < other.gridY + osz && nextTokY + tsz > other.gridY) {
+                  spotOccupied = true;
+                }
+              });
+              if (spotOccupied) {
+                var revertCopy = Object.assign({}, token);
+                broadcastAll(
+                  { type: 'token:updated', token: revertCopy },
+                  wasTokOutside ? function (pl) { return pl.role === 'dm'; } : null
+                );
+                break;
+              }
+            }
+            token.gridX = nextTokX;
+            token.gridY = nextTokY;
             var nowTokOutside = isEntityOutsideBoard(token, false);
             token.updatedAt = roomConfig.updatedAt = new Date().toISOString();
             var tokCopy = Object.assign({}, token);

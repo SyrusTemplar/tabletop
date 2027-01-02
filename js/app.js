@@ -8457,11 +8457,12 @@
         '        </div>' +
         '        <div class="grid-2">' +
         '          <div><label class="field-label muted" for="lt-new-color">Light Hue</label><input id="lt-new-color" type="color" value="#ffffff" style="width:100%;height:32px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input);cursor:pointer"></div>' +
-        '          <div><label class="field-label muted" for="lt-new-flicker">Flicker</label><select id="lt-new-flicker" class="select sm">' +
+        '          <div><label class="field-label muted" for="lt-new-flicker">Type</label><select id="lt-new-flicker" class="select sm">' +
         '            <option value="standard" selected>Standard</option>' +
         '            <option value="fire">Fire</option>' +
         '            <option value="fluorescent">Fluorescent</option>' +
         '            <option value="malfunction">Malfunction</option>' +
+        '            <option value="lightning">Lightning</option>' +
         '          </select></div>' +
         '        </div>' +
         '        <label class="row muted-note" style="cursor:pointer"><input id="lt-new-active" type="checkbox" checked> Active (on by default)</label>' +
@@ -8980,11 +8981,12 @@
             '  </div>' +
             '  <div class="grid-2">' +
             '    <div><label class="field-label muted" for="le-color">Light Hue</label><input id="le-color" type="color" value="' + C.escapeHtml(ltCurColor) + '" style="width:100%;height:32px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-input);cursor:pointer"></div>' +
-            '    <div><label class="field-label muted" for="le-flicker">Flicker</label><select id="le-flicker" class="select sm">' +
+            '    <div><label class="field-label muted" for="le-flicker">Type</label><select id="le-flicker" class="select sm">' +
             '      <option value="standard"' + (ltCurFlicker === 'standard' ? ' selected' : '') + '>Standard</option>' +
             '      <option value="fire"' + (ltCurFlicker === 'fire' ? ' selected' : '') + '>Fire</option>' +
             '      <option value="fluorescent"' + (ltCurFlicker === 'fluorescent' ? ' selected' : '') + '>Fluorescent</option>' +
             '      <option value="malfunction"' + (ltCurFlicker === 'malfunction' ? ' selected' : '') + '>Malfunction</option>' +
+            '      <option value="lightning"' + (ltCurFlicker === 'lightning' ? ' selected' : '') + '>Lightning</option>' +
             '    </select></div>' +
             '  </div>' +
             '  <div><label class="field-label muted" for="le-note">Note (optional)</label><input id="le-note" class="input sm" maxlength="160" value="' + C.escapeHtml(editLight.note || '') + '" placeholder="Short description"></div>' +

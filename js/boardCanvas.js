@@ -428,6 +428,7 @@
     var lightMapH = 0;
     var lightLastFrameKey = '';
     var lightFootprintCache = new Map();
+    var lightningScheduleCache = new Map();
 
     function hashStringToSeed(str) {
       var s = String(str || '');
@@ -492,7 +493,86 @@
         if (r1 < 0.062 && (t * 7.5 - bucket) < 0.45) return 0;
         return 1;
       }
+      if (mode === 'lightning') {
+        return getLightningFlickerFactor(light, seed);
+      }
       return 1;
+    }
+
+    function lightningRand(a, b, c) {
+      var x = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453123;
+      return x - Math.floor(x);
+    }
+
+    function lightningFlashPulse(elapsed, t0, decaySec, amp) {
+      var dt = elapsed - t0;
+      if (dt < 0) return amp * Math.exp(dt / 0.015);
+      return amp * Math.exp(-dt / decaySec);
+    }
+
+    function getLightningFlickerFactor(light, seed) {
+      var STRIKE_DUR = 2.0;
+      var BLOCK_SEC = 43200; // 12-hour epoch block so clients stay synced & fast
+      var nowSec = Date.now() * 0.001;
+      var blockIdx = Math.floor(nowSec / BLOCK_SEC);
+      var relSec = nowSec - blockIdx * BLOCK_SEC;
+      var cacheKey = String((light && (light.id || light.name)) || 'lightning') + '|' + blockIdx;
+
+      if (lightningScheduleCache.size > 64) lightningScheduleCache.clear();
+      var entry = lightningScheduleCache.get(cacheKey);
+      if (!entry || relSec < entry.strikeStart) {
+        var initWait = 10 + 20 * lightningRand(blockIdx, 0, seed + 0.17);
+        entry = {
+          k: 0,
+          strikeStart: initWait,
+          strikeEnd: initWait + STRIKE_DUR,
+          nextStrikeStart: initWait + STRIKE_DUR + (10 + 20 * lightningRand(blockIdx, 0, seed + 0.31)),
+        };
+      }
+      while (relSec >= entry.nextStrikeStart) {
+        var nk = entry.k + 1;
+        var ns = entry.nextStrikeStart;
+        var waitDur = 10 + 20 * lightningRand(blockIdx, nk, seed + 0.31);
+        entry = {
+          k: nk,
+          strikeStart: ns,
+          strikeEnd: ns + STRIKE_DUR,
+          nextStrikeStart: ns + STRIKE_DUR + waitDur,
+        };
+      }
+      lightningScheduleCache.set(cacheKey, entry);
+
+      if (relSec < entry.strikeStart || relSec >= entry.strikeEnd) return 0;
+
+      var elapsed = relSec - entry.strikeStart;
+      var k = entry.k;
+      var r1 = lightningRand(blockIdx, k, seed + 0.41);
+      var r2 = lightningRand(blockIdx, k, seed + 0.53);
+      var r3 = lightningRand(blockIdx, k, seed + 0.67);
+      var r4 = lightningRand(blockIdx, k, seed + 0.79);
+      var r5 = lightningRand(blockIdx, k, seed + 0.89);
+      var r6 = lightningRand(blockIdx, k, seed + 1.03);
+      var r7 = lightningRand(blockIdx, k, seed + 1.19);
+      var r8 = lightningRand(blockIdx, k, seed + 1.31);
+      var r9 = lightningRand(blockIdx, k, seed + 1.49);
+      var r10 = lightningRand(blockIdx, k, seed + 1.63);
+      var r11 = lightningRand(blockIdx, k, seed + 1.77);
+      var r12 = lightningRand(blockIdx, k, seed + 1.91);
+      var r13 = lightningRand(blockIdx, k, seed + 2.07);
+      var r14 = lightningRand(blockIdx, k, seed + 2.23);
+      var r15 = lightningRand(blockIdx, k, seed + 2.39);
+
+      var p1 = lightningFlashPulse(elapsed, 0.05 + 0.07 * r1, 0.06 + 0.05 * r2, 0.70 + 0.30 * r3);
+      var p2 = lightningFlashPulse(elapsed, 0.28 + 0.14 * r4, 0.11 + 0.07 * r5, 1.00);
+      var p3 = lightningFlashPulse(elapsed, 0.68 + 0.24 * r6, 0.08 + 0.06 * r7, 0.55 + 0.35 * r8);
+      var p4 = lightningFlashPulse(elapsed, 1.15 + 0.24 * r9, 0.08 + 0.06 * r10, 0.45 + 0.40 * r11);
+      var p5 = lightningFlashPulse(elapsed, 1.56 + 0.16 * r12, 0.07 + 0.04 * r13, 0.25 + 0.30 * r14);
+
+      var val = Math.max(p1, p2, p3, p4, p5);
+      val *= (0.86 + 0.14 * Math.sin(elapsed * 72 + r15 * 6.283185));
+      if (elapsed < 0.02) val *= (elapsed / 0.02);
+      if (elapsed > 1.82) val *= Math.max(0, (STRIKE_DUR - elapsed) / 0.18);
+      return val <= 0 ? 0 : (val >= 1 ? 1 : val);
     }
 
     function getActiveRenderLights(room) {
@@ -1379,6 +1459,23 @@
         }
       }
       return null;
+    }
+
+    function isTokenSpotOccupied(token, gx, gy, visibleOnly) {
+      if (!token) return false;
+      var list = state.tokens || [];
+      var sz = Math.max(1, Number(token.sizeCells) || 1);
+      for (var i = 0; i < list.length; i++) {
+        var other = list[i];
+        if (!other || other.id === token.id) continue;
+        if (visibleOnly && isHiddenEnemyForPlayer(other)) continue;
+        var oSz = Math.max(1, Number(other.sizeCells) || 1);
+        if (state.role !== 'dm' && isOutsideBoard(other.gridX, other.gridY, oSz, oSz, state.room)) continue;
+        if (gx < other.gridX + oSz && gx + sz > other.gridX && gy < other.gridY + oSz && gy + sz > other.gridY) {
+          return true;
+        }
+      }
+      return false;
     }
 
     function isTokenFullyUnderActiveFog(token) {
@@ -2627,22 +2724,25 @@
             var tx = drag.targetGridX * room.cellSize;
             var ty = drag.targetGridY * room.cellSize;
             var dtOut = isOutsideBoard(drag.targetGridX, drag.targetGridY, dt.sizeCells, dt.sizeCells, room);
+            var dtOccupied = room.gridSnap !== false &&
+              (dt.gridX !== drag.targetGridX || dt.gridY !== drag.targetGridY) &&
+              isTokenSpotOccupied(dt, drag.targetGridX, drag.targetGridY, state.role !== 'dm');
             ctx.save();
             if (room.gridSnap !== false || dtOut) {
-              ctx.fillStyle = dtOut ? 'rgba(148,163,184,0.18)' : 'rgba(245,158,11,0.24)';
-              ctx.strokeStyle = dtOut ? '#94a3b8' : '#f59e0b';
+              ctx.fillStyle = dtOccupied ? 'rgba(239,68,68,0.24)' : (dtOut ? 'rgba(148,163,184,0.18)' : 'rgba(245,158,11,0.24)');
+              ctx.strokeStyle = dtOccupied ? '#ef4444' : (dtOut ? '#94a3b8' : '#f59e0b');
               ctx.lineWidth = 2.5 / state.zoom;
-              if (dtOut) ctx.setLineDash([6 / state.zoom, 4 / state.zoom]);
+              if (dtOut || dtOccupied) ctx.setLineDash([6 / state.zoom, 4 / state.zoom]);
               ctx.fillRect(tx, ty, ds, ds);
               ctx.strokeRect(tx, ty, ds, ds);
               ctx.setLineDash([]);
             }
             ctx.font = '700 12px "JetBrains Mono", monospace';
-            ctx.fillStyle = dtOut ? '#cbd5e1' : '#fcd34d';
+            ctx.fillStyle = dtOccupied ? '#fca5a5' : (dtOut ? '#cbd5e1' : '#fcd34d');
             ctx.textAlign = 'left';
             ctx.textBaseline = 'top';
             var dragLbl = M.gridToChessCoord(drag.targetGridX, drag.targetGridY, room.gridRows, dt.sizeCells);
-            ctx.fillText(dtOut ? (dragLbl + ' (hidden)') : dragLbl, tx + 5, ty + 4);
+            ctx.fillText(dtOccupied ? (dragLbl + ' (occupied)') : (dtOut ? (dragLbl + ' (hidden)') : dragLbl), tx + 5, ty + 4);
             ctx.restore();
           }
         }
@@ -4524,6 +4624,9 @@
         if (tok && (tok.gridX !== d.targetGridX || tok.gridY !== d.targetGridY)) {
           if (state.role !== 'dm' && tokenHitsActiveObstacle(tok, d.targetGridX, d.targetGridY, state.room)) {
             if (options.onBlockedByObstacle) options.onBlockedByObstacle(tok);
+            return;
+          }
+          if (state.room.gridSnap !== false && isTokenSpotOccupied(tok, d.targetGridX, d.targetGridY, false)) {
             return;
           }
           options.onMoveToken(d.tokenId, d.targetGridX, d.targetGridY);

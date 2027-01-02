@@ -159,7 +159,7 @@
     return true;
   }
 
-  var LIGHT_FLICKER_MODES = { standard: true, fire: true, fluorescent: true, malfunction: true };
+  var LIGHT_FLICKER_MODES = { standard: true, fire: true, fluorescent: true, malfunction: true, lightning: true };
 
   function normalizeLightFlicker(value) {
     var s = String(value == null ? '' : value).trim().toLowerCase();
@@ -167,6 +167,7 @@
     if (s === 'candle' || s === 'torch' || s === 'flame') return 'fire';
     if (s === 'ballast' || s === 'starter' || s === 'neon' || s === 'tube') return 'fluorescent';
     if (s === 'broken' || s === 'faulty' || s === 'short' || s === 'glitch') return 'malfunction';
+    if (s === 'storm' || s === 'thunder' || s === 'flash') return 'lightning';
     return 'standard';
   }
 
@@ -183,6 +184,7 @@
     if (m === 'fire') return 'Fire';
     if (m === 'fluorescent') return 'Fluorescent';
     if (m === 'malfunction') return 'Malfunction';
+    if (m === 'lightning') return 'Lightning';
     return 'Standard';
   }
 
@@ -1268,7 +1270,7 @@
     }).filter(Boolean);
     var lightList = Array.isArray(lights) ? lights : [];
     var lightHeader = lightList.length
-      ? ['', '# LIGHTS: LIGHT = Name | Active(1=on,0=off) | Location(x,y or Chess) | Range(units) | LightHue(#RRGGBB) | Flicker(Standard/Fire/Fluorescent/Malfunction) | Note']
+      ? ['', '# LIGHTS: LIGHT = Name | Active(1=on,0=off) | Location(x,y or Chess) | Range(units) | LightHue(#RRGGBB) | Type(Standard/Fire/Fluorescent/Malfunction/Lightning) | Note']
       : [];
     var lightDefRange = normalizeUnitsPerSquare(room.unitsPerSquare) * 6;
     var lightLines = lightList.map(function (lt) {
